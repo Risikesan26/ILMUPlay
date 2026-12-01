@@ -168,6 +168,9 @@ export class ILMUplayGameEngine {
 
   startGame(): void {
     startRun(this.state, this.hooks);
+    // forward any discovery events pushed during the run start (e.g. the
+    // Mission 4 wrong-wave-count check) so listeners hear them immediately
+    this.drainEvents();
     this.emit('gameStarted', { gameId: this.gameId });
   }
 
@@ -188,6 +191,7 @@ export class ILMUplayGameEngine {
   resetGame(): void {
     this.state = createGameState();
     startRun(this.state, this.hooks);
+    this.drainEvents();
     this.emit('gameStarted', { gameId: this.gameId });
   }
 

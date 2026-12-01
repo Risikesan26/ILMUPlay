@@ -447,4 +447,17 @@ export function startRun(state: GameState, hooks: GameProgramHooks): void {
   state.obstacleSpawnCountdown = WORLD.obstacleSpawnInterval;
   state.distance = 0;
   state.events = [];
+  // QA fix (T5 — Mission 4 automatic bug discovery): a wrong-sized opening
+  // wave fires the m4 bug event ONCE per run. Emitted from startRun so every
+  // restart re-checks the student's current program; corrected programs
+  // spawn the expected count and never trigger it. (After the events reset —
+  // the run's own event log starts with this discovery.)
+  if (state.obstacles.length !== WORLD.startingObstacleCount) {
+    pushEvent(state, {
+      type: 'bugTriggered',
+      missionId: 'm4',
+      reason:
+        'Something is missing! This obstacle course should have five obstacles. Can you investigate?',
+    });
+  }
 }
