@@ -6,10 +6,15 @@
  * corrected code genuinely drives gameplay — there is no answer-string
  * matching and no separate hidden "fixed" game.
  *
- * Argument adaptation: the engine calls hooks with rich arguments (state,
- * input objects), while student functions declare simple parameters. We
- * adapt the call to whatever signature the student wrote, so a
- * 0-parameter `onCoinCollected()` and a 2-parameter variant both work.
+ * Safety contract (QA fix): student code is untrusted. Every seam call is
+ * wrapped so interpreter errors (including InfiniteLoopError) NEVER
+ * propagate into the game loop. On failure the hook:
+ *   1. reports the error through an onProgramError callback (the engine
+ *      pauses gameplay and shows a child-friendly message),
+ *   2. falls back to the correct reference behaviour for that seam so the
+ *      game state stays valid, and
+ *   3. trips a circuit breaker after repeated failures so a permanently
+ *      broken program stops being re-executed every frame.
  */
 
 import { Program } from '../runtime/ast';
@@ -18,6 +23,7 @@ import {
   GameState,
   GameProgramHooks,
   InputState,
+  Obstacle,
   defaultHooks,
 } from '../core/engine';
 
@@ -25,6 +31,15 @@ export interface ProgramHooksConfig {
   /** Function the engine will call for the mission's seam, e.g. "onCoinCollected". */
   missionSeamFunctions: string[];
 }
+
+/** Called when student code fails during live gameplay. */
+export type ProgramErrorListener = (error: {
+  fnName: string;
+  message: string;
+  isLoop: boolean;
+}) => void;
+
+const MAX_SEAM_FAILURES = 3;
 
 const SEAMS: Record<string, keyof GameProgramHooks> = {
   onCoinCollected: 'onCoinCollected',
@@ -37,13 +52,41 @@ const SEAMS: Record<string, keyof GameProgramHooks> = {
 /**
  * Build a GameProgramHooks object where each named seam function is executed
  * from the student's program; any seam the student's program doesn't define
- * falls back to the correct engine reference behaviour.
+ * falls back to the correct engine reference behaviour. Interpreter errors
+ * are contained: they are reported to `onProgramError` and the reference
+ * behaviour keeps the game running.
  */
 export function createProgramHooks(
   program: Program,
   config: ProgramHooksConfig,
+  onProgramError?: ProgramErrorListener,
 ): GameProgramHooks {
   const hooks: GameProgramHooks = { ...defaultHooks };
+  const failureCounts = new Map<string, number>();
+
+  /** Run a student call; throws are contained and reported. */
+  const safeCall = (
+    fnName: string,
+    run: () => RuntimeValue,
+  ): { ok: boolean; value: RuntimeValue } => {
+    const failures = failureCounts.get(fnName) ?? 0;
+    if (failures >= MAX_SEAM_FAILURES) {
+      // circuit open: stop executing this broken function every frame
+      return { ok: false, value: null };
+    }
+    try {
+      return { ok: true, value: run() };
+    } catch (error) {
+      const message = error instanceof Error ? error.message : String(error);
+      const isLoop = error instanceof Error && error.name === 'InfiniteLoopError';
+      failureCounts.set(fnName, failures + 1);
+      if (failures === 0) {
+        // surface only the first failure of each function — not every frame
+        onProgramError?.({ fnName, message, isLoop });
+      }
+      return { ok: false, value: null };
+    }
+  };
 
   for (const fnName of config.missionSeamFunctions) {
     const seam = SEAMS[fnName];
@@ -52,18 +95,19 @@ export function createProgramHooks(
     if (!studentFn) continue; // fall back to reference behaviour
 
     const original = defaultHooks[seam] as unknown as (...args: unknown[]) => unknown;
+    const paramCount = studentFn.params.length;
+    const interpreter = () => new Interpreter(program);
 
     if (seam === 'onCoinCollected') {
       (hooks.onCoinCollected as unknown as (state: GameState, coin: unknown) => number) = (
         state: GameState,
         coin: unknown,
       ) => {
-        const interp = new Interpreter(program);
         // Contract: onCoinCollected(score) returns the new total score.
-        const result = invokeStudent(interp, fnName, studentFn.params.length, {
-          args: [state.score],
-        });
-        if (typeof result === 'number') return result;
+        const call = safeCall(fnName, () =>
+          invokeStudent(interpreter(), fnName, paramCount, { args: [state.score] }),
+        );
+        if (call.ok && typeof call.value === 'number') return call.value;
         return original(state, coin) as number;
       };
     }
@@ -74,19 +118,20 @@ export function createProgramHooks(
         input: InputState,
         speed: number,
       ) => {
-        const interp = new Interpreter(program);
+        const interp = interpreter();
         // the kite object is shared by reference: student "kite.y -= speed"
         // writes are visible on it after the call
         const kiteRef: RuntimeObject = { x: state.kite.x, y: state.kite.y };
         interp.expose('kite', kiteRef);
-        const result = invokeStudent(interp, fnName, studentFn.params.length, {
-          input,
-          speed,
-        });
-        // dy from the return value, or from direct kite.y movement
-        if (typeof result === 'number' && result !== 0) return result;
-        const newY = kiteRef.y;
-        if (typeof newY === 'number') return newY - state.kite.y;
+        const call = safeCall(fnName, () =>
+          invokeStudent(interp, fnName, paramCount, { input, speed }),
+        );
+        if (call.ok) {
+          // dy from the return value, or from direct kite.y movement
+          if (typeof call.value === 'number' && call.value !== 0) return call.value;
+          const newY = kiteRef.y;
+          if (typeof newY === 'number') return newY - state.kite.y;
+        }
         return original(state, input, speed) as number;
       };
     }
@@ -97,39 +142,42 @@ export function createProgramHooks(
         isColliding: boolean,
         shielded: boolean,
       ) => {
-        const interp = new Interpreter(program);
-        const result = invokeStudent(interp, fnName, studentFn.params.length, {
-          args: [isColliding, shielded],
-        });
-        if (typeof result === 'boolean') return result;
+        const call = safeCall(fnName, () =>
+          invokeStudent(interpreter(), fnName, paramCount, {
+            args: [isColliding, shielded],
+          }),
+        );
+        if (call.ok && typeof call.value === 'boolean') return call.value;
         return original(state, isColliding, shielded) as boolean;
       };
     }
 
     if (seam === 'spawnWaveObstacles') {
-      (hooks.spawnWaveObstacles as unknown as (state: GameState, count: number) => import('../core/engine').Obstacle[]) = (
+      (hooks.spawnWaveObstacles as unknown as (state: GameState, count: number) => Obstacle[]) = (
         state: GameState,
         count: number,
       ) => {
         // students call spawnObstacle(i) in a loop; we collect the calls
         const spawned: { index: number }[] = [];
-        const interp = new Interpreter(program);
+        const interp = interpreter();
         interp.registerCommand('spawnObstacle', (args) => {
           spawned.push({ index: args[0] as number });
         });
-        invokeStudent(interp, fnName, studentFn.params.length, { args: [count] });
-        const reference = original(state, count) as import('../core/engine').Obstacle[];
-        if (spawned.length === 0) return reference;
-        // engine spawns the obstacles the student asked for, in order
-        const obstacles: import('../core/engine').Obstacle[] = [];
+        const call = safeCall(fnName, () =>
+          invokeStudent(interp, fnName, paramCount, { args: [count] }),
+        );
+        const reference = original(state, count) as Obstacle[];
+        if (!call.ok) return reference;
+        // QA fix: an empty spawn list means the student's code did not
+        // actually create obstacles (e.g. "return 0;") — never silently
+        // substitute the default wave, or validation would false-pass.
+        if (spawned.length === 0) return [];
+        const obstacles: Obstacle[] = [];
         const referenceCopy = [...reference];
         for (const item of spawned) {
           const template = referenceCopy.shift();
           if (template) {
-            obstacles.push({
-              ...template,
-              id: state.nextObstacleId++,
-            });
+            obstacles.push({ ...template, id: state.nextObstacleId++ });
           } else {
             obstacles.push(makeExtraObstacle(state, item.index));
           }
@@ -143,11 +191,12 @@ export function createProgramHooks(
         state: GameState,
         shieldActive: boolean,
       ) => {
-        const interp = new Interpreter(program);
-        const result = invokeStudent(interp, fnName, studentFn.params.length, {
-          args: [shieldActive],
-        });
-        if (typeof result === 'boolean') return result;
+        const call = safeCall(fnName, () =>
+          invokeStudent(interpreter(), fnName, paramCount, {
+            args: [shieldActive],
+          }),
+        );
+        if (call.ok && typeof call.value === 'boolean') return call.value;
         return original(state, shieldActive) as boolean;
       };
     }
@@ -167,8 +216,6 @@ function invokeStudent(
   paramCount: number,
   context: {
     args?: (number | string | boolean)[];
-    state?: GameState;
-    coin?: unknown;
     input?: InputState;
     speed?: number;
   },
@@ -188,7 +235,7 @@ function invokeStudent(
   return interp.call(fnName, args);
 }
 
-function makeExtraObstacle(state: GameState, index: number): import('../core/engine').Obstacle {
+function makeExtraObstacle(state: GameState, index: number): Obstacle {
   const margin = 60;
   return {
     id: state.nextObstacleId++,

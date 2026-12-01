@@ -64,8 +64,21 @@ function runScenario(
   }
 
   // Hooks: student program for the mission seam, engine reference elsewhere.
+  // QA fix: the same error containment used in live gameplay applies during
+  // validation — but we record the error so the scenario fails with the
+  // correct category instead of silently falling back to reference behaviour
+  // (which would false-pass broken student code).
+  let programError: { message: string; isLoop: boolean } | null = null as
+    | { message: string; isLoop: boolean }
+    | null;
   const hooks = program
-    ? createProgramHooks(program, { missionSeamFunctions: [mission.seamFunction] })
+    ? createProgramHooks(
+        program,
+        { missionSeamFunctions: [mission.seamFunction] },
+        (error) => {
+          if (!programError) programError = { message: error.message, isLoop: error.isLoop };
+        },
+      )
     : defaultHooks;
 
   const state = createGameState();
@@ -128,6 +141,19 @@ function runScenario(
   const expect = scenario.expect;
   const problems: string[] = [];
   const notes: string[] = [];
+
+  // student code that crashed during the scenario fails it immediately with
+  // the precise error category (never a silent reference-behaviour pass)
+  if (programError) {
+    return {
+      name: scenario.name,
+      description: scenario.description,
+      passed: false,
+      expected: 'the game runs your code without an error',
+      actual: programError.message,
+      errorCategory: programError.isLoop ? 'infinite-loop' : 'runtime',
+    };
+  }
 
   if (expect.scoreDelta !== undefined) {
     const delta = state.score - scoreBefore;

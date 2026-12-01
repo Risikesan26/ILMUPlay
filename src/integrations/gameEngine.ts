@@ -37,7 +37,8 @@ export type GameEventType =
   | 'validationCompleted'
   | 'missionCompleted'
   | 'scoreChanged'
-  | 'lifeLost';
+  | 'lifeLost'
+  | 'programError';
 
 export type GameEventPayload = {
   gameStarted: { gameId: string };
@@ -50,6 +51,12 @@ export type GameEventPayload = {
   missionCompleted: { missionId: string; completedAt: number };
   scoreChanged: { score: number; delta: number };
   lifeLost: { lives: number };
+  programError: {
+    fnName: string;
+    message: string;
+    isLoop: boolean;
+    paused: boolean;
+  };
 };
 
 export class TypedGameEventEmitter extends EventEmitter<GameEventType> {}
@@ -206,6 +213,10 @@ export class ILMUplayGameEngine {
       }
       return { ok: true };
     } catch (error) {
+      // QA fix (stale-code validation): a failed apply must invalidate the
+      // previous working program so Test Solution can never re-validate it.
+      this.studentProgram = null;
+      this.applyProgramInternal(null);
       return { ok: false, error: error instanceof Error ? error.message : String(error) };
     }
   }
@@ -235,9 +246,22 @@ export class ILMUplayGameEngine {
       this.hooks = defaultHooks;
       return;
     }
-    this.hooks = createProgramHooks(program, {
-      missionSeamFunctions: [this.mission.seamFunction],
-    });
+    this.hooks = createProgramHooks(
+      program,
+      { missionSeamFunctions: [this.mission.seamFunction] },
+      (error) => {
+        // QA fix: student code that fails during live play must pause the
+        // game safely instead of crashing or freezing the loop.
+        const wasPlaying = this.state.status === 'playing';
+        if (wasPlaying) this.pauseGame();
+        this.emit('programError', {
+          fnName: error.fnName,
+          message: error.message,
+          isLoop: error.isLoop,
+          paused: wasPlaying,
+        });
+      },
+    );
   }
 
   getStudentCode(): string {
@@ -250,18 +274,24 @@ export class ILMUplayGameEngine {
 
   // -- validation -----------------------------------------------------------
 
-  validateSolution(): ValidationResult | null {
+  /**
+   * QA fix (stale-code validation): Test Solution must validate the CURRENT
+   * editor contents. An optional `source` argument lets the caller pass the
+   * live editor text explicitly; if omitted, the last applied source is
+   * used. When the current text fails to parse, validation stops with the
+   * syntax error — it never silently reuses an earlier valid program.
+   */
+  validateSolution(source?: string): ValidationResult | null {
     if (!this.mission) return null;
-    // Prefer the live AST (applyProgram path); fall back to parsing source.
-    const program =
-      this.studentProgram ?? safeParse(this.studentSource) ?? null;
+    const code = source ?? this.studentSource;
     let result: ValidationResult;
-    if (program) {
-      result = validateSolution(this.mission, program);
+    if (code === this.studentSource && this.studentProgram) {
+      // the AST matches this exact source (applied via applyStudentCode)
+      result = validateSolution(this.mission, this.studentProgram);
     } else {
-      result = validateSolution(this.mission, this.studentSource || this.mission.initialProgram);
+      // fresh text (or Blockly JSON): parse it now; syntax errors surface
+      result = validateSolution(this.mission, code);
     }
-    const code = this.studentSource || this.mission.initialProgram;
     this.progress?.recordAttempt(this.mission.gameId, this.mission.missionId);
     this.emit('validationCompleted', result);
     if (result.passed && this.mission) {
