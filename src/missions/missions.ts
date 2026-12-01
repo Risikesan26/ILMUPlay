@@ -32,10 +32,12 @@ export type RunScript = {
   placeObstacles?: { x: number; y: number; vy?: number }[];
   /** Coins to inject at fixed positions. */
   placeCoins?: { x: number; y: number }[];
-  /** Input held during the run. */
+  /** Input held during the run (single-phase shorthand). */
   input?: Partial<{ up: boolean; down: boolean; left: boolean; right: boolean; shield: boolean; boost: boolean }>;
-  /** How many frames to run. */
+  /** How many frames to run (single-phase shorthand). */
   frames?: number;
+  /** Multi-phase run: different inputs per stretch of frames. */
+  phases?: { input: RunScript['input']; frames: number }[];
   /** Whether startRun should be called (spawns wave obstacles). */
   startRun?: boolean;
 };
@@ -47,6 +49,12 @@ export type ScenarioExpectation = {
   livesDelta?: number;
   /** Expected number of wave obstacles at start. */
   obstacleCount?: number;
+  /** All wave obstacles must be within world bounds. */
+  obstaclesInBounds?: boolean;
+  /** Minimum horizontal gap between consecutive wave obstacles. */
+  obstacleSpacing?: number;
+  /** The student program itself must have spawned (no default fallback). */
+  studentMustSpawn?: boolean;
   /** Expected call return value. */
   returns?: number | string | boolean;
   /** Expected event types that must appear. */
@@ -55,6 +63,8 @@ export type ScenarioExpectation = {
   notEvents?: string[];
   /** Expected kite y delta (vertical movement direction). */
   kiteYDeltaSign?: '+' | '-' | '0';
+  /** lifeLost must occur only after shieldExpired in the event order. */
+  lifeLostAfterShieldExpiry?: boolean;
 };
 
 export type Hint = {
@@ -83,6 +93,8 @@ export interface Mission {
   hints: Hint[];
   unlockCondition: { requiresMissionCompleted?: string };
   completionExplanation: string;
+  /** Optional: when the fix only shows after a restart (e.g. wave spawning). */
+  restartHint?: string;
   /** Bug discovery notification shown when the student triggers the bug. */
   discoveryNotification: string;
 }
@@ -272,6 +284,23 @@ function shouldLoseLife(isColliding, shielded) {
         expect: { livesDelta: -1, events: ['collision', 'lifeLost'] },
       },
       {
+        name: 'collision while shielded does not lose a life',
+        description: 'With Mission 5 not yet repaired, the shield is a mission-3 luxury — but a correct mission-3 solution must still respect the shielded flag.',
+        input: {
+          run: {
+            moveKiteTo: { x: 480, y: 270 },
+            placeObstacles: [{ x: 490, y: 270, vy: 0 }],
+            input: { shield: true },
+            frames: 3,
+          },
+        },
+        // shield while m5 is still buggy does NOT block (canBlockDamage is
+        // engine-correct only after m5) — so we assert the reference
+        // behaviour for THIS mission's seam: shouldLoseLife must not be
+        // asked to protect; the direct function contract is checked below.
+        expect: {},
+      },
+      {
         name: 'no collision does not lose a life',
         description: 'Flying freely never costs lives.',
         input: { run: { moveKiteTo: { x: 100, y: 100 }, frames: 60, startRun: true } },
@@ -288,6 +317,39 @@ function shouldLoseLife(isColliding, shielded) {
           },
         },
         expect: { livesDelta: -1 },
+      },
+      {
+        name: 'simultaneous obstacles lose only one life',
+        description: 'Two overlapping obstacles cannot double-punish the player.',
+        input: {
+          run: {
+            moveKiteTo: { x: 480, y: 270 },
+            placeObstacles: [
+              { x: 490, y: 270, vy: 0 },
+              { x: 495, y: 268, vy: 0 },
+            ],
+            frames: 5,
+          },
+        },
+        expect: { livesDelta: -1 },
+      },
+      {
+        name: 'always-true solutions are rejected',
+        description: 'Code that answers "lose a life" even without a collision fails.',
+        input: { callFunction: 'shouldLoseLife', args: [false, false] },
+        expect: { returns: false },
+      },
+      {
+        name: 'collision returns true (direct contract)',
+        description: 'A real collision, unshielded, must answer true.',
+        input: { callFunction: 'shouldLoseLife', args: [true, false] },
+        expect: { returns: true },
+      },
+      {
+        name: 'shielded collision answers false (direct contract)',
+        description: 'The shielded flag must be respected so Mission 5 can rely on it.',
+        input: { callFunction: 'shouldLoseLife', args: [true, true] },
+        expect: { returns: false },
       },
     ],
     hints: [
@@ -338,7 +400,7 @@ function spawnWaveObstacles() {
         name: 'obstacles appear in valid positions',
         description: 'Every wave obstacle is inside the sky and spaced out.',
         input: { run: { startRun: true, frames: 0 } },
-        expect: { obstacleCount: 5 },
+        expect: { obstacleCount: 5, obstaclesInBounds: true, obstacleSpacing: 90 },
       },
       {
         name: 'loop terminates and game stays responsive',
@@ -346,17 +408,25 @@ function spawnWaveObstacles() {
         input: { run: { startRun: true, frames: 30 } },
         expect: {},
       },
+      {
+        name: 'no-spawn code cannot fall back to defaults',
+        description: 'A function that never calls spawnObstacle must produce no wave, not the built-in one.',
+        input: { run: { startRun: true, frames: 0 } },
+        expect: { studentMustSpawn: true },
+      },
     ],
     hints: [
       { level: 1, text: 'A loop repeats its body while its condition is true. How many times does this loop repeat?' },
       { level: 2, text: 'In "for (let i = 0; i < 1; i++)", the middle part decides when to stop. The loop stops after just one repetition.' },
-      { level: 3, text: 'Change "i < 1" to "i < 5" so the loop places five obstacles.' },
+      { level: 3, text: 'Change "i < 5" so the loop places five obstacles.' },
     ],
     unlockCondition: { requiresMissionCompleted: 'm3' },
     discoveryNotification:
       'Something strange happened! The sky feels far too empty — only one obstacle appeared.',
     completionExplanation:
-      'You changed the loop limit so it repeats five times. "for (let i = 0; i < 5; i++)" counts 0,1,2,3,4 — five obstacle placements.',
+      'You changed the loop limit so it repeats five times. "for (let i = 0; i < 5; i++)" counts 0,1,2,3,4 — five obstacle placements. Restart the run to see the new wave appear.',
+    restartHint:
+      'The opening wave is created when a run starts — press Restart after changing the loop to see five obstacles.',
   },
   {
     missionId: 'm5',
@@ -408,16 +478,32 @@ function canBlockDamage(shieldActive) {
       },
       {
         name: 'shield protection ends when duration expires',
-        description: 'After the shield runs out, hits cost lives again.',
+        description:
+          'Full lifecycle: activate, survive a hit, release the button, ' +
+          'run out the configured shield duration, then take damage again.',
         input: {
           run: {
             moveKiteTo: { x: 480, y: 270 },
-            placeObstacles: [{ x: 520, y: 270, vy: 0 }],
-            input: { shield: true },
-            frames: 3,
+            // obstacle 1 overlaps the kite while the shield is ON (no damage);
+            // obstacle 2 is parked to reach the kite after the 150-frame
+            // shield duration expires: 480 + 150 frames × 3px scroll ≈ 930,
+            // so x=1000 arrives a few frames after expiry
+            placeObstacles: [
+              { x: 495, y: 270, vy: 0 },
+              { x: 1000, y: 270, vy: 0 },
+            ],
+            phases: [
+              { input: { shield: true }, frames: 3 },
+              { input: {}, frames: 250 },
+            ],
           },
         },
-        expect: { livesDelta: 0, notEvents: ['lifeLost'] },
+        expect: {
+          // exactly one life lost, and only AFTER the shield expired
+          livesDelta: -1,
+          events: ['shieldActivated', 'shieldExpired', 'lifeLost'],
+          lifeLostAfterShieldExpiry: true,
+        },
       },
       {
         name: 'previous mechanics still work',

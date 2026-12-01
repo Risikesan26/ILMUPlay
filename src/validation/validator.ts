@@ -114,14 +114,20 @@ function runScenario(
     }
   }
 
-  const inputState: InputState = { ...NEUTRAL_INPUT, ...run.input };
   const scoreBefore = state.score;
   const livesBefore = state.lives;
 
-  const frames = run.frames ?? 0;
+  // Multi-phase runs change the held input between stretches of frames.
+  const phases = run.phases ?? [
+    { input: run.input, frames: run.frames ?? 0 },
+  ];
+  const totalFrames = phases.reduce((sum, p) => sum + p.frames, 0);
   try {
-    for (let i = 0; i < frames; i++) {
-      tick(state, inputState, hooks);
+    for (const phase of phases) {
+      const phaseInput: InputState = { ...NEUTRAL_INPUT, ...phase.input };
+      for (let i = 0; i < phase.frames; i++) {
+        tick(state, phaseInput, hooks);
+      }
     }
   } catch (error) {
     if (error instanceof RuntimeError) {
@@ -137,6 +143,7 @@ function runScenario(
     }
     throw error;
   }
+  const frames = totalFrames;
 
   const expect = scenario.expect;
   const problems: string[] = [];
@@ -179,6 +186,41 @@ function runScenario(
       notes.push(`${count} obstacles`);
     }
   }
+  if (expect.obstaclesInBounds) {
+    const offscreen = state.obstacles.filter(
+      (o) => o.x < -o.width || o.x > WORLD.width * 2 || o.y < 0 || o.y > WORLD.height,
+    );
+    if (offscreen.length > 0) {
+      problems.push(`${offscreen.length} obstacle(s) spawned outside the play area`);
+    } else {
+      notes.push('all obstacles in bounds');
+    }
+  }
+  if (expect.obstacleSpacing !== undefined) {
+    const sorted = [...state.obstacles].sort((a, b) => a.x - b.x);
+    let minGap = Infinity;
+    for (let i = 1; i < sorted.length; i++) {
+      // spacing between consecutive obstacle left edges (the engine's
+      // opening-wave layout uses a 90px left-edge grid)
+      const gap = sorted[i]!.x - sorted[i - 1]!.x;
+      minGap = Math.min(minGap, gap);
+    }
+    if (minGap < expect.obstacleSpacing) {
+      problems.push(`obstacles are only ${Math.round(minGap)}px apart, expected at least ${expect.obstacleSpacing}px`);
+    } else {
+      notes.push(`spacing ok (${Math.round(minGap)}px)`);
+    }
+  }
+  if (expect.studentMustSpawn) {
+    // QA fix: the student's program must actually create obstacles. An empty
+    // wave means their function never called spawnObstacle — the engine no
+    // longer substitutes the default wave (false-pass eliminated).
+    if (state.obstacles.length === 0) {
+      problems.push('your code did not spawn any obstacles — call spawnObstacle(i) inside the loop');
+    } else {
+      notes.push('your code spawned the wave');
+    }
+  }
   if (expect.events) {
     const types = state.events.map((event) => event.type);
     for (const wanted of expect.events) {
@@ -189,6 +231,21 @@ function runScenario(
     const types = state.events.map((event) => event.type);
     for (const unwanted of expect.notEvents) {
       if (types.includes(unwanted as GameEvent['type'])) problems.push(`"${unwanted}" happened but should not have`);
+    }
+  }
+  if (expect.lifeLostAfterShieldExpiry) {
+    // ordered check: lifeLost must come AFTER shieldExpired in the event log
+    const types = state.events.map((event) => event.type);
+    const expiryIndex = types.indexOf('shieldExpired');
+    const lifeLostIndex = types.indexOf('lifeLost');
+    if (expiryIndex === -1) {
+      problems.push('the shield never expired during the scenario');
+    } else if (lifeLostIndex === -1) {
+      problems.push('no life was lost after the shield expired');
+    } else if (lifeLostIndex < expiryIndex) {
+      problems.push('a life was lost while the shield was still active');
+    } else {
+      notes.push('damage only after expiry');
     }
   }
   if (expect.kiteYDeltaSign !== undefined && frames === 0) {

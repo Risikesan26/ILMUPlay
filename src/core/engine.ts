@@ -158,9 +158,14 @@ export function makeObstacle(state: GameState, waveIndex: number): Obstacle {
   obstacleIdCounter = Math.max(obstacleIdCounter, id);
   const margin = 60;
   const y = margin + ((waveIndex * 97) % (WORLD.height - 2 * margin));
+  // QA fix: spawn just off the right edge. The old formula scaled x with the
+  // wave index, so recurring obstacles appeared thousands of pixels away
+  // (x = 5,517 in a 960-unit world) and reached the player far too late.
+  // startRun() spreads the opening wave with obstacleMinGap after creation;
+  // periodic spawns reuse this same near-edge position.
   return {
     id,
-    x: WORLD.width + 60 + waveIndex * WORLD.obstacleMinGap,
+    x: WORLD.width + WORLD.obstacleWidth + 8,
     y,
     vy: ((waveIndex % 2) === 0 ? 1 : -1) * (0.6 + state.difficulty * 0.1),
     width: WORLD.obstacleWidth,
@@ -242,9 +247,28 @@ export function tick(state: GameState, input: InputState, hooks: GameProgramHook
   const moveSpeed = 5;
   if (input.left) kite.x -= moveSpeed;
   if (input.right) kite.x += moveSpeed;
+  const yBefore = kite.y;
   const dy = hooks.applyVerticalMove(state, input, moveSpeed);
   kite.y += dy;
   kite.bobPhase = (kite.bobPhase + 0.08) % (Math.PI * 2);
+
+  // QA fix: automatic bug discovery for reversed movement (mission 2).
+  // Only report when the student is clearly pressing a direction and the
+  // kite moves the opposite way — never on natural drift.
+  if (input.up && dy > 1) {
+    pushEvent(state, {
+      type: 'bugTriggered',
+      missionId: 'm2',
+      reason: 'You pressed UP, but the kite flew down.',
+    });
+  } else if (input.down && dy < -1) {
+    pushEvent(state, {
+      type: 'bugTriggered',
+      missionId: 'm2',
+      reason: 'You pressed DOWN, but the kite flew up.',
+    });
+  }
+  void yBefore;
 
   // clamp to playable area
   const half = WORLD.kiteSize / 2;
@@ -333,6 +357,9 @@ export function tick(state: GameState, input: InputState, hooks: GameProgramHook
   }
 
   // ---- obstacle collisions (missions 3 & 5 seams) ------------------------
+  // QA fix: the invulnerability period now gates ALL obstacle damage, so
+  // overlapping obstacles cannot drain multiple lives in one hit or push
+  // lives below zero, and game-over is emitted exactly once.
   for (const obstacle of state.obstacles) {
     if (kite.x > obstacle.x + obstacle.width && !obstacle.passed) {
       obstacle.passed = true;
@@ -342,12 +369,15 @@ export function tick(state: GameState, input: InputState, hooks: GameProgramHook
     const isColliding = checkCollision(kite, obstacle);
     if (!isColliding) continue;
 
+    // invulnerability frames = engine-owned damage cooldown
+    if (kite.invincibleFramesLeft > 0) continue;
+
     const shieldActive = kite.shieldFramesLeft > 0;
     const shielded = hooks.canBlockDamage(state, shieldActive);
     const shouldLose = hooks.shouldLoseLife(state, isColliding, shielded);
 
     if (shouldLose) {
-      state.lives--;
+      state.lives = Math.max(0, state.lives - 1);
       kite.invincibleFramesLeft = WORLD.invincibleFrames;
       pushEvent(state, {
         type: 'collision',
@@ -356,7 +386,7 @@ export function tick(state: GameState, input: InputState, hooks: GameProgramHook
         shielded,
       });
       pushEvent(state, { type: 'lifeLost', livesAfter: state.lives });
-      if (state.lives <= 0) {
+      if (state.lives <= 0 && state.status !== 'gameover') {
         state.status = 'gameover';
         pushEvent(state, { type: 'gameOver', finalScore: state.score });
       }
@@ -367,6 +397,14 @@ export function tick(state: GameState, input: InputState, hooks: GameProgramHook
         type: 'bugTriggered',
         missionId: 'm3',
         reason: 'You hit an obstacle, but no life was lost.',
+      });
+    } else if (isColliding && shieldActive && !shielded) {
+      // QA fix: shield is glowing but the student program says it does not
+      // block — the Mission 5 bug signature.
+      pushEvent(state, {
+        type: 'bugTriggered',
+        missionId: 'm5',
+        reason: 'Your shield was glowing, but the crash still cost you a life.',
       });
     }
 
@@ -398,6 +436,11 @@ export function startRun(state: GameState, hooks: GameProgramHooks): void {
   state.kite.invincibleFramesLeft = 0;
   state.coins = [];
   state.obstacles = hooks.spawnWaveObstacles(state, WORLD.startingObstacleCount);
+  // spread the opening wave across the right side (makeObstacle now spawns
+  // at a single near-edge position; spacing is the engine's job)
+  state.obstacles.forEach((obstacle, index) => {
+    obstacle.x = WORLD.width + WORLD.obstacleWidth + 8 + index * WORLD.obstacleMinGap;
+  });
   state.nextCoinId = 1;
   state.coinSpawnCountdown = WORLD.coinSpawnInterval;
   state.obstacleSpawnCountdown = WORLD.obstacleSpawnInterval;

@@ -24,8 +24,13 @@ import {
   GameProgramHooks,
   InputState,
   Obstacle,
+  WORLD,
   defaultHooks,
 } from '../core/engine';
+
+const WORLD_WIDTH = WORLD.width;
+const OBSTACLE_WIDTH = WORLD.obstacleWidth;
+const OBSTACLE_HEIGHT = WORLD.obstacleHeight;
 
 export interface ProgramHooksConfig {
   /** Function the engine will call for the mission's seam, e.g. "onCoinCollected". */
@@ -237,13 +242,15 @@ function invokeStudent(
 
 function makeExtraObstacle(state: GameState, index: number): Obstacle {
   const margin = 60;
+  // QA fix: consistent 90px horizontal spacing, matching the engine's
+  // opening wave layout, so student-spawned obstacles never bunch up.
   return {
     id: state.nextObstacleId++,
-    x: 1020 + index * 90,
+    x: WORLD_WIDTH + OBSTACLE_WIDTH + 8 + index * 90,
     y: margin + ((index * 97) % (540 - 2 * margin)),
     vy: ((index % 2) === 0 ? 1 : -1) * (0.6 + state.difficulty * 0.1),
-    width: 46,
-    height: 46,
+    width: OBSTACLE_WIDTH,
+    height: OBSTACLE_HEIGHT,
     passed: false,
   };
 }

@@ -102,18 +102,18 @@ export class ILMUplayGameEngine {
   loadMission(missionId: string): boolean {
     const mission = MISSIONS.find((m) => m.missionId === missionId);
     if (!mission) return false;
-    this.mission = mission;
 
-    // Progress check: locked missions refuse to load unless unlocked.
+    // QA fix (transactional load): a rejected load must not change the
+    // current mission, program, hooks, progress, or AI context.
     if (
       mission.unlockCondition.requiresMissionCompleted &&
       this.progress &&
       !this.progress.isCompleted(gameIdSafe(mission.gameId), mission.unlockCondition.requiresMissionCompleted)
     ) {
-      // locked missions can still be *previewed* but we report false so the
-      // caller knows it is not playable yet.
       return false;
     }
+
+    this.mission = mission;
 
     // Restore the student's last working program, or the mission's buggy code.
     const saved =
@@ -122,7 +122,20 @@ export class ILMUplayGameEngine {
     this.studentProgram = safeParse(this.studentSource);
     this.applyProgramInternal(this.studentProgram);
     this.missionStartedAt = Date.now();
+    // QA fix (fresh AI context): mission transitions clear stale feedback.
+    this.lastValidation = null;
+    this.lastValidationFailures = [];
     return true;
+  }
+
+  /** Clear the active mission for Free Flight (all repaired mechanics). */
+  clearMission(): void {
+    this.mission = null;
+    this.studentProgram = null;
+    this.studentSource = '';
+    this.lastValidation = null;
+    this.lastValidationFailures = [];
+    this.applyProgramInternal(null);
   }
 
   startGame(): void {
@@ -242,25 +255,72 @@ export class ILMUplayGameEngine {
 
   /** Misbehaving code must never take the whole game down. */
   private applyProgramInternal(program: Program | null): void {
-    if (!program || !this.mission) {
-      this.hooks = defaultHooks;
+    // QA fix (mission progression): previously repaired student programs
+    // stay active in later missions. Every COMPLETED mission's saved program
+    // is re-applied on its own seam — the engine never silently replaces a
+    // student's solution with the built-in reference behaviour.
+    const seamSources: string[] = [];
+    if (this.progress && this.mission) {
+      for (const completed of MISSIONS) {
+        if (completed.missionId === this.mission.missionId) continue;
+        if (!this.progress.isCompleted(completed.gameId, completed.missionId)) continue;
+        const saved = this.progress.getStudentProgram(completed.gameId, completed.missionId);
+        if (saved) seamSources.push(saved);
+      }
+    }
+
+    const onProgramError: NonNullable<Parameters<typeof createProgramHooks>[2]> = (error) => {
+      // QA fix: student code that fails during live play must pause the
+      // game safely instead of crashing or freezing the loop.
+      const wasPlaying = this.state.status === 'playing';
+      if (wasPlaying) this.pauseGame();
+      this.emit('programError', {
+        fnName: error.fnName,
+        message: error.message,
+        isLoop: error.isLoop,
+        paused: wasPlaying,
+      });
+    };
+
+    if (!this.mission) {
+      // Free Flight: repaired programs keep driving their seams; anything
+      // without a saved program uses the reference behaviour.
+      const programs = parseAll(seamSources);
+      this.hooks = programs.length
+        ? createProgramHooks(
+            mergePrograms(programs),
+            { missionSeamFunctions: programs.flatMap((p) => p.functions.map((fn) => fn.name)) },
+            onProgramError,
+          )
+        : defaultHooks;
       return;
     }
+
+    if (!program) {
+      // current mission has no valid program — earlier seams still apply
+      const programs = parseAll(seamSources);
+      this.hooks = programs.length
+        ? createProgramHooks(
+            mergePrograms(programs),
+            { missionSeamFunctions: programs.flatMap((p) => p.functions.map((fn) => fn.name)) },
+            onProgramError,
+          )
+        : defaultHooks;
+      return;
+    }
+
+    // combine the current mission's program with earlier repaired ones
+    const earlier = parseAll(seamSources);
+    const combined = mergePrograms([program, ...earlier]);
     this.hooks = createProgramHooks(
-      program,
-      { missionSeamFunctions: [this.mission.seamFunction] },
-      (error) => {
-        // QA fix: student code that fails during live play must pause the
-        // game safely instead of crashing or freezing the loop.
-        const wasPlaying = this.state.status === 'playing';
-        if (wasPlaying) this.pauseGame();
-        this.emit('programError', {
-          fnName: error.fnName,
-          message: error.message,
-          isLoop: error.isLoop,
-          paused: wasPlaying,
-        });
+      combined,
+      {
+        missionSeamFunctions: [
+          this.mission.seamFunction,
+          ...earlier.map((p) => p.functions.map((fn) => fn.name)).flat(),
+        ],
       },
+      onProgramError,
     );
   }
 
@@ -369,6 +429,28 @@ function safeParse(source: string): Program | null {
   } catch {
     return null;
   }
+}
+
+/** Parse many sources, dropping any that fail (never throw here). */
+function parseAll(sources: string[]): Program[] {
+  const programs: Program[] = [];
+  for (const source of sources) {
+    const parsed = safeParse(source);
+    if (parsed) programs.push(parsed);
+  }
+  return programs;
+}
+
+/** Combine programs: earlier definitions win only if later ones omit them. */
+function mergePrograms(programs: Program[]): Program {
+  const functions = new Map<string, Program['functions'][number]>();
+  // later programs (current mission) take priority for the same fn name
+  for (const program of programs) {
+    for (const fn of program.functions) {
+      functions.set(fn.name, fn);
+    }
+  }
+  return { kind: 'Program', functions: [...functions.values()] };
 }
 
 // Re-exported for AI_INTEGRATION.md consumers.
