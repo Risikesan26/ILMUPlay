@@ -100,17 +100,24 @@ export class AppShell {
         display:flex; align-items:center; justify-content:center; font-size:44px; }
       .ipg-progbar { height:8px; background:#0b0e1a; border-radius:4px; margin-top:10px; overflow:hidden; }
       .ipg-progbar > div { height:100%; background:var(--green); }
-      /* console layout */
+      /* console layout — QA fix (responsive sizing): the playfield gets an
+         explicitly BOUNDED box; the canvas is sized by a ResizeObserver so
+         it is always non-zero, aspect-preserving, and never overflows. */
       .ipg-console { position:fixed; inset:0; background:var(--body); z-index:10;
-        display:flex; align-items:center; justify-content:center; flex-direction:column;
+        display:flex; flex-direction:column; overflow:hidden;
         padding: max(8px, env(safe-area-inset-top)) max(10px, env(safe-area-inset-right))
           max(8px, env(safe-area-inset-bottom)) max(10px, env(safe-area-inset-left)); }
-      .ipg-device { display:flex; align-items:center; gap:clamp(10px,3vw,42px);
+      .ipg-device { flex:1 1 auto; min-height:0; display:flex; flex-direction:row;
+        align-items:center; justify-content:center; gap:clamp(8px,2vw,28px);
         background:var(--bg); border:4px solid #141a2b; border-radius:26px;
-        padding:clamp(10px,2vw,24px); width:min(96vw,1200px);
-        justify-content:center; }
+        padding:clamp(8px,1.5vw,20px); width:100%; max-width:1280px;
+        margin:0 auto; box-sizing:border-box; overflow:hidden; }
       .ipg-screen-frame { position:relative; border-radius:16px; overflow:hidden;
-        border:3px solid #2a3350; background:#000; }
+        border:3px solid #2a3350; background:#000;
+        flex:0 0 auto; min-width:0; min-height:0; }
+      /* the canvas absolutely fills the frame — the frame is the single
+         source of truth for playfield size (no canvas→frame feedback) */
+      .ipg-screen-frame canvas { display:block; position:absolute; inset:0; }
       .ipg-controls-left, .ipg-controls-right { display:flex; flex-direction:column;
         align-items:center; gap:10px; flex:0 0 auto; }
       .ipg-dpad { display:grid; grid-template-columns:repeat(3,58px);
@@ -131,7 +138,15 @@ export class AppShell {
       .ipg-chip { background:rgba(16,19,33,.85); color:var(--text); border-radius:8px;
         padding:4px 10px; font-size:11px; border:1px solid #38445f; }
       .ipg-chip.warn { color:var(--yellow); border-color:var(--yellow); }
-      .ipg-sysbtns { display:flex; gap:8px; margin-top:6px; }
+      .ipg-sysbtns { display:flex; gap:8px; margin-top:6px; flex-wrap:wrap; justify-content:center; }
+      /* landscape: [left-wing] [playfield] [right-wing] — direct siblings */
+      /* portrait: playfield on top, controls row beneath — nothing clips */
+      @media (orientation:portrait) {
+        .ipg-device { flex-direction:column; gap:10px; }
+        .ipg-controls-row { display:flex; flex-direction:row !important; width:100%;
+          justify-content:space-between; align-items:flex-start; gap:12px; }
+      }
+      .ipg-controls-row { display:contents; }
       /* modal screens over the console */
       .ipg-modal { position:fixed; inset:0; background:rgba(16,19,33,.9); z-index:20;
         display:flex; align-items:center; justify-content:center; padding:16px; }
@@ -148,11 +163,6 @@ export class AppShell {
       .ipg-check { display:flex; gap:6px; align-items:center; font-size:11px; }
       .ipg-hint { background:#1d2b46; border-left:3px solid var(--purple); padding:8px 10px;
         border-radius:6px; font-size:12px; margin-top:8px; color:#d8ccf8; }
-      @media (orientation:portrait) {
-        .ipg-device { flex-direction:column; }
-        .ipg-console-row { flex-direction:row !important; width:100%;
-          justify-content:space-between; }
-      }
     `;
     document.head.appendChild(style);
   }
@@ -393,16 +403,6 @@ export class AppShell {
     left.appendChild(sysBtns);
     device.appendChild(left);
 
-    // centre: screen frame with Phaser canvas
-    const frame = this.el('div', 'ipg-screen-frame');
-    const ribbon = this.el('div', 'ipg-ribbon');
-    const missionChip = this.el('div', 'ipg-chip warn', missionId ? `MISSION ${missionId.toUpperCase()}` : 'FREE FLIGHT');
-    ribbon.appendChild(missionChip);
-    const stateChip = this.el('div', 'ipg-chip', 'SCORE 0');
-    ribbon.appendChild(stateChip);
-    frame.appendChild(ribbon);
-    device.appendChild(frame);
-
     // right: A/B buttons
     const right = this.el('div', 'ipg-controls-right');
     const ab = this.el('div', 'ipg-ab');
@@ -422,7 +422,24 @@ export class AppShell {
     const home = this.el('button', 'ipg-btn small', '⌂ Library');
     home.addEventListener('click', () => { sound.uiClick(); this.showLibrary(); });
     right.appendChild(home);
-    device.appendChild(right);
+
+    // centre: screen frame with Phaser canvas
+    const frame = this.el('div', 'ipg-screen-frame');
+    const ribbon = this.el('div', 'ipg-ribbon');
+    const missionChip = this.el('div', 'ipg-chip warn', missionId ? `MISSION ${missionId.toUpperCase()}` : 'FREE FLIGHT');
+    ribbon.appendChild(missionChip);
+    const stateChip = this.el('div', 'ipg-chip', 'SCORE 0');
+    ribbon.appendChild(stateChip);
+    frame.appendChild(ribbon);
+
+    // QA fix (portrait layout): controlsRow wraps the wings. In landscape
+    // it is display:contents (wings flank the display as device children);
+    // in portrait it becomes a real row BELOW the display.
+    const controlsRow = this.el('div', 'ipg-controls-row');
+    controlsRow.appendChild(left);
+    controlsRow.appendChild(right);
+    device.appendChild(frame);
+    device.appendChild(controlsRow);
 
     consoleNode.appendChild(device);
 
@@ -449,19 +466,25 @@ export class AppShell {
       this.engine.clearMission();
     }
 
-    // start Phaser inside the frame
+    // start Phaser inside the frame — QA fix (responsive sizing): the game
+    // uses Scale.NONE; a ResizeObserver sizes the canvas explicitly from the
+    // frame's bounded box, preserving 16:9 without FIT-mode's degenerate
+    // measurements (48×27 / 5×3 / overflow) on odd viewports.
     const game = new Phaser.Game({
       type: Phaser.AUTO,
       parent: frame,
       width: WORLD.width,
       height: WORLD.height,
       backgroundColor: '#101321',
-      scale: { mode: Phaser.Scale.FIT, autoCenter: Phaser.Scale.CENTER_BOTH },
+      scale: { mode: Phaser.Scale.NONE, autoCenter: Phaser.Scale.NO_CENTER },
       fps: { target: 60 },
       scene: [new WauAdventureScene(this.engine, this)],
     });
     this.phaserGame = game;
     this.engine.startGame();
+
+    // size + observe the playfield
+    this.mountPlayfield(frame, device, game, left, right, controlsRow);
 
     // multitouch bindings
     this.bindControlTouch(dpadButtons, aBtn, bBtn, stateChip);
@@ -469,6 +492,119 @@ export class AppShell {
     // pause overlay management
     this.engine.on('gameStarted', () => { this.pauseOverlay?.remove(); this.pauseOverlay = null; });
   }
+
+  /**
+   * QA fix (responsive console): compute the playfield box from the device
+   * container's ACTUAL available space, clamped sane, and set the frame +
+   * canvas to an aspect-correct size. A ResizeObserver keeps it correct
+   * through rotation/resize; it is disconnected on teardown.
+   */
+  private mountPlayfield(
+    frame: HTMLElement,
+    device: HTMLElement,
+    game: Phaser.Game,
+    left?: HTMLElement,
+    right?: HTMLElement,
+    controlsRow?: HTMLElement,
+  ): void {
+    const GAME_ASPECT = WORLD.width / WORLD.height;
+
+    const layout = (): void => {
+      const deviceRect = device.getBoundingClientRect();
+      const deviceStyle = getComputedStyle(device);
+      const padX =
+        parseFloat(deviceStyle.paddingLeft) + parseFloat(deviceStyle.paddingRight);
+      const padY =
+        parseFloat(deviceStyle.paddingTop) + parseFloat(deviceStyle.paddingBottom);
+      const portrait = window.innerHeight > window.innerWidth;
+      const gap = parseFloat(deviceStyle.columnGap || deviceStyle.gap || '16') || 16;
+
+      // measure the ACTUAL wings; zero the frame first so the wings report
+      // their natural size, then restore below.
+      const prevW = frame.style.width;
+      const prevH = frame.style.height;
+      frame.style.width = '0px';
+      frame.style.height = '0px';
+      // read wings at natural size
+      const leftRect = left ? left.getBoundingClientRect() : { width: 0, height: 0 };
+      const rightRect = right ? right.getBoundingClientRect() : { width: 0, height: 0 };
+      frame.style.width = prevW;
+      frame.style.height = prevH;
+      const leftW = Math.min(leftRect.width, 210);
+      const rightW = Math.min(rightRect.width, 210);
+      let availW: number;
+      let availH: number;
+      if (portrait) {
+        // portrait: display on top, controls row below (full device width)
+        const rowH =
+          controlsRow && controlsRow.getBoundingClientRect().height > 0
+            ? controlsRow.getBoundingClientRect().height
+            : Math.min(Math.max(leftRect.height, rightRect.height) || 260, 340);
+        const controlsH = Math.min(rowH, 340);
+        availW = Math.max(120, deviceRect.width - padX);
+        availH = Math.max(100, deviceRect.height - padY - controlsH - gap);
+      } else {
+        // landscape: wings flank the display
+        availW = Math.max(
+          120, deviceRect.width - padX - leftW - rightW - 2 * gap,
+        );
+        availH = Math.max(120, deviceRect.height - padY);
+      }
+
+      // largest 16:9 box that fits
+      let w = availW;
+      let h = w / GAME_ASPECT;
+      if (h > availH) {
+        h = availH;
+        w = h * GAME_ASPECT;
+      }
+      w = Math.max(160, Math.floor(w));
+      h = Math.max(90, Math.floor(h));
+
+      frame.style.width = `${w}px`;
+      frame.style.height = `${h}px`;
+
+      // keep the canvas exactly the frame size; logical game size stays
+      // WORLD so the scene never restyles content on resize
+      const canvas = game.canvas ?? game.scale?.canvas;
+      if (canvas) {
+        canvas.style.width = `${w}px`;
+        canvas.style.height = `${h}px`;
+        canvas.style.position = 'absolute';
+        canvas.style.left = '0';
+        canvas.style.top = '0';
+        // backbuffer matches the CSS size so rendering stays crisp
+        canvas.width = w;
+        canvas.height = h;
+      }
+    };
+
+    layout();
+    // observer on the device container: rotation, resize, and orientation
+    // changes all funnel through here; disconnect happens in destroyPhaser
+    this.playfieldObserver?.disconnect();
+    this.playfieldObserver = new ResizeObserver(() => layout());
+    this.playfieldObserver.observe(device);
+    // orientation flips don't always fire ResizeObserver immediately
+    window.addEventListener('orientationchange', this.playfieldOrientationHandler);
+  }
+
+  private playfieldObserver: ResizeObserver | null = null;
+
+  private playfieldOrientationHandler = (): void => {
+    // re-mount (re-layout + observer) shortly after the viewport reflows
+    setTimeout(() => {
+      const consoleEl = this.screens.get('console');
+      const frame = consoleEl?.querySelector('.ipg-screen-frame') as HTMLElement | null;
+      const device = consoleEl?.querySelector('.ipg-device') as HTMLElement | null;
+      const left = consoleEl?.querySelector('.ipg-controls-left') as HTMLElement | null;
+      const right = consoleEl?.querySelector('.ipg-controls-right') as HTMLElement | null;
+      const controlsRow = consoleEl?.querySelector('.ipg-controls-row') as HTMLElement | null;
+      if (frame && device && this.phaserGame) {
+        this.mountPlayfield(frame, device, this.phaserGame, left ?? undefined, right ?? undefined, controlsRow ?? undefined);
+      }
+    }, 120);
+  };
 
   private pauseOverlay: HTMLElement | null = null;
 
@@ -920,6 +1056,11 @@ export class AppShell {
   }
 
   private destroyPhaser(): void {
+    // QA fix (listener teardown): stop observing the playfield and drop the
+    // orientation handler before destroying the game — no leaked observers.
+    this.playfieldObserver?.disconnect();
+    this.playfieldObserver = null;
+    window.removeEventListener('orientationchange', this.playfieldOrientationHandler);
     if (this.phaserGame) {
       this.phaserGame.destroy(true);
       this.phaserGame = null;
