@@ -32,10 +32,12 @@ npm install        # if needed
 npm run cap:sync   # = npm run build && npx cap sync ios
 ```
 
-The QA-fix pass re-ran the full verification chain: 99/99 tests, clean
-typecheck and lint, 0 `npm audit` vulnerabilities, successful production
-build, and a successful `cap sync`. A green web build does NOT by itself
-prove device compatibility — the checklist below remains mandatory.
+Both QA-fix passes re-ran the full verification chain: 126/126 tests,
+clean typecheck and lint, 0 `npm audit` vulnerabilities, successful
+production build, and a successful `cap sync`. The responsive console was
+verified across all 10 required viewports in the browser (see
+QA_FIX_REPORT.md) — but a green web build does NOT by itself prove device
+compatibility; the checklist below remains mandatory.
 
 ## Open in Xcode
 

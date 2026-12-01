@@ -31,7 +31,7 @@ const engine = new ILMUplayGameEngine({
 | `applyStudentCode(code)` | Text-editor path. Parses to AST, applies to engine. Returns `{ok, error?}`. |
 | `applyProgram(program)` | **Blockly path.** Accepts an AST object or its JSON string. |
 | `getStudentCode()` / `getStudentProgram()` | Current text / AST. |
-| `validateSolution(source?)` | Runs scenarios headlessly; returns a `ValidationResult`. Pass the live editor text — validation always targets the current contents. |
+| `validateSolution(source?)` | Runs scenarios headlessly; returns a `ValidationResult`. Pass the live editor text — validation always targets the current contents. If the last `applyStudentCode` FAILED, a no-argument call returns a syntax failure for the broken draft — never the last-known-good program. |
 | `getGameState()` / `getGameSnapshot()` | Live state / JSON-safe clone. |
 | `getMissionContext()` | AI tutor payload (see AI_INTEGRATION.md). |
 | `getProgress()` | ProgressStore access. |
@@ -134,6 +134,9 @@ if (result?.passed) unlockNextMission();
 
 ## Notes
 
+- `applyProgram` submissions persist and restore as ASTs: reopening in a
+  NEW engine/store deserializes the stored AST directly (never parses JSON
+  as JavaScript) — round-trip tested in `tests/astRestoration.test.ts`.
 - Completed missions persist a versioned `ProgramRecord`
   (`{version, format, text, ast}`) — restore either representation via
   `getStudentProgram()` (text) or `getStudentAst()` (serialized AST).

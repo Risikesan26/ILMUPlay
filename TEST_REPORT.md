@@ -1,11 +1,12 @@
 # TEST_REPORT.md — Executed tests, results, and limitations
 
-Last full run: 2026-12-01 (post QA-fix pass). All commands below were executed
-on this machine; results are reported exactly as observed.
+Last full run: 2026-12-01 (post final stability & mobile-readiness pass,
+commits ba7091a…6e25485). All commands below were executed on this
+machine; results are reported exactly as observed.
 
 ## Automated test suite (Vitest)
 
-**99/99 passing** — `npm test`
+**126/126 passing** — `npm test`
 
 | Suite | File | Tests | Covers |
 |---|---|---|---|
@@ -15,6 +16,10 @@ on this machine; results are reported exactly as observed.
 | Storage | `tests/storage.test.ts` | 8 | Persistence, attempts/hints, reset, schema versioning, corrupted JSON, migration, best score |
 | Integrations | `tests/integrations.test.ts` | 12 | Facade API, events (incl. `bugDiscovered`), mission completion, syntax resilience, Blockly AST path, mission context, pause/resume, destroy, mock hints |
 | **QA regression** | `tests/qaRegression.test.ts` | 27 | **Every confirmed QA defect** — see QA_FIX_REPORT.md for the defect-by-defect mapping |
+| **Sprite lifecycle** | `tests/spriteLifecycle.test.ts` | 8 | P0 setTexture-on-destroyed-sprite crash: collect/miss/restart-mid-animation/shutdown/stress in a real Phaser game (jsdom + canvas stub) |
+| **Stale validation API** | `tests/staleValidation.test.ts` | 8 | Failed apply invalidates the draft for all five missions; no-arg + explicit validation; completion blocking; gameplay recovery separation |
+| **AST restoration** | `tests/astRestoration.test.ts` | 6 | AST-only records restore in new engine+store: non-null, drives gameplay, validates, persists to later missions and Free Flight, round-trip, text path |
+| **Mission 4 discovery** | `tests/m4Discovery.test.ts` | 5 | Wrong wave count fires m4 bugDiscovered once per run; corrected programs never; restart re-checks |
 
 ## Static checks
 
@@ -25,6 +30,13 @@ on this machine; results are reported exactly as observed.
 - Production build: `npm run build` — **succeeds**.
 - Capacitor sync: `npx cap sync ios` — **succeeds** (assets current).
 
+## Responsive viewport verification (browser, all pass)
+
+Canvas == frame, 16:9, zero horizontal overflow at 375×667, 390×844,
+393×852, 430×932, 667×375, 844×390, 852×393, 932×430, 768×1024, 1280×720;
+rotation without reload re-lays out (354×199 ↔ 396×223). Full table in
+QA_FIX_REPORT.md; screenshots v01–v04 in gui-test-screenshots/.
+
 ## iOS build
 
 `xcodebuild -project App.xcodeproj -scheme App -destination 'generic/platform=iOS
@@ -32,7 +44,14 @@ Simulator' build CODE_SIGNING_ALLOWED=NO` — **BUILD SUCCEEDED** (Xcode 27.1).
 
 ## Browser GUI verification (in-app browser)
 
-Evidence in `gui-test-screenshots/` (original run t01–t10, QA-fix run q01–q02).
+Evidence in `gui-test-screenshots/` (t01–t10, q01–q02, v01–v04).
+
+| Test point | Result |
+|---|---|
+| **Zero uncaught Phaser exceptions** across sustained play (20 rounds), restarts, debug round-trips, library navigation | PASS |
+| Sprite-map integrity after sustained play (no destroyed sprite in live map, no retirement debris) | PASS |
+| Full learning cycle on the fixed build: m1 → complete → m2 → complete, progression persisted | PASS (`v04`) |
+| All 10 viewports + rotation without reload | PASS (table above) |
 
 | Test point | Result |
 |---|---|

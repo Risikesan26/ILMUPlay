@@ -1,10 +1,13 @@
 # HANDOVER.md — ILMUplay Go
 
-## Status: complete MVP + 5 missions + QA audit fixes
+## Status: complete MVP + 5 missions + both QA audit rounds fixed
 
-**Post-audit state (see QA_FIX_REPORT.md):** 99/99 automated tests, 0 lint
-errors, 0 dependency vulnerabilities, production build + iOS sync clean, and
-the QA audit's 18 confirmed defects fixed with dedicated regression tests.
+**Final state (see QA_FIX_REPORT.md):** 126/126 automated tests, 0 lint
+errors, 0 vulnerabilities, clean build + iOS sync, zero uncaught Phaser
+exceptions in browser verification, all 10 required viewports verified —
+including both P0 release blockers (sprite lifecycle crash, responsive
+console sizing) reproduced and fixed with regression tests
+(commits ba7091a, f23fc63, e22fd81, ebbe20f, 6e25485).
 
 Everything in the acceptance criteria is implemented and verified:
 
