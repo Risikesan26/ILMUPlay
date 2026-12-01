@@ -1,0 +1,13 @@
+{
+  "appId": "com.ilmuplay.go",
+  "appName": "ILMUplay Go",
+  "webDir": "dist",
+  "bundledWebRuntime": false,
+  "ios": {
+    "contentInset": "always",
+    "backgroundColor": "#101321"
+  },
+  "server": {
+    "androidScheme": "https"
+  }
+}
