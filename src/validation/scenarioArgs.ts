@@ -56,14 +56,18 @@ export function runSeamCall(
     } catch (error) {
       return seamCallError(scenario, error);
     }
-    if (typeof returned === 'number' && returned !== 0) {
-      return checkYDirection(scenario, returned);
+    if (returned !== null && typeof returned !== 'number') {
+      return seamCallError(scenario, new RuntimeError('Return a number for movement, or change kite.y.'));
     }
     const newY = kite.y;
-    if (typeof newY === 'number' && newY !== 270) {
-      return checkYDirection(scenario, newY - 270);
+    if (typeof newY !== 'number' || !Number.isFinite(newY)) {
+      return seamCallError(scenario, new RuntimeError('The kite position must be a finite number.'));
     }
-    return checkYDirection(scenario, 0);
+    const delta = typeof returned === 'number' && returned !== 0 ? returned : newY - 270;
+    if (!Number.isFinite(delta)) {
+      return seamCallError(scenario, new RuntimeError('The movement amount must be finite.'));
+    }
+    return checkYDirection(scenario, delta);
   }
 
   let returned: RuntimeValue;
@@ -101,6 +105,18 @@ export function runSeamCall(
 }
 
 function checkYDirection(scenario: ValidationScenario, delta: number): ScenarioResult {
+  const exact = scenario.expect.kiteYDelta;
+  if (exact !== undefined) {
+    const ok = delta === exact;
+    return {
+      name: scenario.name,
+      description: scenario.description,
+      passed: ok,
+      expected: `the kite moves ${exact} vertically`,
+      actual: `the kite moved ${delta} vertically`,
+      errorCategory: ok ? undefined : 'wrong-behaviour',
+    };
+  }
   const want = scenario.expect.kiteYDeltaSign ?? '0';
   const got = delta < 0 ? '-' : delta > 0 ? '+' : '0';
   const ok = got === want;

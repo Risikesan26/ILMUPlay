@@ -58,7 +58,7 @@ export class Parser {
   private eat(type: Token['type'], value?: string): Token {
     if (!this.at(type, value)) {
       const found = this.peek();
-      const expected = value ?? type;
+      const expected = value ?? (type === 'ident' ? 'a name, such as a function or variable name' : type);
       throw new ParseError(
         `I expected "${expected}" but found "${found.value || 'the end of the code'}".`,
         found.line,
@@ -154,6 +154,7 @@ export class Parser {
   private parseAssignOrExpr(): Statement {
     // Look ahead for identifier/property followed by an assignment operator.
     if (this.at('ident')) {
+      if (this.peek(1).value === '++' || this.peek(1).value === '--') return this.parseUpdate();
       let offset = 1;
       // member chains: ident ( . ident )*
       while (this.peek(offset).type === 'punct' && this.peek(offset).value === '.') {

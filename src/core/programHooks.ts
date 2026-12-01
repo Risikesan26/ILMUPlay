@@ -18,7 +18,7 @@
  */
 
 import { Program } from '../runtime/ast';
-import { Interpreter, RuntimeValue, RuntimeObject } from '../runtime/interpreter';
+import { Interpreter, RuntimeValue, RuntimeObject, RuntimeError } from '../runtime/interpreter';
 import {
   GameState,
   GameProgramHooks,
@@ -35,6 +35,7 @@ const OBSTACLE_HEIGHT = WORLD.obstacleHeight;
 export interface ProgramHooksConfig {
   /** Function the engine will call for the mission's seam, e.g. "onCoinCollected". */
   missionSeamFunctions: string[];
+  baseHooks?: GameProgramHooks;
 }
 
 /** Called when student code fails during live gameplay. */
@@ -66,7 +67,7 @@ export function createProgramHooks(
   config: ProgramHooksConfig,
   onProgramError?: ProgramErrorListener,
 ): GameProgramHooks {
-  const hooks: GameProgramHooks = { ...defaultHooks };
+  const hooks: GameProgramHooks = { ...(config.baseHooks ?? defaultHooks) };
   const failureCounts = new Map<string, number>();
 
   /** Run a student call; throws are contained and reported. */
@@ -99,6 +100,13 @@ export function createProgramHooks(
     const studentFn = program.functions.find((fn) => fn.name === fnName);
     if (!studentFn) continue; // fall back to reference behaviour
 
+    const booleanAnswer = (args: boolean[]): boolean => {
+      const value = invokeStudent(new Interpreter(program), fnName, studentFn.params.length, {
+        args,
+      });
+      if (typeof value !== 'boolean') throw new RuntimeError('Return true or false for this decision.');
+      return value;
+    };
     const original = defaultHooks[seam] as unknown as (...args: unknown[]) => unknown;
     const paramCount = studentFn.params.length;
     const interpreter = () => new Interpreter(program);
@@ -109,9 +117,13 @@ export function createProgramHooks(
         coin: unknown,
       ) => {
         // Contract: onCoinCollected(score) returns the new total score.
-        const call = safeCall(fnName, () =>
-          invokeStudent(interpreter(), fnName, paramCount, { args: [state.score] }),
-        );
+        const call = safeCall(fnName, () => {
+          const score = invokeStudent(interpreter(), fnName, paramCount, { args: [state.score] });
+          if (typeof score !== 'number' || !Number.isSafeInteger(score) || score < 0) {
+            throw new RuntimeError('Return a whole number of points, zero or higher.');
+          }
+          return score;
+        });
         if (call.ok && typeof call.value === 'number') return call.value;
         return original(state, coin) as number;
       };
@@ -128,15 +140,24 @@ export function createProgramHooks(
         // writes are visible on it after the call
         const kiteRef: RuntimeObject = { x: state.kite.x, y: state.kite.y };
         interp.expose('kite', kiteRef);
-        const call = safeCall(fnName, () =>
-          invokeStudent(interp, fnName, paramCount, { input, speed }),
-        );
-        if (call.ok) {
-          // dy from the return value, or from direct kite.y movement
-          if (typeof call.value === 'number' && call.value !== 0) return call.value;
+        const call = safeCall(fnName, () => {
+          const returned = invokeStudent(interp, fnName, paramCount, { input, speed });
           const newY = kiteRef.y;
-          if (typeof newY === 'number') return newY - state.kite.y;
-        }
+          const moved = newY !== state.kite.y;
+          if (returned !== null && typeof returned !== 'number') {
+            throw new RuntimeError('Return a number for movement, or change kite.y.');
+          }
+          if (typeof newY !== 'number' || !Number.isFinite(newY)) {
+            throw new RuntimeError('The kite position must be a finite number.');
+          }
+          const delta = typeof returned === 'number' && returned !== 0
+            ? returned : moved ? newY - state.kite.y : 0;
+          if (!Number.isFinite(delta) || Math.abs(delta) > WORLD.height) {
+            throw new RuntimeError('The movement amount is outside the playable range.');
+          }
+          return delta;
+        });
+        if (call.ok && typeof call.value === 'number') return call.value;
         return original(state, input, speed) as number;
       };
     }
@@ -147,11 +168,7 @@ export function createProgramHooks(
         isColliding: boolean,
         shielded: boolean,
       ) => {
-        const call = safeCall(fnName, () =>
-          invokeStudent(interpreter(), fnName, paramCount, {
-            args: [isColliding, shielded],
-          }),
-        );
+        const call = safeCall(fnName, () => booleanAnswer([isColliding, shielded]));
         if (call.ok && typeof call.value === 'boolean') return call.value;
         return original(state, isColliding, shielded) as boolean;
       };
@@ -196,11 +213,7 @@ export function createProgramHooks(
         state: GameState,
         shieldActive: boolean,
       ) => {
-        const call = safeCall(fnName, () =>
-          invokeStudent(interpreter(), fnName, paramCount, {
-            args: [shieldActive],
-          }),
-        );
+        const call = safeCall(fnName, () => booleanAnswer([shieldActive]));
         if (call.ok && typeof call.value === 'boolean') return call.value;
         return original(state, shieldActive) as boolean;
       };

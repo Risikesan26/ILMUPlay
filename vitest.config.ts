@@ -20,6 +20,7 @@ export default defineConfig({
             'tests/staleValidation.test.ts',
             'tests/astRestoration.test.ts',
             'tests/m4Discovery.test.ts',
+            'tests/finalAuditRegression.test.ts',
           ],
           environment: 'node',
         },

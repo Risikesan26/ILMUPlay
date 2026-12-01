@@ -8,7 +8,7 @@
  * "score = score + 1".
  */
 
-import { Program } from '../runtime/ast';
+import { Program, isProgram } from '../runtime/ast';
 import { parseProgram } from '../runtime/parser';
 import { RuntimeError } from '../runtime/interpreter';
 import {
@@ -297,8 +297,10 @@ export function validateSolution(
     } catch (error) {
       return syntaxFailure(mission, error);
     }
-  } else {
+  } else if (isProgram(studentCode)) {
     program = studentCode;
+  } else {
+    return syntaxFailure(mission, new Error('The block program is incomplete or invalid.'));
   }
 
   if (!program.functions.some((fn) => fn.name === mission.seamFunction)) {

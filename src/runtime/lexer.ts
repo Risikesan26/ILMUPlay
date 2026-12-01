@@ -36,7 +36,7 @@ export class SyntaxErrorInfo extends Error {
   line: number;
   col: number;
   constructor(message: string, line: number, col: number) {
-    super(message);
+    super(`Line ${line}, column ${col}: ${message}`);
     this.name = 'SyntaxErrorInfo';
     this.line = line;
     this.col = col;
@@ -97,6 +97,9 @@ export function tokenize(source: string): Token[] {
       const text = source.slice(i, j);
       if ((text.match(/\./g) ?? []).length > 1) {
         throw new SyntaxErrorInfo(`"${text}" is not a valid number.`, line, i - lineStart + 1);
+      }
+      if (!Number.isFinite(Number(text))) {
+        throw new SyntaxErrorInfo('This number is too large.', line, i - lineStart + 1);
       }
       push('num', text);
       i = j;

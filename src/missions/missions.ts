@@ -63,6 +63,7 @@ export type ScenarioExpectation = {
   notEvents?: string[];
   /** Expected kite y delta (vertical movement direction). */
   kiteYDeltaSign?: '+' | '-' | '0';
+  kiteYDelta?: number;
   /** lifeLost must occur only after shieldExpired in the event order. */
   lifeLostAfterShieldExpiry?: boolean;
 };
@@ -163,7 +164,7 @@ function onCoinCollected(score) {
     ],
     unlockCondition: {},
     completionExplanation:
-      'You fixed the score by changing what gets added to the variable. Variables remember values, and "score += 1" means "take the value in score, add 1, and store it back".',
+      'The repaired function adds one point to the current score for every coin. A variable keeps track of that total between coins.',
     discoveryNotification:
       'Something strange happened! You collected a coin, but your score did not change.',
   },
@@ -209,13 +210,31 @@ function applyVerticalMove(up, down, speed) {
         name: 'up decreases the kite y position',
         description: 'In screen coordinates, smaller y means higher on screen.',
         input: { callFunction: 'applyVerticalMove', args: [true, false, 5] },
-        expect: { kiteYDeltaSign: '-' },
+        expect: { kiteYDelta: -5 },
       },
       {
         name: 'down increases the kite y position',
         description: 'Larger y means lower on the screen.',
         input: { callFunction: 'applyVerticalMove', args: [false, true, 5] },
-        expect: { kiteYDeltaSign: '+' },
+        expect: { kiteYDelta: 5 },
+      },
+      {
+        name: 'the kite stays still without vertical input',
+        description: 'No button means zero vertical movement.',
+        input: { callFunction: 'applyVerticalMove', args: [false, false, 5] },
+        expect: { kiteYDelta: 0 },
+      },
+      {
+        name: 'up follows the supplied speed',
+        description: 'The direction stays correct at a different speed.',
+        input: { callFunction: 'applyVerticalMove', args: [true, false, 9] },
+        expect: { kiteYDelta: -9 },
+      },
+      {
+        name: 'down follows the supplied speed',
+        description: 'The direction stays correct at a different speed.',
+        input: { callFunction: 'applyVerticalMove', args: [false, true, 9] },
+        expect: { kiteYDelta: 9 },
       },
       {
         name: 'horizontal controls still work',
@@ -232,12 +251,12 @@ function applyVerticalMove(up, down, speed) {
     ],
     hints: [
       { level: 1, text: 'On a screen, y = 0 is the top. Moving up means making y smaller.' },
-      { level: 2, text: 'Compare the "if (up)" and "if (down)" blocks. They both change kite.y — but do they use + or - the right way round?' },
-      { level: 3, text: 'In the "if (up)" block, change "kite.y += speed;" to "kite.y -= speed;". Do the opposite for "if (down)".' },
+      { level: 2, text: 'Compare the "if (up)" and "if (down)" blocks. They set dy, the change in height. Which sign moves toward the top?' },
+      { level: 3, text: 'In the "if (up)" block, try setting dy to -speed. In the "if (down)" block, try setting dy to speed.' },
     ],
     unlockCondition: { requiresMissionCompleted: 'm1' },
     completionExplanation:
-      'Screens measure y downwards: y = 0 at the top. "kite.y -= speed" moves up (smaller y) and "kite.y += speed" moves down (bigger y).',
+      'Screens measure y downwards. A negative change moves the kite up, and a positive change moves it down.',
     discoveryNotification:
       'Something strange happened! Pressing UP made the kite fly down.',
   },

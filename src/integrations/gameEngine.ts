@@ -21,7 +21,7 @@ import {
   GAME_ID,
 } from '../core/engine';
 import { createProgramHooks } from '../core/programHooks';
-import { Program, deserializeProgram, serializeProgram } from '../runtime/ast';
+import { Program, deserializeProgram, isProgram, serializeProgram } from '../runtime/ast';
 import { parseProgram } from '../runtime/parser';
 import { Mission, MISSIONS } from '../missions/missions';
 import { validateSolution, ValidationResult } from '../validation/validator';
@@ -159,7 +159,8 @@ export class ILMUplayGameEngine {
     this.studentProgram = null;
     this.studentSource = '';
     this.draftState = 'none';
-    // keep lastGoodProgram semantics: cleared missions' saved programs
+    this.lastGoodProgram = null;
+    // Cleared missions' saved programs
     // still drive their seams via applyProgramInternal(null)
     this.lastValidation = null;
     this.lastValidationFailures = [];
@@ -259,27 +260,20 @@ export class ILMUplayGameEngine {
       }
       return { ok: true };
     } catch (error) {
-      // QA fix (stale validation API): a failed apply invalidates the
-      // CURRENT draft. studentSource holds the broken text, the parsed
-      // program is dropped, and validateSolution() will report a syntax
-      // failure — it can never silently re-validate an earlier submission.
-      this.studentSource = code;
-      this.studentProgram = null;
-      this.draftState = 'invalid';
-      // gameplay recovery: keep the last-known-good program on the seams so
-      // the game stays playable while the student fixes their draft
-      this.applyProgramInternal(this.lastGoodProgram);
+      this.rejectDraft(code);
       return { ok: false, error: error instanceof Error ? error.message : String(error) };
     }
   }
 
   /** Blockly path: apply an instruction/AST program directly. */
   applyProgram(program: Program | string): boolean {
-    const parsed =
-      typeof program === 'string'
-        ? deserializeProgram(program)
-        : program;
-    if (!parsed) return false;
+    const parsed = typeof program === 'string'
+      ? deserializeProgram(program)
+      : isProgram(program) ? program : null;
+    if (!parsed) {
+      this.rejectDraft(typeof program === 'string' ? program : '');
+      return false;
+    }
     this.studentProgram = parsed;
     this.studentSource = serializeProgram(parsed);
     this.draftState = 'valid';
@@ -293,27 +287,15 @@ export class ILMUplayGameEngine {
     return true;
   }
 
-  /** Misbehaving code must never take the whole game down. */
-  private applyProgramInternal(program: Program | null): void {
-    // QA fix (mission progression): previously repaired student programs
-    // stay active in later missions. Every COMPLETED mission's saved program
-    // is re-applied on its own seam — the engine never silently replaces a
-    // student's solution with the built-in reference behaviour.
-    const seamSources: string[] = [];
-    if (this.progress) {
-      for (const completed of MISSIONS) {
-        // skip the CURRENT mission (its program is applied separately);
-        // in Free Flight (mission === null) every completed mission applies
-        if (this.mission && completed.missionId === this.mission.missionId) continue;
-        if (!this.progress.isCompleted(completed.gameId, completed.missionId)) continue;
-        const record = this.progress.getProgramRecord(completed.gameId, completed.missionId);
-        const restored = record ? restoreProgramRecord(record) : null;
-        if (restored && restored.program) {
-          seamSources.push(restored.source);
-        }
-      }
-    }
+  private rejectDraft(source: string): void {
+    this.studentSource = source;
+    this.studentProgram = null;
+    this.draftState = 'invalid';
+    this.applyProgramInternal(this.lastGoodProgram);
+  }
 
+  /** Apply each saved mission in its own scope, including structured programs. */
+  private applyProgramInternal(program: Program | null): void {
     const onProgramError: NonNullable<Parameters<typeof createProgramHooks>[2]> = (error) => {
       // QA fix: student code that fails during live play must pause the
       // game safely instead of crashing or freezing the loop.
@@ -327,46 +309,28 @@ export class ILMUplayGameEngine {
       });
     };
 
-    if (!this.mission) {
-      // Free Flight: repaired programs keep driving their seams; anything
-      // without a saved program uses the reference behaviour.
-      const programs = parseAll(seamSources);
-      this.hooks = programs.length
-        ? createProgramHooks(
-            mergePrograms(programs),
-            { missionSeamFunctions: programs.flatMap((p) => p.functions.map((fn) => fn.name)) },
-            onProgramError,
-          )
-        : defaultHooks;
-      return;
+    let hooks = defaultHooks;
+    if (this.progress) {
+      for (const mission of MISSIONS) {
+        if (mission.missionId === this.mission?.missionId) continue;
+        if (!this.progress.isCompleted(mission.gameId, mission.missionId)) continue;
+        const record = this.progress.getProgramRecord(mission.gameId, mission.missionId);
+        const savedProgram = record ? restoreProgramRecord(record).program : null;
+        if (savedProgram) {
+          hooks = createProgramHooks(savedProgram, {
+            missionSeamFunctions: [mission.seamFunction],
+            baseHooks: hooks,
+          }, onProgramError);
+        }
+      }
     }
-
-    if (!program) {
-      // current mission has no valid program — earlier seams still apply
-      const programs = parseAll(seamSources);
-      this.hooks = programs.length
-        ? createProgramHooks(
-            mergePrograms(programs),
-            { missionSeamFunctions: programs.flatMap((p) => p.functions.map((fn) => fn.name)) },
-            onProgramError,
-          )
-        : defaultHooks;
-      return;
+    if (this.mission && program) {
+      hooks = createProgramHooks(program, {
+        missionSeamFunctions: [this.mission.seamFunction],
+        baseHooks: hooks,
+      }, onProgramError);
     }
-
-    // combine the current mission's program with earlier repaired ones
-    const earlier = parseAll(seamSources);
-    const combined = mergePrograms([program, ...earlier]);
-    this.hooks = createProgramHooks(
-      combined,
-      {
-        missionSeamFunctions: [
-          this.mission.seamFunction,
-          ...earlier.map((p) => p.functions.map((fn) => fn.name)).flat(),
-        ],
-      },
-      onProgramError,
-    );
+    this.hooks = hooks;
   }
 
   getStudentCode(): string {
@@ -440,6 +404,7 @@ export class ILMUplayGameEngine {
     this.progress?.recordAttempt(this.mission.gameId, this.mission.missionId);
     this.emit('validationCompleted', result);
     if (result.passed && this.mission) {
+      this.lastGoodProgram = validatedProgram;
       const elapsed = this.missionStartedAt ? Date.now() - this.missionStartedAt : 0;
       // QA fix (AST persistence): save BOTH the text and the serialized AST
       // so text and block editors can restore this solution reliably.
@@ -548,28 +513,6 @@ function restoreProgramRecord(record: {
     if (program) return { program, source: record.text };
   }
   return { program: null, source: record.text ?? record.ast ?? '' };
-}
-
-/** Parse many sources, dropping any that fail (never throw here). */
-function parseAll(sources: string[]): Program[] {
-  const programs: Program[] = [];
-  for (const source of sources) {
-    const parsed = safeParse(source);
-    if (parsed) programs.push(parsed);
-  }
-  return programs;
-}
-
-/** Combine programs: earlier definitions win only if later ones omit them. */
-function mergePrograms(programs: Program[]): Program {
-  const functions = new Map<string, Program['functions'][number]>();
-  // later programs (current mission) take priority for the same fn name
-  for (const program of programs) {
-    for (const fn of program.functions) {
-      functions.set(fn.name, fn);
-    }
-  }
-  return { kind: 'Program', functions: [...functions.values()] };
 }
 
 // Re-exported for AI_INTEGRATION.md consumers.

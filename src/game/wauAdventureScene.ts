@@ -8,7 +8,7 @@
 
 import Phaser from 'phaser';
 import { WORLD } from '../core/engine';
-import { ILMUplayGameEngine } from '../integrations/gameEngine';
+import { ILMUplayGameEngine, type GameEventPayload } from '../integrations/gameEngine';
 import { sound } from './sound';
 import { AppShell } from '../ui/appShell';
 import { createTextures } from './textures';
@@ -44,7 +44,13 @@ export class WauAdventureScene extends Phaser.Scene {
 
   private bugToast: Phaser.GameObjects.Container | null = null;
 
-  constructor(engine: ILMUplayGameEngine, appShell: AppShell) {
+  private disposeSubscriptions: (() => void) | null = null;
+
+  constructor(
+    engine: ILMUplayGameEngine,
+    appShell: AppShell,
+    private openingDiscovery?: GameEventPayload['bugDiscovered'],
+  ) {
     super({ key: 'WauAdventure' });
     this.engine = engine;
     this.appShell = appShell;
@@ -111,25 +117,36 @@ export class WauAdventureScene extends Phaser.Scene {
     });
     this.rebuildLives();
 
-    // events → sound + UI notifications
-    this.engine.on('scoreChanged', () => sound.coin());
-    this.engine.on('lifeLost', () => sound.hit());
-    this.engine.on('gameOver', () => {
-      sound.gameOver();
-      this.appShell.onGameOver(this.engine.getGameState().score);
-    });
-    this.engine.on('bugDiscovered', (payload) => {
-      sound.bugDiscovered();
-      this.showBugToast(payload.missionId, payload.reason);
-    });
-
-    // pause when the app loses focus (Capacitor backgrounding)
-    this.game.events.on(Phaser.Core.Events.BLUR, () => {
+    const blur = () => {
       this.engine.pauseGame();
       this.appShell.onEnginePaused();
-    });
+    };
+    const discovery = ({ missionId, reason }: GameEventPayload['bugDiscovered']) => {
+      sound.bugDiscovered();
+      this.showBugToast(missionId, reason);
+    };
+    const unsubscribe = [
+      this.engine.on('scoreChanged', () => sound.coin()),
+      this.engine.on('lifeLost', () => sound.hit()),
+      this.engine.on('gameOver', ({ finalScore }) => {
+        sound.gameOver();
+        this.appShell.onGameOver(finalScore);
+      }),
+      this.engine.on('bugDiscovered', discovery),
+    ];
+    const gameEvents = this.game.events;
+    gameEvents.on(Phaser.Core.Events.BLUR, blur);
+    this.disposeSubscriptions = () => {
+      for (const remove of unsubscribe) remove();
+      gameEvents.off(Phaser.Core.Events.BLUR, blur);
+    };
+    if (this.openingDiscovery) {
+      discovery(this.openingDiscovery);
+      this.openingDiscovery = undefined;
+    }
 
     this.events.once(Phaser.Scenes.Events.SHUTDOWN, () => {
+      this.disconnectEngine();
       this.bugToast?.destroy();
       this.bugToast = null;
       // full entity cleanup: cancels tweens, destroys tracked sprites once,
@@ -137,8 +154,14 @@ export class WauAdventureScene extends Phaser.Scene {
       this.clearEntitySprites();
     });
     this.events.once(Phaser.Scenes.Events.DESTROY, () => {
+      this.disconnectEngine();
       this.clearEntitySprites();
     });
+  }
+
+  disconnectEngine(): void {
+    this.disposeSubscriptions?.();
+    this.disposeSubscriptions = null;
   }
 
   private rebuildLives(): void {
@@ -286,7 +309,7 @@ export class WauAdventureScene extends Phaser.Scene {
       sprite.setTexture(`coin-${frame}`);
       sprite.setPosition(coin.x, coin.y + Math.sin(coin.spin * 0.5) * 2);
     }
-    for (const id of [...this.coinSprites.keys()]) {
+    for (const id of this.coinSprites.keys()) {
       if (!seenCoins.has(id)) {
         // engine culled the coin (scrolled off-screen): retire immediately
         this.retireCoin(id, (sprite) => this.destroySprite(sprite));

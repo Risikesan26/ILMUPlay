@@ -6,7 +6,7 @@
  * All controls support simultaneous touches (move + action at once).
  */
 
-import { ILMUplayGameEngine } from '../integrations/gameEngine';
+import { ILMUplayGameEngine, type GameEventPayload } from '../integrations/gameEngine';
 import { ProgressStore } from '../storage/progress';
 import { MockHintProvider, HintLevel } from '../integrations/mockHintProvider';
 import { MISSIONS } from '../missions/missions';
@@ -33,11 +33,16 @@ export class AppShell {
   private hintProvider = new MockHintProvider();
 
   private phaserGame: Phaser.Game | null = null;
+  private scene: WauAdventureScene | null = null;
+  private consoleControls: AbortController | null = null;
+  private readonly lifetime = new window.AbortController();
+  private completionTimer: ReturnType<typeof setTimeout> | null = null;
+  private unsubscribeDebug: (() => void) | null = null;
+  private gameOverOverlay: HTMLElement | null = null;
   private currentScreen: ScreenId = 'splash';
   private inputState: InputState = { ...NEUTRAL() };
 
   private heldTouches = new Map<number, string>();
-  private activeMissionId = 'm1';
 
   constructor(root: HTMLElement) {
     this.root = root;
@@ -66,7 +71,7 @@ export class AppShell {
       * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
       html, body { margin:0; padding:0; height:100%; overflow:hidden;
         background:var(--bg); font-family:'Courier New',monospace; color:var(--text);
-        overscroll-behavior:none; touch-action:none; user-select:none;
+        overscroll-behavior:none; user-select:none;
         -webkit-user-select:none; }
       .ipg-screen { position:fixed; inset:0; display:flex; flex-direction:column;
         align-items:center; justify-content:center; background:var(--bg); z-index:10;
@@ -100,34 +105,36 @@ export class AppShell {
         display:flex; align-items:center; justify-content:center; font-size:44px; }
       .ipg-progbar { height:8px; background:#0b0e1a; border-radius:4px; margin-top:10px; overflow:hidden; }
       .ipg-progbar > div { height:100%; background:var(--green); }
-      /* console layout — QA fix (responsive sizing): the playfield gets an
-         explicitly BOUNDED box; the canvas is sized by a ResizeObserver so
-         it is always non-zero, aspect-preserving, and never overflows. */
-      .ipg-console { position:fixed; inset:0; background:var(--body); z-index:10;
-        display:flex; flex-direction:column; overflow:hidden;
-        padding: max(8px, env(safe-area-inset-top)) max(10px, env(safe-area-inset-right))
-          max(8px, env(safe-area-inset-bottom)) max(10px, env(safe-area-inset-left)); }
-      .ipg-device { flex:1 1 auto; min-height:0; display:flex; flex-direction:row;
-        align-items:center; justify-content:center; gap:clamp(8px,2vw,28px);
-        background:var(--bg); border:4px solid #141a2b; border-radius:26px;
-        padding:clamp(8px,1.5vw,20px); width:100%; max-width:1280px;
-        margin:0 auto; box-sizing:border-box; overflow:hidden; }
-      .ipg-screen-frame { position:relative; border-radius:16px; overflow:hidden;
-        border:3px solid #2a3350; background:#000;
-        flex:0 0 auto; min-width:0; min-height:0; }
-      /* the canvas absolutely fills the frame — the frame is the single
-         source of truth for playfield size (no canvas→frame feedback) */
-      .ipg-screen-frame canvas { display:block; position:absolute; inset:0; }
-      .ipg-controls-left, .ipg-controls-right { display:flex; flex-direction:column;
-        align-items:center; gap:10px; flex:0 0 auto; }
-      .ipg-dpad { display:grid; grid-template-columns:repeat(3,58px);
-        grid-template-rows:repeat(3,58px); gap:5px; }
+      .ipg-screen.ipg-console { background:var(--body); display:flex; flex-direction:column;
+        align-items:stretch; justify-content:stretch; overflow:hidden;
+        padding:max(6px,env(safe-area-inset-top)) max(6px,env(safe-area-inset-right))
+          max(6px,env(safe-area-inset-bottom)) max(6px,env(safe-area-inset-left)); }
+      .ipg-device { --pad:clamp(38px,7vw,58px); --action:clamp(44px,8vw,68px);
+        display:grid; grid-template-columns:auto minmax(0,1fr) auto;
+        grid-template-rows:minmax(0,1fr) auto; grid-template-areas:"left play right" "tools tools tools";
+        min-width:0; min-height:0; flex:1; column-gap:clamp(6px,1.5vw,20px); row-gap:6px;
+        padding:clamp(6px,1.2vw,16px); width:100%; max-width:1280px; margin:0 auto;
+        background:var(--bg); border:2px solid #141a2b; border-radius:18px; }
+      .ipg-screen-frame { grid-area:play; position:relative; min-width:0; min-height:0;
+        border-radius:12px; overflow:hidden; background:#000;
+        container-type:size; }
+      .ipg-screen-frame canvas { display:block; position:absolute; top:50%; left:50%;
+        transform:translate(-50%,-50%); width:min(100cqw,177.7778cqh) !important;
+        height:auto !important; aspect-ratio:16/9; }
+      .ipg-controls-left,.ipg-controls-right { display:flex; flex-direction:column;
+        justify-content:center; align-items:center; gap:4px; min-width:0; }
+      .ipg-controls-left { grid-area:left; }
+      .ipg-controls-right { grid-area:right; }
+      .ipg-dpad { display:grid; grid-template-columns:repeat(3,var(--pad));
+        grid-template-rows:repeat(3,var(--pad)); gap:3px; }
       .ipg-dpad-btn { background:#242c45; border:2px solid #38445f; border-radius:12px;
         display:flex; align-items:center; justify-content:center; color:var(--text);
         font-size:20px; touch-action:none; }
       .ipg-dpad-btn.active { background:var(--blue); border-color:var(--blue); }
-      .ipg-ab { display:flex; gap:14px; }
-      .ipg-ab-btn { width:72px; height:72px; border-radius:50%; font-size:24px; font-weight:bold;
+      .ipg-ab { display:flex; gap:4px; }
+      .ipg-ab-labels { display:flex; gap:4px; font-size:10px; }
+      .ipg-ab-labels span { width:var(--action); text-align:center; }
+      .ipg-ab-btn { width:var(--action); height:var(--action); border-radius:50%; font-size:24px; font-weight:bold;
         display:flex; align-items:center; justify-content:center; border:3px solid;
         touch-action:none; }
       .ipg-a { background:#31245c; color:var(--purple); border-color:var(--purple); }
@@ -138,15 +145,16 @@ export class AppShell {
       .ipg-chip { background:rgba(16,19,33,.85); color:var(--text); border-radius:8px;
         padding:4px 10px; font-size:11px; border:1px solid #38445f; }
       .ipg-chip.warn { color:var(--yellow); border-color:var(--yellow); }
-      .ipg-sysbtns { display:flex; gap:8px; margin-top:6px; flex-wrap:wrap; justify-content:center; }
-      /* landscape: [left-wing] [playfield] [right-wing] — direct siblings */
-      /* portrait: playfield on top, controls row beneath — nothing clips */
+      .ipg-toolbar { grid-area:tools; display:flex; flex-wrap:wrap; justify-content:center; gap:4px; }
+      .ipg-toolbar .ipg-btn { min-height:42px; padding:5px clamp(5px,1.25vw,14px); }
       @media (orientation:portrait) {
-        .ipg-device { flex-direction:column; gap:10px; }
-        .ipg-controls-row { display:flex; flex-direction:row !important; width:100%;
-          justify-content:space-between; align-items:flex-start; gap:12px; }
+        .ipg-device { grid-template-columns:1fr 1fr; grid-template-rows:minmax(0,1fr) auto auto;
+          grid-template-areas:"play play" "left right" "tools tools"; }
       }
-      .ipg-controls-row { display:contents; }
+      .ipg-debug-screen { overflow-y:auto; justify-content:flex-start; touch-action:pan-y; }
+      .ipg-debug-actions { position:sticky; top:0; z-index:1; display:flex; flex-wrap:wrap;
+        justify-content:center; gap:6px; padding:6px 0; background:var(--bg); }
+      .ipg-debug-actions .ipg-btn { min-height:42px; }
       /* modal screens over the console */
       .ipg-modal { position:fixed; inset:0; background:rgba(16,19,33,.9); z-index:20;
         display:flex; align-items:center; justify-content:center; padding:16px; }
@@ -172,6 +180,7 @@ export class AppShell {
   private screens = new Map<ScreenId, HTMLElement>();
 
   private registerScreen(id: ScreenId, node: HTMLElement): void {
+    this.screens.get(id)?.remove();
     node.classList.add('ipg-screen');
     this.root.appendChild(node);
     this.screens.set(id, node);
@@ -212,7 +221,7 @@ export class AppShell {
     this.showScreen('splash');
 
     requestAnimationFrame(() => { fill.style.width = '100%'; });
-    setTimeout(() => this.showLibrary(), 1100);
+    setTimeout(() => { if (!this.lifetime.signal.aborted) this.showLibrary(); }, 1100);
   }
 
   // -- Screen 2: game library --------------------------------------------------------
@@ -272,8 +281,7 @@ export class AppShell {
     footer.appendChild(reset);
     screen.appendChild(footer);
 
-    if (!this.screens.has('library')) this.registerScreen('library', screen);
-    else { this.screens.get('library')!.replaceWith(screen); this.registerScreen('library', screen); }
+    this.registerScreen('library', screen);
     this.showScreen('library');
   }
 
@@ -384,7 +392,7 @@ export class AppShell {
     left.appendChild(dpad);
 
     // console utility buttons under the D-pad
-    const sysBtns = this.el('div', 'ipg-sysbtns');
+    const sysBtns = this.el('div', 'ipg-toolbar');
     const mkSys = (label: string, handler: () => void, accent = false): HTMLElement => {
       const btn = this.el('button', `ipg-btn small${accent ? ' accent' : ''}`, label);
       btn.addEventListener('click', (e) => { e.stopPropagation(); sound.unlock(); sound.uiClick(); handler(); });
@@ -400,7 +408,6 @@ export class AppShell {
     });
     soundBtn.setAttribute('aria-label', 'Toggle sound effects');
     sysBtns.appendChild(soundBtn);
-    left.appendChild(sysBtns);
     device.appendChild(left);
 
     // right: A/B buttons
@@ -408,20 +415,18 @@ export class AppShell {
     const ab = this.el('div', 'ipg-ab');
     const aBtn = this.el('div', 'ipg-ab-btn ipg-a', 'A');
     const bBtn = this.el('div', 'ipg-ab-btn ipg-b', 'B');
-    const alabel = this.el('div', 'ipg-sub', 'SHIELD');
-    const blabel = this.el('div', 'ipg-sub', 'BOOST');
+    const alabel = this.el('span', '', 'SHIELD');
+    const blabel = this.el('span', '', 'BOOST');
     ab.appendChild(aBtn);
     ab.appendChild(bBtn);
     right.appendChild(ab);
-    const abLabels = this.el('div', 'ipg-sysbtns');
-    abLabels.style.justifyContent = 'space-between';
-    abLabels.style.width = '142px';
+    const abLabels = this.el('div', 'ipg-ab-labels ipg-sub');
     abLabels.appendChild(alabel);
     abLabels.appendChild(blabel);
     right.appendChild(abLabels);
     const home = this.el('button', 'ipg-btn small', '⌂ Library');
     home.addEventListener('click', () => { sound.uiClick(); this.showLibrary(); });
-    right.appendChild(home);
+    sysBtns.appendChild(home);
 
     // centre: screen frame with Phaser canvas
     const frame = this.el('div', 'ipg-screen-frame');
@@ -432,32 +437,17 @@ export class AppShell {
     ribbon.appendChild(stateChip);
     frame.appendChild(ribbon);
 
-    // QA fix (portrait layout): controlsRow wraps the wings. In landscape
-    // it is display:contents (wings flank the display as device children);
-    // in portrait it becomes a real row BELOW the display.
-    const controlsRow = this.el('div', 'ipg-controls-row');
-    controlsRow.appendChild(left);
-    controlsRow.appendChild(right);
-    device.appendChild(frame);
-    device.appendChild(controlsRow);
-
+    device.append(frame, right, sysBtns);
     consoleNode.appendChild(device);
 
-    // replace/attach — QA fix (listener teardown): destroy the previous
-    // Phaser game and end the old sync loop BEFORE mounting the new console
-    // so no duplicate canvases, RAF loops, or event listeners leak.
-    this.consoleAlive = false;
     this.destroyPhaser();
-    const old = this.screens.get('console');
-    if (old) old.remove();
-    this.screens.delete('console');
     this.resetInput();
     this.registerScreen('console', consoleNode);
     this.showScreen('console');
-    this.consoleAlive = true;
+    const controls = new window.AbortController();
+    this.consoleControls = controls;
 
     // mount the game
-    this.activeMissionId = missionId ?? this.activeMissionId;
     if (missionId) {
       this.engine.loadMission(missionId);
     } else {
@@ -466,11 +456,20 @@ export class AppShell {
       this.engine.clearMission();
     }
 
-    // start Phaser inside the frame — QA fix (responsive sizing): the game
-    // uses Scale.NONE; a ResizeObserver sizes the canvas explicitly from the
-    // frame's bounded box, preserving 16:9 without FIT-mode's degenerate
-    // measurements (48×27 / 5×3 / overflow) on odd viewports.
-    const game = new Phaser.Game({
+    // The engine can discover an opening-wave bug before Phaser finishes booting.
+    let openingDiscovery: GameEventPayload['bugDiscovered'] | undefined;
+    const stopListening = this.engine.on('bugDiscovered', (event) => {
+      openingDiscovery = event;
+    });
+    try {
+      this.engine.startGame();
+    } finally {
+      stopListening();
+    }
+
+    const scene = new WauAdventureScene(this.engine, this, openingDiscovery);
+    this.scene = scene;
+    this.phaserGame = new Phaser.Game({
       type: Phaser.AUTO,
       parent: frame,
       width: WORLD.width,
@@ -478,133 +477,10 @@ export class AppShell {
       backgroundColor: '#101321',
       scale: { mode: Phaser.Scale.NONE, autoCenter: Phaser.Scale.NO_CENTER },
       fps: { target: 60 },
-      scene: [new WauAdventureScene(this.engine, this)],
+      scene: [scene],
     });
-    this.phaserGame = game;
-    this.engine.startGame();
-
-    // size + observe the playfield
-    this.mountPlayfield(frame, device, game, left, right, controlsRow);
-
-    // multitouch bindings
-    this.bindControlTouch(dpadButtons, aBtn, bBtn, stateChip);
-
-    // pause overlay management
-    this.engine.on('gameStarted', () => { this.pauseOverlay?.remove(); this.pauseOverlay = null; });
+    this.bindControlTouch(dpadButtons, aBtn, bBtn, stateChip, controls.signal);
   }
-
-  /**
-   * QA fix (responsive console): compute the playfield box from the device
-   * container's ACTUAL available space, clamped sane, and set the frame +
-   * canvas to an aspect-correct size. A ResizeObserver keeps it correct
-   * through rotation/resize; it is disconnected on teardown.
-   */
-  private mountPlayfield(
-    frame: HTMLElement,
-    device: HTMLElement,
-    game: Phaser.Game,
-    left?: HTMLElement,
-    right?: HTMLElement,
-    controlsRow?: HTMLElement,
-  ): void {
-    const GAME_ASPECT = WORLD.width / WORLD.height;
-
-    const layout = (): void => {
-      const deviceRect = device.getBoundingClientRect();
-      const deviceStyle = getComputedStyle(device);
-      const padX =
-        parseFloat(deviceStyle.paddingLeft) + parseFloat(deviceStyle.paddingRight);
-      const padY =
-        parseFloat(deviceStyle.paddingTop) + parseFloat(deviceStyle.paddingBottom);
-      const portrait = window.innerHeight > window.innerWidth;
-      const gap = parseFloat(deviceStyle.columnGap || deviceStyle.gap || '16') || 16;
-
-      // measure the ACTUAL wings; zero the frame first so the wings report
-      // their natural size, then restore below.
-      const prevW = frame.style.width;
-      const prevH = frame.style.height;
-      frame.style.width = '0px';
-      frame.style.height = '0px';
-      // read wings at natural size
-      const leftRect = left ? left.getBoundingClientRect() : { width: 0, height: 0 };
-      const rightRect = right ? right.getBoundingClientRect() : { width: 0, height: 0 };
-      frame.style.width = prevW;
-      frame.style.height = prevH;
-      const leftW = Math.min(leftRect.width, 210);
-      const rightW = Math.min(rightRect.width, 210);
-      let availW: number;
-      let availH: number;
-      if (portrait) {
-        // portrait: display on top, controls row below (full device width)
-        const rowH =
-          controlsRow && controlsRow.getBoundingClientRect().height > 0
-            ? controlsRow.getBoundingClientRect().height
-            : Math.min(Math.max(leftRect.height, rightRect.height) || 260, 340);
-        const controlsH = Math.min(rowH, 340);
-        availW = Math.max(120, deviceRect.width - padX);
-        availH = Math.max(100, deviceRect.height - padY - controlsH - gap);
-      } else {
-        // landscape: wings flank the display
-        availW = Math.max(
-          120, deviceRect.width - padX - leftW - rightW - 2 * gap,
-        );
-        availH = Math.max(120, deviceRect.height - padY);
-      }
-
-      // largest 16:9 box that fits
-      let w = availW;
-      let h = w / GAME_ASPECT;
-      if (h > availH) {
-        h = availH;
-        w = h * GAME_ASPECT;
-      }
-      w = Math.max(160, Math.floor(w));
-      h = Math.max(90, Math.floor(h));
-
-      frame.style.width = `${w}px`;
-      frame.style.height = `${h}px`;
-
-      // keep the canvas exactly the frame size; logical game size stays
-      // WORLD so the scene never restyles content on resize
-      const canvas = game.canvas ?? game.scale?.canvas;
-      if (canvas) {
-        canvas.style.width = `${w}px`;
-        canvas.style.height = `${h}px`;
-        canvas.style.position = 'absolute';
-        canvas.style.left = '0';
-        canvas.style.top = '0';
-        // backbuffer matches the CSS size so rendering stays crisp
-        canvas.width = w;
-        canvas.height = h;
-      }
-    };
-
-    layout();
-    // observer on the device container: rotation, resize, and orientation
-    // changes all funnel through here; disconnect happens in destroyPhaser
-    this.playfieldObserver?.disconnect();
-    this.playfieldObserver = new ResizeObserver(() => layout());
-    this.playfieldObserver.observe(device);
-    // orientation flips don't always fire ResizeObserver immediately
-    window.addEventListener('orientationchange', this.playfieldOrientationHandler);
-  }
-
-  private playfieldObserver: ResizeObserver | null = null;
-
-  private playfieldOrientationHandler = (): void => {
-    // re-mount (re-layout + observer) shortly after the viewport reflows
-    setTimeout(() => {
-      const consoleEl = this.screens.get('console');
-      const frame = consoleEl?.querySelector('.ipg-screen-frame') as HTMLElement | null;
-      const device = consoleEl?.querySelector('.ipg-device') as HTMLElement | null;
-      const left = consoleEl?.querySelector('.ipg-controls-left') as HTMLElement | null;
-      const right = consoleEl?.querySelector('.ipg-controls-right') as HTMLElement | null;
-      const controlsRow = consoleEl?.querySelector('.ipg-controls-row') as HTMLElement | null;
-      if (frame && device && this.phaserGame) {
-        this.mountPlayfield(frame, device, this.phaserGame, left ?? undefined, right ?? undefined, controlsRow ?? undefined);
-      }
-    }, 120);
-  };
 
   private pauseOverlay: HTMLElement | null = null;
 
@@ -613,6 +489,7 @@ export class AppShell {
     aBtn: HTMLElement,
     bBtn: HTMLElement,
     stateChip: HTMLElement,
+    signal: AbortSignal,
   ): void {
     const press = (key: string): void => {
       this.inputState = { ...this.inputState, [key]: true } as InputState;
@@ -647,9 +524,9 @@ export class AppShell {
       // mouse fallback for desktop testing
       element.addEventListener('mousedown', (e) => { e.preventDefault(); press(key); });
       element.addEventListener('mouseleave', () => release(key));
-      window.addEventListener('mouseup', () => release(key));
+      window.addEventListener('mouseup', () => release(key), { signal });
       // QA fix (stuck controls): if the window loses focus mid-hold, release
-      window.addEventListener('blur', () => release(key));
+      window.addEventListener('blur', () => release(key), { signal });
     };
 
     for (const [key, btn] of dpadButtons) bindHold(btn, key);
@@ -661,7 +538,7 @@ export class AppShell {
     // forwarding by visibility, so returning from the debug workspace
     // resumes HUD updates and input forwarding without a rebuild.
     const sync = (): void => {
-      if (this.consoleAlive) {
+      if (!signal.aborted) {
         this.engine.setInput(this.inputState);
         const state = this.engine.getGameState();
         stateChip.textContent = `SCORE ${state.score}  ♥ ${Math.max(0, state.lives)}`;
@@ -670,9 +547,6 @@ export class AppShell {
     };
     requestAnimationFrame(sync);
   }
-
-  /** True while a console screen instance is mounted. */
-  private consoleAlive = false;
 
   /**
    * QA fix (stuck controls): release every held input. Called on screen
@@ -720,6 +594,9 @@ export class AppShell {
   }
 
   private restartRun(): void {
+    this.gameOverOverlay?.remove();
+    this.gameOverOverlay = null;
+    this.resetInput();
     this.engine.resetGame();
     this.pauseOverlay?.remove();
     this.pauseOverlay = null;
@@ -730,12 +607,16 @@ export class AppShell {
   }
 
   onEnginePaused(): void {
-    if (this.currentScreen === 'console' && !this.pauseOverlay) {
+    if (this.currentScreen === 'console' && !this.pauseOverlay && this.engine.getGameState().status === 'paused') {
       this.showPauseOverlay();
     }
   }
 
   onGameOver(score: number): void {
+    if (this.currentScreen !== 'console' || this.gameOverOverlay) return;
+    this.pauseOverlay?.remove();
+    this.pauseOverlay = null;
+    this.resetInput();
     const overlay = this.el('div', 'ipg-modal');
     const card = this.el('div', 'ipg-card');
     card.appendChild(this.el('div', 'ipg-title', 'Game Over'));
@@ -744,13 +625,14 @@ export class AppShell {
     card.appendChild(this.el('div', 'ipg-sub', `Best: ${Math.max(best, score)}`));
     const row = this.el('div', 'ipg-row');
     const again = this.el('button', 'ipg-btn primary', 'Fly Again');
-    again.addEventListener('click', () => { overlay.remove(); this.restartRun(); });
+    again.addEventListener('click', () => this.restartRun());
     const lib = this.el('button', 'ipg-btn', 'Library');
-    lib.addEventListener('click', () => { overlay.remove(); this.showLibrary(); });
+    lib.addEventListener('click', () => this.showLibrary());
     row.append(again, lib);
     card.appendChild(row);
     overlay.appendChild(card);
     this.root.appendChild(overlay);
+    this.gameOverOverlay = overlay;
   }
 
   // -- Screen 5: bug investigation ------------------------------------------------------
@@ -799,11 +681,7 @@ export class AppShell {
     const context = this.engine.getMissionContext();
     if (!context) return;
 
-    const screen = this.el('div', 'ipg-screen');
-    // QA fix (keyboard/compact screens): debug content scrolls instead of
-    // clipping when the on-screen keyboard appears on small devices.
-    screen.style.overflowY = 'auto';
-    screen.style.justifyContent = 'flex-start';
+    const screen = this.el('div', 'ipg-debug-screen');
     const card = this.el('div', 'ipg-card');
     card.style.maxWidth = '720px';
     card.style.width = '92%';
@@ -816,8 +694,6 @@ export class AppShell {
     const area = document.createElement('textarea');
     area.className = 'ipg-editor';
     area.spellcheck = false;
-    // QA fix (editor usability): taller editor + auto label for screen readers
-    area.style.minHeight = '240px';
     area.setAttribute('aria-label', 'Student code editor');
     area.value = this.engine.getStudentCode() || '';
     this.codeArea = area;
@@ -829,7 +705,8 @@ export class AppShell {
 
     // QA fix (runtime error recovery): student code that crashes during live
     // play pauses the game and shows a child-friendly message here.
-    const unsubscribeProgramError = this.engine.on('programError', (payload) => {
+    this.unsubscribeDebug?.();
+    this.unsubscribeDebug = this.engine.on('programError', (payload) => {
       this.validationBox!.className = 'ipg-validate fail';
       this.validationBox!.textContent = payload.isLoop
         ? '✗ Your code ran for too long without stopping — a loop never ends. The game paused so you can fix it, then press Run Code to try again.'
@@ -848,8 +725,10 @@ export class AppShell {
       btn.addEventListener('click', () => { sound.unlock(); sound.uiClick(); handler(); });
       return btn;
     };
-    row.appendChild(mk('▶ Run Code', 'primary', () => this.runCode()));
-    row.appendChild(mk('✓ Test Solution', 'accent', () => this.testSolution()));
+    const actions = this.el('div', 'ipg-debug-actions');
+    const test = mk('✓ Test Solution', 'accent small', () => this.testSolution(test));
+    actions.append(mk('▶ Run Code', 'primary small', () => this.runCode()), test);
+    card.insertBefore(actions, card.children[1] ?? area);
     row.appendChild(mk('↺ Reset Code', '', () => {
       const mission = MISSIONS.find((m) => m.missionId === context.currentMission);
       if (mission) {
@@ -899,13 +778,17 @@ export class AppShell {
     this.showScreen('debug');
     this.validationBox.textContent = 'Edit the code, then Run Code and Test Solution.';
 
-    // QA fix (listener teardown): drop the programError subscription when
-    // the workspace closes so listeners never accumulate across visits.
-    const originalClose = this.closeDebugWorkspace.bind(this);
-    this.closeDebugWorkspace = (): void => {
-      unsubscribeProgramError();
-      originalClose();
-    };
+  }
+
+  private removeDebugWorkspace(): void {
+    if (this.completionTimer !== null) clearTimeout(this.completionTimer);
+    this.completionTimer = null;
+    this.unsubscribeDebug?.();
+    this.unsubscribeDebug = null;
+    this.screens.get('debug')?.remove();
+    this.screens.delete('debug');
+    this.codeArea = null;
+    this.validationBox = null;
   }
 
   private runCode(): void {
@@ -921,8 +804,8 @@ export class AppShell {
     }
   }
 
-  private testSolution(): void {
-    if (!this.codeArea || !this.validationBox) return;
+  private testSolution(testButton: HTMLElement): void {
+    if (!this.codeArea || !this.validationBox || this.completionTimer !== null) return;
     // QA fix (stale-code validation): Test Solution always validates the
     // CURRENT editor contents. A syntax error stops validation here with
     // the actual error — it can never complete using an earlier program.
@@ -939,19 +822,23 @@ export class AppShell {
       this.validationBox.textContent =
         `✓ ${result.passedTests}/${result.totalTests} tests passed. ${result.feedback}`;
       sound.success();
-      setTimeout(() => this.showMissionComplete(result.missionId), 600);
+      (testButton as HTMLButtonElement).disabled = true;
+      this.completionTimer = setTimeout(() => {
+        this.completionTimer = null;
+        if (this.currentScreen === 'debug' && this.engine.getMissionContext()?.currentMission === result.missionId) {
+          this.showMissionComplete(result.missionId);
+        }
+      }, 600);
     } else {
       this.validationBox.className = 'ipg-validate fail';
-      const lines = result.scenarioResults.map((s) =>
-        `${s.passed ? '✓' : '✗'} ${s.name}`);
-      this.validationBox.innerHTML =
-        `${lines.join('<br>')}<br><br>${result.feedback}`;
+      this.validationBox.style.whiteSpace = 'pre-line';
+      const lines = result.scenarioResults.map((s) => `${s.passed ? '✓' : '✗'} ${s.name}`);
+      this.validationBox.textContent = [...lines, '', result.feedback].join('\n');
     }
   }
 
   private closeDebugWorkspace(): void {
-    this.screens.get('debug')?.remove();
-    this.screens.delete('debug');
+    this.removeDebugWorkspace();
     this.showScreen('console');
     this.engine.resumeGame();
   }
@@ -960,8 +847,7 @@ export class AppShell {
 
   private showMissionComplete(missionId: string): void {
     const mission = MISSIONS.find((m) => m.missionId === missionId)!;
-    this.screens.get('debug')?.remove();
-    this.screens.delete('debug');
+    this.removeDebugWorkspace();
 
     const screen = this.el('div', 'ipg-screen');
     const card = this.el('div', 'ipg-card');
@@ -1023,13 +909,13 @@ export class AppShell {
         e.preventDefault();
         this.inputState = { ...this.inputState, [key]: true } as InputState;
       }
-    });
+    }, { signal: this.lifetime.signal });
     window.addEventListener('keyup', (e) => {
       const key = map[e.code];
       if (key && this.currentScreen === 'console') {
         this.inputState = { ...this.inputState, [key]: false } as InputState;
       }
-    });
+    }, { signal: this.lifetime.signal });
   }
 
   private watchAppLifecycle(): void {
@@ -1041,26 +927,29 @@ export class AppShell {
         this.resetInput();
         this.onEnginePaused();
       }
-    });
+    }, { signal: this.lifetime.signal });
     window.addEventListener('blur', () => {
       // release held keys when the window itself loses focus
       this.resetInput();
-    });
+    }, { signal: this.lifetime.signal });
     window.addEventListener('keydown', (e) => {
       // keyboard navigation: Escape pauses the game from the console
       if (e.key === 'Escape' && this.currentScreen === 'console') {
         const status = this.engine.getGameState().status;
         if (status === 'playing' || status === 'paused') this.togglePause();
       }
-    });
+    }, { signal: this.lifetime.signal });
   }
 
   private destroyPhaser(): void {
-    // QA fix (listener teardown): stop observing the playfield and drop the
-    // orientation handler before destroying the game — no leaked observers.
-    this.playfieldObserver?.disconnect();
-    this.playfieldObserver = null;
-    window.removeEventListener('orientationchange', this.playfieldOrientationHandler);
+    this.consoleControls?.abort();
+    this.consoleControls = null;
+    this.scene?.disconnectEngine();
+    this.scene = null;
+    this.pauseOverlay?.remove();
+    this.pauseOverlay = null;
+    this.gameOverOverlay?.remove();
+    this.gameOverOverlay = null;
     if (this.phaserGame) {
       this.phaserGame.destroy(true);
       this.phaserGame = null;
@@ -1068,6 +957,8 @@ export class AppShell {
   }
 
   destroy(): void {
+    this.lifetime.abort();
+    this.removeDebugWorkspace();
     this.destroyPhaser();
     this.engine.destroyGame();
     this.root.innerHTML = '';

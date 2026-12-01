@@ -157,6 +157,16 @@ export class Interpreter {
     }
   }
 
+  private execScopedBlock(body: Statement[], scope: RuntimeObject): void {
+    const inner = { ...scope };
+    const locals = new Set(body.flatMap((stmt) => stmt.kind === 'VarDecl' ? [stmt.name] : []));
+    for (const name of locals) delete inner[name];
+    this.execBlock(body, inner);
+    for (const name of Object.keys(scope)) {
+      if (!locals.has(name)) scope[name] = inner[name]!;
+    }
+  }
+
   private execStatement(stmt: Statement, scope: RuntimeObject): void {
     this.tick();
     switch (stmt.kind) {
@@ -172,9 +182,9 @@ export class Interpreter {
         return;
       case 'If': {
         if (this.truthy(this.evaluate(stmt.test, scope, 0))) {
-          this.execBlock(stmt.then, scope);
+          this.execScopedBlock(stmt.then, scope);
         } else {
-          this.execBlock(stmt.else, scope);
+          this.execScopedBlock(stmt.else, scope);
         }
         return;
       }
@@ -184,22 +194,26 @@ export class Interpreter {
           if (this.loopIterations > this.limits.maxLoopIterations) {
             throw new InfiniteLoopError();
           }
-          this.execBlock(stmt.body, scope);
+          this.execScopedBlock(stmt.body, scope);
         }
         return;
       }
       case 'For': {
         const loopScope: RuntimeObject = { ...scope };
+        const counter = stmt.init?.kind === 'VarDecl' ? stmt.init.name : null;
+        if (counter !== null) delete loopScope[counter];
         if (stmt.init) this.execStatement(stmt.init, loopScope);
         while (stmt.test === null || this.truthy(this.evaluate(stmt.test, loopScope, 0))) {
           this.loopIterations++;
           if (this.loopIterations > this.limits.maxLoopIterations) {
             throw new InfiniteLoopError();
           }
-          this.execBlock(stmt.body, loopScope);
+          this.execScopedBlock(stmt.body, loopScope);
           if (stmt.update) this.execStatement(stmt.update, loopScope);
         }
-        Object.assign(scope, loopScope);
+        for (const name of Object.keys(scope)) {
+          if (name !== counter) scope[name] = loopScope[name]!;
+        }
         return;
       }
       case 'Return':

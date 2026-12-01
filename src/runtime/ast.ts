@@ -121,17 +121,66 @@ export function serializeProgram(program: Program): string {
   return JSON.stringify(program);
 }
 
+/** Validate structured programs before the engine installs or executes them. */
+export function isProgram(value: unknown): value is Program {
+  const binaryOps = ['+', '-', '*', '/', '%', '<', '>', '<=', '>=', '==', '!=', '===', '!==', '&&', '||'];
+  let budget = 20_000;
+  const name = (input: unknown): boolean => typeof input === 'string' && /^[A-Za-z_$][A-Za-z0-9_$]*$/.test(input);
+  type NodeType = 'program' | 'function' | 'statement' | 'expression';
+  function matches(input: unknown, type: NodeType, depth: number): boolean {
+    if (--budget < 0 || depth > 128 || input === null || typeof input !== 'object') return false;
+    const n = input as Record<string, unknown>;
+    const child = (value: unknown, type: NodeType) => matches(value, type, depth + 1);
+    const many = (value: unknown, type: NodeType) =>
+      Array.isArray(value) && value.length <= budget && Array.from(value).every(el => child(el, type));
+    const expression = (value: unknown) => child(value, 'expression');
+
+    if (type === 'program') return n.kind === 'Program' && many(n.functions, 'function');
+    if (type === 'function') {
+      return n.kind === 'FunctionDef' && name(n.name) && Array.isArray(n.params)
+        && n.params.length <= budget && Array.from(n.params).every(name) && many(n.body, 'statement');
+    }
+    if (type === 'statement') {
+      switch (n.kind) {
+        case 'VarDecl': return name(n.name) && expression(n.value);
+        case 'Assign': {
+          const target = n.target as AssignTarget | null | undefined;
+          return (target?.kind === 'Ident' || target?.kind === 'Member') && expression(target)
+            && typeof n.op === 'string' && ['=', '+=', '-=', '*=', '/='].includes(n.op) && expression(n.value);
+        }
+        case 'If': return expression(n.test) && many(n['then'], 'statement') && many(n.else, 'statement');
+        case 'While': return expression(n.test) && many(n.body, 'statement');
+        case 'For': return (n.init === null || child(n.init, 'statement'))
+          && (n.test === null || expression(n.test)) && (n.update === null || child(n.update, 'statement'))
+          && many(n.body, 'statement');
+        case 'Return': return n.value === null || expression(n.value);
+        case 'ExprStmt': return expression(n.expr);
+        default: return false;
+      }
+    }
+    switch (n.kind) {
+      case 'Num': return typeof n.value === 'number' && Number.isFinite(n.value);
+      case 'Str': return typeof n.value === 'string';
+      case 'Bool': return typeof n.value === 'boolean';
+      case 'Ident': return name(n.name);
+      case 'Member': return expression(n.object) && name(n.property);
+      case 'Binary': return typeof n.op === 'string' && binaryOps.includes(n.op)
+        && expression(n.left) && expression(n.right);
+      case 'Unary': return (n.op === '!' || n.op === '-') && expression(n.operand);
+      case 'Call': {
+        const callee = n.callee as Identifier | null | undefined;
+        return callee?.kind === 'Ident' && expression(callee) && many(n.args, 'expression');
+      }
+      default: return false;
+    }
+  }
+  return matches(value, 'program', 0);
+}
+
 export function deserializeProgram(json: string): Program | null {
   try {
-    const value = JSON.parse(json) as unknown;
-    if (
-      typeof value === 'object' && value !== null &&
-      (value as Program).kind === 'Program' &&
-      Array.isArray((value as Program).functions)
-    ) {
-      return value as Program;
-    }
-    return null;
+    const value: unknown = JSON.parse(json);
+    return isProgram(value) ? value : null;
   } catch {
     return null;
   }
