@@ -21,7 +21,7 @@ import {
   GAME_ID,
 } from '../core/engine';
 import { createProgramHooks } from '../core/programHooks';
-import { Program, deserializeProgram } from '../runtime/ast';
+import { Program, deserializeProgram, serializeProgram } from '../runtime/ast';
 import { parseProgram } from '../runtime/parser';
 import { Mission, MISSIONS } from '../missions/missions';
 import { validateSolution, ValidationResult } from '../validation/validator';
@@ -159,7 +159,6 @@ export class ILMUplayGameEngine {
 
   /** Advance the simulation one fixed frame. The Phaser scene calls this. */
   step(): void {
-    const statusBefore: string = this.state.status;
     if (this.state.status !== 'playing') return;
     const scoreBefore = this.state.score;
     const livesBefore = this.state.lives;
@@ -173,7 +172,8 @@ export class ILMUplayGameEngine {
     if (this.state.lives < livesBefore) {
       this.emit('lifeLost', { lives: this.state.lives });
     }
-    if (statusBefore === 'playing' && this.state.status === 'gameover') {
+    const statusAfter: string = this.state.status;
+    if (statusAfter === 'gameover') {
       this.progress?.recordBestScore(this.gameId, this.state.score);
       this.emit('gameOver', { finalScore: this.state.score });
     }
@@ -218,11 +218,12 @@ export class ILMUplayGameEngine {
         : program;
     if (!parsed) return false;
     this.studentProgram = parsed;
+    this.studentSource = serializeProgram(parsed);
     this.applyProgramInternal(parsed);
     if (this.mission) {
       this.emit('codeUpdated', {
         missionId: this.mission.missionId,
-        sourceLength: 0,
+        sourceLength: this.studentSource.length,
       });
     }
     return true;
@@ -251,8 +252,16 @@ export class ILMUplayGameEngine {
 
   validateSolution(): ValidationResult | null {
     if (!this.mission) return null;
+    // Prefer the live AST (applyProgram path); fall back to parsing source.
+    const program =
+      this.studentProgram ?? safeParse(this.studentSource) ?? null;
+    let result: ValidationResult;
+    if (program) {
+      result = validateSolution(this.mission, program);
+    } else {
+      result = validateSolution(this.mission, this.studentSource || this.mission.initialProgram);
+    }
     const code = this.studentSource || this.mission.initialProgram;
-    const result = validateSolution(this.mission, code);
     this.progress?.recordAttempt(this.mission.gameId, this.mission.missionId);
     this.emit('validationCompleted', result);
     if (result.passed && this.mission) {

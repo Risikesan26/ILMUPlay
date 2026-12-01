@@ -103,13 +103,12 @@ export const MISSIONS: Mission[] = [
     observedBehaviour:
       'You collected a coin, but the score stayed the same.',
     initialProgram: `// Runs every time the kite touches a coin.
-function onCoinCollected() {
-  let score = 0;
+// score holds the points collected so far.
+function onCoinCollected(score) {
   score += 0;
   return score;
 }`,
-    referenceSolution: `function onCoinCollected() {
-  let score = 0;
+    referenceSolution: `function onCoinCollected(score) {
   score += 1;
   return score;
 }`,
@@ -126,13 +125,14 @@ function onCoinCollected() {
         description: 'Collecting three coins increases the score by 3.',
         input: {
           run: {
-            moveKiteTo: { x: 480, y: 270 },
+            moveKiteTo: { x: 460, y: 270 },
             placeCoins: [
+              { x: 470, y: 270 },
               { x: 490, y: 270 },
-              { x: 520, y: 270 },
-              { x: 550, y: 270 },
+              { x: 510, y: 270 },
             ],
-            frames: 5,
+            input: { right: true },
+            frames: 8,
           },
         },
         expect: { scoreDelta: 3, events: ['coinCollected'] },

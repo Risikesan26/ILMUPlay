@@ -45,23 +45,27 @@ export function runSeamCall(
     };
   }
 
-  // Mission 2 style: expose a kite object so kite.y -= speed works.
+  // Mission 2 style: function returns dy directly, or mutates kite.y.
+  const args = (scenario.input.args ?? []) as RuntimeValue[];
   if (mission.seamFunction === 'applyVerticalMove') {
     const kite: { [key: string]: RuntimeValue } = { y: 270 };
     interpreter.expose('kite', kite);
-    const before = 270;
-    const args = (scenario.input.args ?? []) as RuntimeValue[];
+    let returned: RuntimeValue;
     try {
-      interpreter.call(fnName, args);
+      returned = interpreter.call(fnName, args);
     } catch (error) {
       return seamCallError(scenario, error);
     }
-    const delta = (kite.y as number) - before;
-    return checkYDirection(scenario, delta);
+    if (typeof returned === 'number' && returned !== 0) {
+      return checkYDirection(scenario, returned);
+    }
+    const newY = kite.y;
+    if (typeof newY === 'number' && newY !== 270) {
+      return checkYDirection(scenario, newY - 270);
+    }
+    return checkYDirection(scenario, 0);
   }
 
-  // Mission 2 alternative style: function returns dy directly.
-  const args = (scenario.input.args ?? []) as RuntimeValue[];
   let returned: RuntimeValue;
   try {
     returned = interpreter.call(fnName, args);

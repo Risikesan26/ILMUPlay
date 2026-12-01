@@ -262,13 +262,31 @@ export class Parser {
     this.eat('punct', ';');
     let update: Statement | null = null;
     if (!this.at('punct', ')')) {
-      update = this.parseAssignment();
+      update = this.parseUpdate();
     }
     this.eat('punct', ')');
     this.eat('punct', '{');
     const body = this.parseStatementsUntilBrace();
     this.eat('punct', '}');
     return { kind: 'For', init, test, update, body };
+  }
+
+  /** for-update: "i++", "i--", "i += n" or a plain assignment. */
+  private parseUpdate(): Statement {
+    if (this.at('ident')) {
+      const after = this.peek(1);
+      if (after.type === 'op' && (after.value === '++' || after.value === '--')) {
+        const name = this.next().value;
+        const op = this.next().value;
+        return {
+          kind: 'Assign',
+          target: { kind: 'Ident', name },
+          op: op === '++' ? '+=' : '-=',
+          value: { kind: 'Num', value: 1 },
+        };
+      }
+    }
+    return this.parseAssignment();
   }
 
   // -- expressions (precedence climbing) ------------------------------------

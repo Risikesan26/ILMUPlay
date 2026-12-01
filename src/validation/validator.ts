@@ -248,6 +248,16 @@ export function validateSolution(
   const passed = passedTests === results.length && results.length > 0;
   const failed = results.filter((r) => !r.passed);
 
+  // an infinite loop dominates other failures: it is the thing to fix first
+  const loopFailure = results.find((r) => r.errorCategory === 'infinite-loop');
+  const errorCategory: ErrorCategory | undefined = passed
+    ? undefined
+    : loopFailure
+      ? 'infinite-loop'
+      : failed.some((r) => r.errorCategory === 'runtime')
+        ? 'runtime'
+        : 'wrong-behaviour';
+
   return {
     missionId: mission.missionId,
     passed,
@@ -257,7 +267,7 @@ export function validateSolution(
     actualBehaviour: passed
       ? 'All behaviours match the expected result.'
       : failed.map((f) => f.actual).join('; '),
-    errorCategory: passed ? undefined : 'wrong-behaviour',
+    errorCategory,
     feedback: passed
       ? `Great debugging! ${mission.title} is complete.`
       : childFeedback(failed),
