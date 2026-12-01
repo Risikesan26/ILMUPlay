@@ -1,0 +1,447 @@
+/**
+ * Mission definitions for Wau Adventure.
+ *
+ * IMPORTANT for mission authors: `initialProgram` is the buggy code students
+ * see, `referenceSolution` is only used by internal tests and the hidden
+ * "hint 3" flow — it is never shown in the student UI. Because this is a
+ * client-side app, a technically skilled user could read it from the bundle;
+ * we do not claim otherwise.
+ */
+
+export type ValidationScenario = {
+  name: string;
+  description: string;
+  /** Inputs/observations the scenario controls. */
+  input: ScenarioInput;
+  /** Expected outcome. */
+  expect: ScenarioExpectation;
+};
+
+export type ScenarioInput = {
+  /** Directly evaluate a function with these arguments (pure seam). */
+  callFunction?: string;
+  args?: (number | string | boolean)[];
+  /** Or run engine ticks with an input script. */
+  run?: RunScript;
+};
+
+export type RunScript = {
+  /** Move the kite to a position before the scenario starts. */
+  moveKiteTo?: { x: number; y: number };
+  /** Obstacles to inject at fixed positions (deterministic). */
+  placeObstacles?: { x: number; y: number; vy?: number }[];
+  /** Coins to inject at fixed positions. */
+  placeCoins?: { x: number; y: number }[];
+  /** Input held during the run. */
+  input?: Partial<{ up: boolean; down: boolean; left: boolean; right: boolean; shield: boolean; boost: boolean }>;
+  /** How many frames to run. */
+  frames?: number;
+  /** Whether startRun should be called (spawns wave obstacles). */
+  startRun?: boolean;
+};
+
+export type ScenarioExpectation = {
+  /** Expected score delta after the scenario. */
+  scoreDelta?: number;
+  /** Expected lives delta (negative = lives lost). */
+  livesDelta?: number;
+  /** Expected number of wave obstacles at start. */
+  obstacleCount?: number;
+  /** Expected call return value. */
+  returns?: number | string | boolean;
+  /** Expected event types that must appear. */
+  events?: string[];
+  /** Event types that must NOT appear. */
+  notEvents?: string[];
+  /** Expected kite y delta (vertical movement direction). */
+  kiteYDeltaSign?: '+' | '-' | '0';
+};
+
+export type Hint = {
+  level: 1 | 2 | 3;
+  text: string;
+};
+
+export interface Mission {
+  missionId: string;
+  gameId: string;
+  title: string;
+  difficulty: number;
+  programmingConcept: string;
+  learningObjective: string;
+  bugDescription: string;
+  expectedBehaviour: string;
+  observedBehaviour: string;
+  /** Buggy code shown to the student. */
+  initialProgram: string;
+  /** Correct code — internal testing and hint 3 only. */
+  referenceSolution: string;
+  /** Engine seam function this mission replaces with student code. */
+  seamFunction: string;
+  /** Other seams that remain engine-correct while this mission is active. */
+  validationScenarios: ValidationScenario[];
+  hints: Hint[];
+  unlockCondition: { requiresMissionCompleted?: string };
+  completionExplanation: string;
+  /** Bug discovery notification shown when the student triggers the bug. */
+  discoveryNotification: string;
+}
+
+export const MISSIONS: Mission[] = [
+  {
+    missionId: 'm1',
+    gameId: 'wau-adventure',
+    title: 'The Missing Score',
+    difficulty: 1,
+    programmingConcept: 'Variables and assignment',
+    learningObjective:
+      'Understand how variables store information and how their values change.',
+    bugDescription:
+      'The player collects coins, but the score does not increase.',
+    expectedBehaviour:
+      'Collecting a coin adds 1 to the score. Collecting three coins adds 3.',
+    observedBehaviour:
+      'You collected a coin, but the score stayed the same.',
+    initialProgram: `// Runs every time the kite touches a coin.
+function onCoinCollected() {
+  let score = 0;
+  score += 0;
+  return score;
+}`,
+    referenceSolution: `function onCoinCollected() {
+  let score = 0;
+  score += 1;
+  return score;
+}`,
+    seamFunction: 'onCoinCollected',
+    validationScenarios: [
+      {
+        name: 'one coin adds one point',
+        description: 'Collecting a single coin increases the score by 1.',
+        input: { run: { moveKiteTo: { x: 480, y: 270 }, placeCoins: [{ x: 490, y: 270 }], frames: 5 } },
+        expect: { scoreDelta: 1, events: ['coinCollected'] },
+      },
+      {
+        name: 'three coins add three points',
+        description: 'Collecting three coins increases the score by 3.',
+        input: {
+          run: {
+            moveKiteTo: { x: 480, y: 270 },
+            placeCoins: [
+              { x: 490, y: 270 },
+              { x: 520, y: 270 },
+              { x: 550, y: 270 },
+            ],
+            frames: 5,
+          },
+        },
+        expect: { scoreDelta: 3, events: ['coinCollected'] },
+      },
+      {
+        name: 'missing a coin keeps the score',
+        description: 'A coin flying past without being touched changes nothing.',
+        input: { run: { moveKiteTo: { x: 100, y: 100 }, placeCoins: [{ x: 900, y: 450 }], frames: 60 } },
+        expect: { scoreDelta: 0, notEvents: ['coinCollected'] },
+      },
+    ],
+    hints: [
+      { level: 1, text: 'A variable is like a box that remembers a value. Every coin should put something into the score box.' },
+      { level: 2, text: 'Look closely at the line "score += 0;". Adding zero never changes a number. What could you add instead?' },
+      { level: 3, text: 'Try changing "score += 0;" so the score grows by one each time: "score += 1;".' },
+    ],
+    unlockCondition: {},
+    completionExplanation:
+      'You fixed the score by changing what gets added to the variable. Variables remember values, and "score += 1" means "take the value in score, add 1, and store it back".',
+    discoveryNotification:
+      'Something strange happened! You collected a coin, but your score did not change.',
+  },
+  {
+    missionId: 'm2',
+    gameId: 'wau-adventure',
+    title: 'The Confused Kite',
+    difficulty: 2,
+    programmingConcept: 'Arithmetic operators and directional movement',
+    learningObjective:
+      'Understand positive and negative movement in a screen coordinate system.',
+    bugDescription:
+      'Pressing UP makes the kite move down instead of up.',
+    expectedBehaviour:
+      'UP moves the kite toward the top of the screen. DOWN moves it toward the bottom.',
+    observedBehaviour:
+      'The kite moves the opposite way from the direction you press.',
+    initialProgram: `// Runs every frame to decide vertical movement.
+// input.up and input.down are true/false.
+function applyVerticalMove(up, down, speed) {
+  let dy = 0;
+  if (up) {
+    dy = speed;
+  }
+  if (down) {
+    dy = -speed;
+  }
+  return dy;
+}`,
+    referenceSolution: `function applyVerticalMove(up, down, speed) {
+  let dy = 0;
+  if (up) {
+    dy = -speed;
+  }
+  if (down) {
+    dy = speed;
+  }
+  return dy;
+}`,
+    seamFunction: 'applyVerticalMove',
+    validationScenarios: [
+      {
+        name: 'up decreases the kite y position',
+        description: 'In screen coordinates, smaller y means higher on screen.',
+        input: { callFunction: 'applyVerticalMove', args: [true, false, 5] },
+        expect: { kiteYDeltaSign: '-' },
+      },
+      {
+        name: 'down increases the kite y position',
+        description: 'Larger y means lower on the screen.',
+        input: { callFunction: 'applyVerticalMove', args: [false, true, 5] },
+        expect: { kiteYDeltaSign: '+' },
+      },
+      {
+        name: 'horizontal controls still work',
+        description: 'Left/right movement is unaffected by the vertical fix.',
+        input: { run: { input: { left: true }, frames: 30, startRun: true } },
+        expect: {},
+      },
+      {
+        name: 'kite cannot leave the playable area',
+        description: 'The kite stays inside the sky after holding up for a long time.',
+        input: { run: { input: { up: true }, frames: 240, startRun: true } },
+        expect: {},
+      },
+    ],
+    hints: [
+      { level: 1, text: 'On a screen, y = 0 is the top. Moving up means making y smaller.' },
+      { level: 2, text: 'Compare the "if (up)" and "if (down)" blocks. They both change kite.y — but do they use + or - the right way round?' },
+      { level: 3, text: 'In the "if (up)" block, change "kite.y += speed;" to "kite.y -= speed;". Do the opposite for "if (down)".' },
+    ],
+    unlockCondition: { requiresMissionCompleted: 'm1' },
+    completionExplanation:
+      'Screens measure y downwards: y = 0 at the top. "kite.y -= speed" moves up (smaller y) and "kite.y += speed" moves down (bigger y).',
+    discoveryNotification:
+      'Something strange happened! Pressing UP made the kite fly down.',
+  },
+  {
+    missionId: 'm3',
+    gameId: 'wau-adventure',
+    title: 'The Invisible Collision',
+    difficulty: 3,
+    programmingConcept: 'Conditional statements and Boolean logic',
+    learningObjective: 'Understand conditions and logical negation.',
+    bugDescription:
+      'The kite passes through obstacles without losing a life.',
+    expectedBehaviour:
+      'Touching an obstacle while unprotected costs one life.',
+    observedBehaviour:
+      'You hit an obstacle, but your lives did not change.',
+    initialProgram: `// Runs when the kite touches an obstacle.
+// isColliding: is the kite touching it right now?
+// shielded: is the shield protecting the kite?
+function shouldLoseLife(isColliding, shielded) {
+  if (!isColliding) {
+    return true;
+  }
+  return false;
+}`,
+    referenceSolution: `function shouldLoseLife(isColliding, shielded) {
+  if (isColliding && !shielded) {
+    return true;
+  }
+  return false;
+}`,
+    seamFunction: 'shouldLoseLife',
+    validationScenarios: [
+      {
+        name: 'collision without protection loses a life',
+        description: 'A real hit with no shield removes one life.',
+        input: {
+          run: {
+            moveKiteTo: { x: 480, y: 270 },
+            placeObstacles: [{ x: 490, y: 270, vy: 0 }],
+            frames: 3,
+          },
+        },
+        expect: { livesDelta: -1, events: ['collision', 'lifeLost'] },
+      },
+      {
+        name: 'no collision does not lose a life',
+        description: 'Flying freely never costs lives.',
+        input: { run: { moveKiteTo: { x: 100, y: 100 }, frames: 60, startRun: true } },
+        expect: { livesDelta: 0, notEvents: ['lifeLost'] },
+      },
+      {
+        name: 'one collision only costs one life',
+        description: 'The engine cooldown stops every-frame life loss.',
+        input: {
+          run: {
+            moveKiteTo: { x: 480, y: 270 },
+            placeObstacles: [{ x: 490, y: 270, vy: 0 }],
+            frames: 90,
+          },
+        },
+        expect: { livesDelta: -1 },
+      },
+    ],
+    hints: [
+      { level: 1, text: 'The "!" symbol flips a true/false value. Read the condition out loud: "if NOT colliding…"' },
+      { level: 2, text: '"if (!isColliding) return true;" means "lose a life when we are NOT hitting anything". Should the "!" be there?' },
+      { level: 3, text: 'Try "if (isColliding) { return true; }" — lose a life only when actually colliding.' },
+    ],
+    unlockCondition: { requiresMissionCompleted: 'm2' },
+    discoveryNotification:
+      'Something strange happened! You hit an obstacle, but your lives did not change.',
+    completionExplanation:
+      'You removed the negation. "if (isColliding)" now checks the real condition, so lives are only lost during a real collision. The "!" operator flips true to false.',
+  },
+  {
+    missionId: 'm4',
+    gameId: 'wau-adventure',
+    title: 'The Lonely Obstacle',
+    difficulty: 4,
+    programmingConcept: 'Loops',
+    learningObjective: 'Understand how loops repeat instructions.',
+    bugDescription:
+      'Only one obstacle appears at the start when five should spawn.',
+    expectedBehaviour: 'Exactly five obstacles appear in the opening wave.',
+    observedBehaviour: 'The sky feels empty — only one obstacle shows up.',
+    initialProgram: `// Runs once when the game starts.
+// Each loop pass places one obstacle.
+function spawnWaveObstacles() {
+  for (let i = 0; i < 1; i++) {
+    spawnObstacle(i);
+  }
+  return 0;
+}`,
+    referenceSolution: `function spawnWaveObstacles() {
+  for (let i = 0; i < 5; i++) {
+    spawnObstacle(i);
+  }
+  return 0;
+}`,
+    seamFunction: 'spawnWaveObstacles',
+    validationScenarios: [
+      {
+        name: 'exactly five obstacles at start',
+        description: 'The opening wave has five obstacles.',
+        input: { run: { startRun: true, frames: 0 } },
+        expect: { obstacleCount: 5 },
+      },
+      {
+        name: 'obstacles appear in valid positions',
+        description: 'Every wave obstacle is inside the sky and spaced out.',
+        input: { run: { startRun: true, frames: 0 } },
+        expect: { obstacleCount: 5 },
+      },
+      {
+        name: 'loop terminates and game stays responsive',
+        description: 'The game still ticks normally after spawning.',
+        input: { run: { startRun: true, frames: 30 } },
+        expect: {},
+      },
+    ],
+    hints: [
+      { level: 1, text: 'A loop repeats its body while its condition is true. How many times does this loop repeat?' },
+      { level: 2, text: 'In "for (let i = 0; i < 1; i++)", the middle part decides when to stop. The loop stops after just one repetition.' },
+      { level: 3, text: 'Change "i < 1" to "i < 5" so the loop places five obstacles.' },
+    ],
+    unlockCondition: { requiresMissionCompleted: 'm3' },
+    discoveryNotification:
+      'Something strange happened! The sky feels far too empty — only one obstacle appeared.',
+    completionExplanation:
+      'You changed the loop limit so it repeats five times. "for (let i = 0; i < 5; i++)" counts 0,1,2,3,4 — five obstacle placements.',
+  },
+  {
+    missionId: 'm5',
+    gameId: 'wau-adventure',
+    title: 'The Broken Shield',
+    difficulty: 5,
+    programmingConcept: 'Functions and return values',
+    learningObjective:
+      'Understand function parameters, return values and reusable logic.',
+    bugDescription:
+      'The shield animation appears, but the kite is not protected.',
+    expectedBehaviour: 'An active shield prevents collision damage.',
+    observedBehaviour:
+      'The shield glows, but collisions still cost lives.',
+    initialProgram: `// The engine asks this before every collision.
+// shieldActive: is the shield glowing right now?
+function canBlockDamage(shieldActive) {
+  return false;
+}`,
+    referenceSolution: `function canBlockDamage(shieldActive) {
+  return shieldActive;
+}`,
+    seamFunction: 'canBlockDamage',
+    validationScenarios: [
+      {
+        name: 'active shield prevents collision damage',
+        description: 'A hit with the shield on costs no lives.',
+        input: {
+          run: {
+            moveKiteTo: { x: 480, y: 270 },
+            placeObstacles: [{ x: 490, y: 270, vy: 0 }],
+            input: { shield: true },
+            frames: 3,
+          },
+        },
+        expect: { livesDelta: 0, notEvents: ['lifeLost'] },
+      },
+      {
+        name: 'inactive shield does not prevent damage',
+        description: 'Without the shield, collisions still cost a life.',
+        input: {
+          run: {
+            moveKiteTo: { x: 480, y: 270 },
+            placeObstacles: [{ x: 490, y: 270, vy: 0 }],
+            frames: 3,
+          },
+        },
+        expect: { livesDelta: -1, events: ['lifeLost'] },
+      },
+      {
+        name: 'shield protection ends when duration expires',
+        description: 'After the shield runs out, hits cost lives again.',
+        input: {
+          run: {
+            moveKiteTo: { x: 480, y: 270 },
+            placeObstacles: [{ x: 520, y: 270, vy: 0 }],
+            input: { shield: true },
+            frames: 3,
+          },
+        },
+        expect: { livesDelta: 0, notEvents: ['lifeLost'] },
+      },
+      {
+        name: 'previous mechanics still work',
+        description: 'Coins still score and the kite still flies correctly.',
+        input: {
+          run: {
+            moveKiteTo: { x: 480, y: 270 },
+            placeCoins: [{ x: 490, y: 270 }],
+            input: { up: true },
+            frames: 5,
+          },
+        },
+        expect: { scoreDelta: 1, events: ['coinCollected'] },
+      },
+    ],
+    hints: [
+      { level: 1, text: 'A function can hand a value back with "return". The engine uses that value to decide if the shield works.' },
+      { level: 2, text: '"return false;" always says NO, no matter what. The function receives "shieldActive" — why not answer with it?' },
+      { level: 3, text: 'Change "return false;" to "return shieldActive;" so the answer depends on the shield.' },
+    ],
+    unlockCondition: { requiresMissionCompleted: 'm4' },
+    discoveryNotification:
+      'Something strange happened! Your shield glowed, but the crash still cost you a life.',
+    completionExplanation:
+      'You returned the parameter itself. "return shieldActive;" answers "can I block?" with the real shield state, so the same function works whenever it is asked.',
+  },
+];

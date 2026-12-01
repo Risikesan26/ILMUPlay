@@ -1,0 +1,406 @@
+/**
+ * Core Wau Adventure game state — pure logic, no Phaser, no DOM, no iOS.
+ *
+ * The engine ticks deterministically with a fixed timestep so the same code
+ * drives the rendered game and the headless validation runs.
+ */
+
+export const GAME_ID = 'wau-adventure';
+
+export const WORLD = {
+  width: 960,
+  height: 540,
+  kiteStartX: 180,
+  kiteStartY: 270,
+  kiteSize: 34,
+  coinSize: 22,
+  obstacleWidth: 46,
+  obstacleHeight: 46,
+  scrollBaseSpeed: 3,
+  boostMultiplier: 2.2,
+  boostDurationFrames: 90,
+  shieldDurationFrames: 150,
+  collisionCooldownFrames: 60,
+  maxLives: 3,
+  invincibleFrames: 45,
+  coinSpawnInterval: 70,
+  obstacleSpawnInterval: 150,
+  obstacleMinGap: 90,
+  startingObstacleCount: 5,
+};
+
+export type Vec = { x: number; y: number };
+
+export type Coin = {
+  id: number;
+  x: number;
+  y: number;
+  collected: boolean;
+  spin: number;
+};
+
+export type Obstacle = {
+  id: number;
+  x: number;
+  y: number;
+  vy: number;
+  width: number;
+  height: number;
+  passed: boolean;
+};
+
+export type Kite = {
+  x: number;
+  y: number;
+  bobPhase: number;
+  invincibleFramesLeft: number;
+  shieldFramesLeft: number;
+  boostFramesLeft: number;
+};
+
+export type GameStatus = 'idle' | 'playing' | 'paused' | 'gameover';
+
+/**
+ * The complete game state. Kept as plain data so it can be snapshotted,
+ * cloned for validation runs, and rendered by any frontend.
+ */
+export type GameState = {
+  status: GameStatus;
+  frame: number;
+  score: number;
+  lives: number;
+  difficulty: number;
+  scrollSpeed: number;
+  kite: Kite;
+  coins: Coin[];
+  obstacles: Obstacle[];
+  nextCoinId: number;
+  nextObstacleId: number;
+  coinSpawnCountdown: number;
+  obstacleSpawnCountdown: number;
+  distance: number;
+  events: GameEvent[];
+};
+
+export type GameEvent =
+  | { type: 'coinCollected'; coinId: number; scoreAfter: number }
+  | { type: 'coinMissed'; coinId: number }
+  | { type: 'collision'; obstacleId: number; livesAfter: number; shielded: boolean }
+  | { type: 'obstaclePassed'; obstacleId: number }
+  | { type: 'lifeLost'; livesAfter: number }
+  | { type: 'gameOver'; finalScore: number }
+  | { type: 'shieldActivated' }
+  | { type: 'boostActivated' }
+  | { type: 'shieldExpired' }
+  | { type: 'boostExpired' }
+  | { type: 'bugTriggered'; missionId: string; reason: string };
+
+export type InputState = {
+  up: boolean;
+  down: boolean;
+  left: boolean;
+  right: boolean;
+  shield: boolean;
+  boost: boolean;
+};
+
+export const NEUTRAL_INPUT: InputState = {
+  up: false, down: false, left: false, right: false, shield: false, boost: false,
+};
+
+/**
+ * Program hooks — the seams where student code controls the game.
+ * The default implementations are the *correct reference behaviour*.
+ * Missions swap these for the student's program at exactly one seam.
+ */
+export interface GameProgramHooks {
+  /** Mission 1 seam: how collecting a coin changes the score. */
+  onCoinCollected(state: GameState, coin: Coin): number;
+  /** Mission 2 seam: how directional input maps to vertical movement. */
+  applyVerticalMove(state: GameState, input: InputState, speed: number): number;
+  /** Mission 3 seam: whether a collision should cost a life. */
+  shouldLoseLife(state: GameState, isColliding: boolean, shielded: boolean): boolean;
+  /** Mission 4 seam: how many obstacles the opening wave contains. */
+  spawnWaveObstacles(state: GameState, count: number): Obstacle[];
+  /** Mission 5 seam: does the shield block damage right now. */
+  canBlockDamage(state: GameState, shieldActive: boolean): boolean;
+}
+
+export const defaultHooks: GameProgramHooks = {
+  onCoinCollected(state, _coin) {
+    return state.score + 1;
+  },
+  applyVerticalMove(_state, input, speed) {
+    let dy = 0;
+    if (input.up) dy -= speed;
+    if (input.down) dy += speed;
+    return dy;
+  },
+  shouldLoseLife(_state, isColliding, shielded) {
+    return isColliding && !shielded;
+  },
+  spawnWaveObstacles(state, count) {
+    const wave: Obstacle[] = [];
+    for (let i = 0; i < count; i++) {
+      wave.push(makeObstacle(state, i));
+    }
+    return wave;
+  },
+  canBlockDamage(_state, shieldActive) {
+    return shieldActive;
+  },
+};
+
+let obstacleIdCounter = 0;
+
+export function makeObstacle(state: GameState, waveIndex: number): Obstacle {
+  const id = state.nextObstacleId++;
+  obstacleIdCounter = Math.max(obstacleIdCounter, id);
+  const margin = 60;
+  const y = margin + ((waveIndex * 97) % (WORLD.height - 2 * margin));
+  return {
+    id,
+    x: WORLD.width + 60 + waveIndex * WORLD.obstacleMinGap,
+    y,
+    vy: ((waveIndex % 2) === 0 ? 1 : -1) * (0.6 + state.difficulty * 0.1),
+    width: WORLD.obstacleWidth,
+    height: WORLD.obstacleHeight,
+    passed: false,
+  };
+}
+
+export function createGameState(): GameState {
+  return {
+    status: 'idle',
+    frame: 0,
+    score: 0,
+    lives: WORLD.maxLives,
+    difficulty: 0,
+    scrollSpeed: WORLD.scrollBaseSpeed,
+    kite: {
+      x: WORLD.kiteStartX,
+      y: WORLD.kiteStartY,
+      bobPhase: 0,
+      invincibleFramesLeft: 0,
+      shieldFramesLeft: 0,
+      boostFramesLeft: 0,
+    },
+    coins: [],
+    obstacles: [],
+    nextCoinId: 1,
+    nextObstacleId: 1,
+    coinSpawnCountdown: WORLD.coinSpawnInterval,
+    obstacleSpawnCountdown: WORLD.obstacleSpawnInterval,
+    distance: 0,
+    events: [],
+  };
+}
+
+export function pushEvent(state: GameState, event: GameEvent): void {
+  state.events.push(event);
+}
+
+/** Deep-clone state for snapshots and parallel validation runs. */
+export function cloneState(state: GameState): GameState {
+  return JSON.parse(JSON.stringify(state)) as GameState;
+}
+
+/** Distance-based AABB collision with a small forgiveness margin. */
+export function checkCollision(
+  kite: Kite, box: { x: number; y: number; width: number; height: number },
+): boolean {
+  const kw = WORLD.kiteSize;
+  const margin = 5;
+  const kiteLeft = kite.x - kw / 2 + margin;
+  const kiteRight = kite.x + kw / 2 - margin;
+  const kiteTop = kite.y - kw / 2 + margin;
+  const kiteBottom = kite.y + kw / 2 - margin;
+  return (
+    kiteRight > box.x &&
+    kiteLeft < box.x + box.width &&
+    kiteBottom > box.y &&
+    kiteTop < box.y + box.height
+  );
+}
+
+/**
+ * Advance the game by one fixed frame (1/60s).
+ * `hooks` is either the reference behaviour or a student-program adapter.
+ */
+export function tick(state: GameState, input: InputState, hooks: GameProgramHooks): void {
+  if (state.status !== 'playing') return;
+
+  state.frame++;
+  state.distance += state.scrollSpeed;
+
+  // difficulty ramps every 1800 frames (~30s)
+  state.difficulty = Math.floor(state.frame / 1800);
+  state.scrollSpeed = WORLD.scrollBaseSpeed * (1 + state.difficulty * 0.15);
+
+  // ---- kite movement --------------------------------------------------
+  const kite = state.kite;
+  const moveSpeed = 5;
+  if (input.left) kite.x -= moveSpeed;
+  if (input.right) kite.x += moveSpeed;
+  const dy = hooks.applyVerticalMove(state, input, moveSpeed);
+  kite.y += dy;
+  kite.bobPhase = (kite.bobPhase + 0.08) % (Math.PI * 2);
+
+  // clamp to playable area
+  const half = WORLD.kiteSize / 2;
+  kite.x = Math.max(half, Math.min(WORLD.width * 0.55, kite.x));
+  kite.y = Math.max(half, Math.min(WORLD.height - half, kite.y));
+
+  // ---- power-ups --------------------------------------------------------
+  if (input.shield && kite.shieldFramesLeft <= 0 && state.lives > 0) {
+    kite.shieldFramesLeft = WORLD.shieldDurationFrames;
+    pushEvent(state, { type: 'shieldActivated' });
+  }
+  if (input.boost && kite.boostFramesLeft <= 0) {
+    kite.boostFramesLeft = WORLD.boostDurationFrames;
+    pushEvent(state, { type: 'boostActivated' });
+  }
+  if (kite.shieldFramesLeft > 0) {
+    kite.shieldFramesLeft--;
+    if (kite.shieldFramesLeft === 0) pushEvent(state, { type: 'shieldExpired' });
+  }
+  if (kite.boostFramesLeft > 0) {
+    kite.boostFramesLeft--;
+    if (kite.boostFramesLeft === 0) pushEvent(state, { type: 'boostExpired' });
+  }
+  if (kite.invincibleFramesLeft > 0) kite.invincibleFramesLeft--;
+
+  // ---- scrolling world --------------------------------------------------
+  const worldSpeed = state.scrollSpeed * (kite.boostFramesLeft > 0 ? WORLD.boostMultiplier : 1);
+
+  // coins
+  state.coinSpawnCountdown -= worldSpeed;
+  if (state.coinSpawnCountdown <= 0) {
+    state.coinSpawnCountdown = WORLD.coinSpawnInterval * (0.9 + Math.random() * 0.4);
+    state.coins.push({
+      id: state.nextCoinId++,
+      x: WORLD.width + 30,
+      y: 70 + Math.random() * (WORLD.height - 140),
+      collected: false,
+      spin: 0,
+    });
+  }
+  for (const coin of state.coins) {
+    coin.x -= worldSpeed;
+    coin.spin += 0.15;
+  }
+
+  // obstacles
+  state.obstacleSpawnCountdown -= worldSpeed;
+  if (state.obstacleSpawnCountdown <= 0) {
+    state.obstacleSpawnCountdown = WORLD.obstacleSpawnInterval * (0.85 + Math.random() * 0.4);
+    state.obstacles.push(makeObstacle(state, state.frame));
+  }
+  for (const obstacle of state.obstacles) {
+    obstacle.x -= worldSpeed;
+    obstacle.y += obstacle.vy;
+    // gentle bounce within sky bounds
+    if (obstacle.y < 40 || obstacle.y > WORLD.height - 40 - obstacle.height) {
+      obstacle.vy = -obstacle.vy;
+    }
+  }
+
+  // ---- coin collection (mission 1 seam) ---------------------------------
+  for (const coin of state.coins) {
+    if (coin.collected) continue;
+    const hit = checkCollision(kite, {
+      x: coin.x - WORLD.coinSize / 2,
+      y: coin.y - WORLD.coinSize / 2,
+      width: WORLD.coinSize,
+      height: WORLD.coinSize,
+    });
+    if (hit) {
+      const previous = state.score;
+      state.score = hooks.onCoinCollected(state, coin);
+      coin.collected = true;
+      pushEvent(state, { type: 'coinCollected', coinId: coin.id, scoreAfter: state.score });
+      if (state.score === previous) {
+        pushEvent(state, {
+          type: 'bugTriggered',
+          missionId: 'm1',
+          reason: 'You collected a coin, but the score did not change.',
+        });
+      }
+    } else if (coin.x < -WORLD.coinSize) {
+      coin.collected = true; // mark handled so it can be culled
+      pushEvent(state, { type: 'coinMissed', coinId: coin.id });
+    }
+  }
+
+  // ---- obstacle collisions (missions 3 & 5 seams) ------------------------
+  for (const obstacle of state.obstacles) {
+    if (kite.x > obstacle.x + obstacle.width && !obstacle.passed) {
+      obstacle.passed = true;
+      pushEvent(state, { type: 'obstaclePassed', obstacleId: obstacle.id });
+    }
+    if (obstacle.passed) continue;
+    const isColliding = checkCollision(kite, obstacle);
+    if (!isColliding) continue;
+
+    const shieldActive = kite.shieldFramesLeft > 0;
+    const shielded = hooks.canBlockDamage(state, shieldActive);
+    const shouldLose = hooks.shouldLoseLife(state, isColliding, shielded);
+
+    if (shouldLose) {
+      state.lives--;
+      kite.invincibleFramesLeft = WORLD.invincibleFrames;
+      pushEvent(state, {
+        type: 'collision',
+        obstacleId: obstacle.id,
+        livesAfter: state.lives,
+        shielded,
+      });
+      pushEvent(state, { type: 'lifeLost', livesAfter: state.lives });
+      if (state.lives <= 0) {
+        state.status = 'gameover';
+        pushEvent(state, { type: 'gameOver', finalScore: state.score });
+      }
+    } else if (isColliding && !shielded && !shouldLose) {
+      // collision detected but the program decided no life is lost —
+      // the classic Mission 3 bug signature.
+      pushEvent(state, {
+        type: 'bugTriggered',
+        missionId: 'm3',
+        reason: 'You hit an obstacle, but no life was lost.',
+      });
+    }
+
+    // cooldown is engine-owned, outside the student-editable function
+    if (isColliding) {
+      obstacle.passed = true;
+    }
+  }
+
+  // ---- culling -----------------------------------------------------------
+  state.coins = state.coins.filter((coin) => coin.x > -WORLD.coinSize * 2);
+  state.obstacles = state.obstacles.filter(
+    (obstacle) => obstacle.x > -WORLD.obstacleWidth * 2,
+  );
+}
+
+/** Spawn the opening obstacle wave (mission 4 seam). */
+export function startRun(state: GameState, hooks: GameProgramHooks): void {
+  state.status = 'playing';
+  state.frame = 0;
+  state.score = 0;
+  state.lives = WORLD.maxLives;
+  state.difficulty = 0;
+  state.scrollSpeed = WORLD.scrollBaseSpeed;
+  state.kite.x = WORLD.kiteStartX;
+  state.kite.y = WORLD.kiteStartY;
+  state.kite.shieldFramesLeft = 0;
+  state.kite.boostFramesLeft = 0;
+  state.kite.invincibleFramesLeft = 0;
+  state.coins = [];
+  state.obstacles = hooks.spawnWaveObstacles(state, WORLD.startingObstacleCount);
+  state.nextCoinId = 1;
+  state.coinSpawnCountdown = WORLD.coinSpawnInterval;
+  state.obstacleSpawnCountdown = WORLD.obstacleSpawnInterval;
+  state.distance = 0;
+  state.events = [];
+}
