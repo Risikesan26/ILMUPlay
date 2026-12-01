@@ -1,0 +1,6 @@
+{
+  "rules": {
+    "no-thenable": "off"
+  },
+  "ignorePatterns": ["dist/**", "node_modules/**", "ios/**", "gui-test-screenshots/**"]
+}
