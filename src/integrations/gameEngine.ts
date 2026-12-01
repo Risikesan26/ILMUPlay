@@ -345,21 +345,33 @@ export class ILMUplayGameEngine {
     if (!this.mission) return null;
     const code = source ?? this.studentSource;
     let result: ValidationResult;
+    let validatedProgram: Program | null = null;
     if (code === this.studentSource && this.studentProgram) {
       // the AST matches this exact source (applied via applyStudentCode)
+      validatedProgram = this.studentProgram;
       result = validateSolution(this.mission, this.studentProgram);
     } else {
       // fresh text (or Blockly JSON): parse it now; syntax errors surface
       result = validateSolution(this.mission, code);
+      if (result.errorCategory !== 'syntax') {
+        validatedProgram = safeParse(code);
+      }
     }
     this.progress?.recordAttempt(this.mission.gameId, this.mission.missionId);
     this.emit('validationCompleted', result);
     if (result.passed && this.mission) {
       const elapsed = this.missionStartedAt ? Date.now() - this.missionStartedAt : 0;
+      // QA fix (AST persistence): save BOTH the text and the serialized AST
+      // so text and block editors can restore this solution reliably.
       this.progress?.completeMission(
         this.mission.gameId,
         this.mission.missionId,
-        code,
+        {
+          version: 1,
+          format: 'text',
+          text: code,
+          ast: validatedProgram ? serializeProgram(validatedProgram) : null,
+        },
         elapsed,
       );
       this.emit('missionCompleted', {
@@ -383,6 +395,9 @@ export class ILMUplayGameEngine {
 
   getMissionContext(): MissionContext | null {
     if (!this.mission) return null;
+    // QA fix (fresh AI context): built at CALL time so hint requests always
+    // see the current mission, live editor contents, and latest validation
+    // results — never a stale snapshot from a previous mission.
     return {
       currentGame: this.mission.gameId,
       currentMission: this.mission.missionId,

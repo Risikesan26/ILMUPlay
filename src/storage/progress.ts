@@ -41,6 +41,56 @@ export function localStorageBackend(): StorageBackend | null {
   return null;
 }
 
+/**
+ * Versioned program storage (QA fix).
+ *
+ * A saved solution keeps BOTH representations so text and block-based
+ * editors round-trip reliably:
+ *   - `text`   — the student's source text (for the text editor)
+ *   - `ast`    — serialized JSON AST (for Blockly restoration)
+ *   - `format` — which editor produced it
+ * Older progress files that stored a plain string migrate transparently.
+ */
+export type ProgramFormat = 'text' | 'ast';
+
+export type ProgramRecord = {
+  version: 1;
+  format: ProgramFormat;
+  /** Student source text (always populated when known). */
+  text: string | null;
+  /** Serialized JSON AST (populated for block-based solutions). */
+  ast: string | null;
+};
+
+export function makeProgramRecord(
+  text: string | null,
+  ast: string | null,
+  format: ProgramFormat,
+): ProgramRecord {
+  return { version: 1, format, text, ast };
+}
+
+/** Parse a stored program value: new envelope or legacy plain string. */
+export function readProgramRecord(raw: unknown): ProgramRecord | null {
+  if (raw === null || raw === undefined) return null;
+  if (typeof raw === 'string') {
+    // legacy: plain text — treat as text-format program
+    return { version: 1, format: 'text', text: raw, ast: null };
+  }
+  if (typeof raw === 'object') {
+    const record = raw as Partial<ProgramRecord>;
+    if (record.version === 1 && (record.text !== undefined || record.ast !== undefined)) {
+      return {
+        version: 1,
+        format: record.format === 'ast' ? 'ast' : 'text',
+        text: record.text ?? null,
+        ast: record.ast ?? null,
+      };
+    }
+  }
+  return null;
+}
+
 export type MissionProgress = {
   missionId: string;
   completed: boolean;
@@ -48,8 +98,8 @@ export type MissionProgress = {
   attempts: number;
   hintLevelUsed: number;
   completionTimeMs: number | null;
-  /** The student's program text that passed validation. */
-  studentProgram: string | null;
+  /** The student's program that passed validation (versioned record). */
+  studentProgram: ProgramRecord | null;
 };
 
 export type GameProgress = {
@@ -91,11 +141,28 @@ function migrate(raw: unknown, now: number): ProgressData {
   const data = raw as Partial<ProgressData>;
   if (typeof data.schemaVersion !== 'number') return fresh;
 
+  // Normalise every mission's studentProgram into a ProgramRecord:
+  // legacy files stored a plain string; the envelope is the current format.
+  const normaliseGames = (games: ProgressData['games']): ProgressData['games'] => {
+    const result: ProgressData['games'] = {};
+    for (const [gameId, game] of Object.entries(games ?? {})) {
+      const missions: Record<string, MissionProgress> = {};
+      for (const [missionId, mission] of Object.entries(game?.missions ?? {})) {
+        missions[missionId] = {
+          ...mission,
+          studentProgram: readProgramRecord(mission.studentProgram),
+        };
+      }
+      result[gameId] = { gameId, bestScore: game?.bestScore ?? 0, missions };
+    }
+    return result;
+  };
+
   if (data.schemaVersion === SCHEMA_VERSION) {
     return {
       ...fresh,
       ...data,
-      games: data.games ?? fresh.games,
+      games: normaliseGames(data.games ?? fresh.games),
     } as ProgressData;
   }
   // Future versions: merge known fields into the fresh shape so unknown
@@ -104,7 +171,7 @@ function migrate(raw: unknown, now: number): ProgressData {
     ...fresh,
     currentGameId: data.currentGameId ?? fresh.currentGameId,
     currentMissionId: data.currentMissionId ?? null,
-    games: data.games ?? fresh.games,
+    games: normaliseGames(data.games ?? fresh.games),
   };
 }
 
@@ -199,13 +266,13 @@ export class ProgressStore {
   completeMission(
     gameId: string,
     missionId: string,
-    studentProgram: string,
+    program: ProgramRecord,
     completionTimeMs: number,
   ): void {
     const mission = this.mission(gameId, missionId);
     mission.completed = true;
     mission.completedAt = Date.now();
-    mission.studentProgram = studentProgram;
+    mission.studentProgram = program;
     mission.completionTimeMs = completionTimeMs;
     this.save();
   }
@@ -214,8 +281,20 @@ export class ProgressStore {
     return this.mission(gameId, missionId).completed;
   }
 
+  /** Saved program record (text + AST), or null. */
+  getProgramRecord(gameId: string, missionId: string): ProgramRecord | null {
+    const raw = this.mission(gameId, missionId).studentProgram;
+    return readProgramRecord(raw);
+  }
+
+  /** Saved program as source text (legacy-compatible). */
   getStudentProgram(gameId: string, missionId: string): string | null {
-    return this.mission(gameId, missionId).studentProgram;
+    return this.getProgramRecord(gameId, missionId)?.text ?? null;
+  }
+
+  /** Saved program as a deserialized AST (Blockly restoration). */
+  getStudentAst(gameId: string, missionId: string): string | null {
+    return this.getProgramRecord(gameId, missionId)?.ast ?? null;
   }
 
   completedMissionIds(gameId: string): string[] {

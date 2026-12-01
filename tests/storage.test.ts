@@ -3,6 +3,7 @@ import {
   ProgressStore,
   MemoryBackend,
   createEmptyProgress,
+  makeProgramRecord,
   SCHEMA_VERSION,
 } from '../src/storage/progress';
 
@@ -10,7 +11,7 @@ describe('progress store', () => {
   it('starts empty and persists across instances (reopen simulation)', () => {
     const backend = new MemoryBackend();
     const store = new ProgressStore(backend);
-    store.completeMission('wau-adventure', 'm1', 'code', 12345);
+    store.completeMission('wau-adventure', 'm1', makeProgramRecord('code', null, 'text'), 12345);
     store.recordBestScore('wau-adventure', 42);
 
     const reopened = new ProgressStore(backend);
@@ -31,7 +32,7 @@ describe('progress store', () => {
 
   it('keeps completion timestamps and time-to-complete', () => {
     const store = new ProgressStore(new MemoryBackend());
-    store.completeMission('wau-adventure', 'm3', 'x', 5000);
+    store.completeMission('wau-adventure', 'm3', makeProgramRecord('x', null, 'text'), 5000);
     const mission = store.get().games['wau-adventure']!.missions['m3']!;
     expect(mission.completedAt).toBeGreaterThan(0);
     expect(mission.completionTimeMs).toBe(5000);
@@ -39,7 +40,7 @@ describe('progress store', () => {
 
   it('reset clears everything for classroom testing', () => {
     const store = new ProgressStore(new MemoryBackend());
-    store.completeMission('wau-adventure', 'm1', 'code', 1);
+    store.completeMission('wau-adventure', 'm1', makeProgramRecord('code', null, 'text'), 1);
     store.reset();
     expect(store.isCompleted('wau-adventure', 'm1')).toBe(false);
     expect(store.completedMissionIds('wau-adventure')).toEqual([]);
