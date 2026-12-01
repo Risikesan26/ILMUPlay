@@ -73,6 +73,21 @@ export class ILMUplayGameEngine {
   private mission: Mission | null = null;
   private studentProgram: Program | null = null;
   private studentSource = '';
+  /**
+   * QA fix (stale validation API): the CURRENT student draft's validity.
+   * - 'valid'   — studentSource parses and is the active program
+   * - 'invalid' — the last applyStudentCode FAILED; studentSource holds the
+   *   broken draft text and studentProgram is null. validateSolution() must
+   *   fail with a syntax error, never fall back to an earlier submission.
+   * - 'none'    — no draft applied yet (mission just loaded).
+   */
+  private draftState: 'valid' | 'invalid' | 'none' = 'none';
+  /**
+   * Last-known-good program for GAMEPLAY recovery only: when a draft fails
+   * mid-play we keep the mission's seams on the saved program so the game
+   * stays playable — but validation NEVER uses it for the current answer.
+   */
+  private lastGoodProgram: Program | null = null;
   private events: TypedGameEventEmitter;
   private progress: ProgressStore | null;
   private missionStartedAt: number | null = null;
@@ -120,6 +135,9 @@ export class ILMUplayGameEngine {
       this.progress?.getStudentProgram(mission.gameId, mission.missionId) ?? null;
     this.studentSource = saved ?? mission.initialProgram;
     this.studentProgram = safeParse(this.studentSource);
+    this.draftState = this.studentProgram ? 'valid' : 'invalid';
+    // the restored program is also the gameplay-recovery baseline
+    this.lastGoodProgram = this.studentProgram;
     this.applyProgramInternal(this.studentProgram);
     this.missionStartedAt = Date.now();
     // QA fix (fresh AI context): mission transitions clear stale feedback.
@@ -133,6 +151,9 @@ export class ILMUplayGameEngine {
     this.mission = null;
     this.studentProgram = null;
     this.studentSource = '';
+    this.draftState = 'none';
+    // keep lastGoodProgram semantics: cleared missions' saved programs
+    // still drive their seams via applyProgramInternal(null)
     this.lastValidation = null;
     this.lastValidationFailures = [];
     this.applyProgramInternal(null);
@@ -217,6 +238,7 @@ export class ILMUplayGameEngine {
       const program = parseProgram(code);
       this.studentSource = code;
       this.studentProgram = program;
+      this.draftState = 'valid';
       this.applyProgramInternal(program);
       if (this.mission) {
         this.emit('codeUpdated', {
@@ -226,10 +248,16 @@ export class ILMUplayGameEngine {
       }
       return { ok: true };
     } catch (error) {
-      // QA fix (stale-code validation): a failed apply must invalidate the
-      // previous working program so Test Solution can never re-validate it.
+      // QA fix (stale validation API): a failed apply invalidates the
+      // CURRENT draft. studentSource holds the broken text, the parsed
+      // program is dropped, and validateSolution() will report a syntax
+      // failure — it can never silently re-validate an earlier submission.
+      this.studentSource = code;
       this.studentProgram = null;
-      this.applyProgramInternal(null);
+      this.draftState = 'invalid';
+      // gameplay recovery: keep the last-known-good program on the seams so
+      // the game stays playable while the student fixes their draft
+      this.applyProgramInternal(this.lastGoodProgram);
       return { ok: false, error: error instanceof Error ? error.message : String(error) };
     }
   }
@@ -243,6 +271,7 @@ export class ILMUplayGameEngine {
     if (!parsed) return false;
     this.studentProgram = parsed;
     this.studentSource = serializeProgram(parsed);
+    this.draftState = 'valid';
     this.applyProgramInternal(parsed);
     if (this.mission) {
       this.emit('codeUpdated', {
@@ -337,15 +366,50 @@ export class ILMUplayGameEngine {
   // -- validation -----------------------------------------------------------
 
   /**
-   * QA fix (stale-code validation): Test Solution must validate the CURRENT
-   * editor contents. An optional `source` argument lets the caller pass the
-   * live editor text explicitly; if omitted, the last applied source is
-   * used. When the current text fails to parse, validation stops with the
-   * syntax error — it never silently reuses an earlier valid program.
+   * QA fix (stale validation API): validation always targets the CURRENT
+   * draft. An optional `source` validates that exact text; with no
+   * argument, the last-applied draft is used — and if that draft FAILED to
+   * apply (draftState 'invalid'), validation returns a syntax failure
+   * instead of silently accepting the last-known-good program.
    */
   validateSolution(source?: string): ValidationResult | null {
     if (!this.mission) return null;
     const code = source ?? this.studentSource;
+
+    // invalid draft: never fall back to the earlier submission
+    if (source === undefined && this.draftState === 'invalid') {
+      const failed: ValidationResult = {
+        missionId: this.mission.missionId,
+        passed: false,
+        passedTests: 0,
+        totalTests: this.mission.validationScenarios.length,
+        expectedBehaviour: this.mission.expectedBehaviour,
+        actualBehaviour: 'Your current code has a syntax error, so it cannot be tested yet.',
+        errorCategory: 'syntax',
+        feedback: 'Fix the code first: press Run Code to see the exact error.',
+        scenarioResults: [],
+      };
+      this.progress?.recordAttempt(this.mission.gameId, this.mission.missionId);
+      this.emit('validationCompleted', failed);
+      return failed;
+    }
+    // no draft at all: validate the mission's current program text
+    if (source === undefined && this.draftState === 'none' && this.studentProgram === null) {
+      const failed: ValidationResult = {
+        missionId: this.mission.missionId,
+        passed: false,
+        passedTests: 0,
+        totalTests: this.mission.validationScenarios.length,
+        expectedBehaviour: this.mission.expectedBehaviour,
+        actualBehaviour: 'No student code has been submitted yet.',
+        errorCategory: 'missing-function',
+        feedback: 'Write or apply your code first, then press Test Solution.',
+        scenarioResults: [],
+      };
+      this.emit('validationCompleted', failed);
+      return failed;
+    }
+
     let result: ValidationResult;
     let validatedProgram: Program | null = null;
     if (code === this.studentSource && this.studentProgram) {

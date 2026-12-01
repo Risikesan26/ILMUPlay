@@ -17,6 +17,8 @@ export default defineConfig({
             'tests/storage.test.ts',
             'tests/integrations.test.ts',
             'tests/qaRegression.test.ts',
+            'tests/staleValidation.test.ts',
+            'tests/astRestoration.test.ts',
           ],
           environment: 'node',
         },

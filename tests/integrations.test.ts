@@ -83,16 +83,20 @@ describe('ILMUplayGameEngine facade', () => {
     expect(store.isCompleted('wau-adventure', 'm1')).toBe(true);
   });
 
-  it('applyStudentCode reports syntax errors and keeps last working state', () => {
+  it('applyStudentCode reports syntax errors; the broken draft becomes the current code', () => {
     const engine = engineWithProgress();
     engine.loadMission('m1');
     engine.startGame();
-    const codeBefore = engine.getStudentCode();
     const apply = engine.applyStudentCode('function broken( {');
     expect(apply.ok).toBe(false);
     expect(apply.error).toBeTruthy();
-    // mission context still exposes the previous code
-    expect(engine.getStudentCode()).toBe(codeBefore);
+    // QA fix (stale validation API): the failed draft is now the CURRENT
+    // code — validateSolution() will fail with a syntax error rather than
+    // silently re-validating the mission's original program
+    expect(engine.getStudentCode()).toBe('function broken( {');
+    const result = engine.validateSolution();
+    expect(result?.passed).toBe(false);
+    expect(result?.errorCategory).toBe('syntax');
   });
 
   it('applyProgram accepts a pre-parsed program (Blockly path)', () => {
