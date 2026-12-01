@@ -78,19 +78,19 @@ export class AppShell {
       .ipg-tagline { color:var(--blue); font-size:clamp(12px,2.4vw,18px);
         letter-spacing:4px; margin-top:10px; }
       .ipg-btn { font-family:inherit; background:var(--body); color:var(--text);
-        border:2px solid var(--blue); border-radius:14px; padding:14px 26px;
-        font-size:16px; cursor:pointer; min-width:170px; text-align:center;
+        border:2px solid var(--blue); border-radius:14px; padding:16px 30px;
+        font-size:17px; cursor:pointer; min-width:176px; text-align:center;
         transition:transform .1s; }
       .ipg-btn:active { transform:scale(.96); }
       .ipg-btn.primary { background:var(--blue); border-color:var(--blue); }
       .ipg-btn.accent { background:var(--yellow); color:#101321; border-color:var(--yellow); }
-      .ipg-btn.small { min-width:0; padding:8px 16px; font-size:13px; border-radius:10px; }
+      .ipg-btn.small { min-width:0; padding:10px 18px; font-size:14px; border-radius:10px; }
       .ipg-card { background:var(--body); border-radius:18px; padding:18px;
         border:2px solid #2a3350; max-width:560px; width:92%; }
-      .ipg-title { font-size:20px; color:var(--yellow); margin-bottom:8px; }
-      .ipg-sub { color:#93a3c8; font-size:13px; line-height:1.5; }
+      .ipg-title { font-size:22px; color:var(--yellow); margin-bottom:8px; }
+      .ipg-sub { color:#a9b6d6; font-size:14px; line-height:1.55; }
       .ipg-row { display:flex; gap:12px; flex-wrap:wrap; justify-content:center; margin-top:16px; }
-      .ipg-lib-grid { display:grid; grid-template-columns:repeat(auto-fit,minmax(220px,1fr));
+      .ipg-lib-grid { display:grid; grid-template-columns:repeat(auto-fit,minmax(260px,1fr));
         gap:14px; width:min(860px,94vw); }
       .ipg-lib-card { background:var(--body); border:2px solid #2a3350; border-radius:18px;
         padding:16px; position:relative; }
@@ -113,14 +113,14 @@ export class AppShell {
         border:3px solid #2a3350; background:#000; }
       .ipg-controls-left, .ipg-controls-right { display:flex; flex-direction:column;
         align-items:center; gap:10px; flex:0 0 auto; }
-      .ipg-dpad { display:grid; grid-template-columns:repeat(3,54px);
-        grid-template-rows:repeat(3,54px); gap:4px; }
+      .ipg-dpad { display:grid; grid-template-columns:repeat(3,58px);
+        grid-template-rows:repeat(3,58px); gap:5px; }
       .ipg-dpad-btn { background:#242c45; border:2px solid #38445f; border-radius:12px;
         display:flex; align-items:center; justify-content:center; color:var(--text);
         font-size:20px; touch-action:none; }
       .ipg-dpad-btn.active { background:var(--blue); border-color:var(--blue); }
       .ipg-ab { display:flex; gap:14px; }
-      .ipg-ab-btn { width:64px; height:64px; border-radius:50%; font-size:22px; font-weight:bold;
+      .ipg-ab-btn { width:72px; height:72px; border-radius:50%; font-size:24px; font-weight:bold;
         display:flex; align-items:center; justify-content:center; border:3px solid;
         touch-action:none; }
       .ipg-a { background:#31245c; color:var(--purple); border-color:var(--purple); }
@@ -137,10 +137,10 @@ export class AppShell {
         display:flex; align-items:center; justify-content:center; padding:16px; }
       .ipg-editor { width:100%; min-height:220px; background:#0b0e1a; color:#a5f3fc;
         border:2px solid #2a3350; border-radius:12px; font-family:'Courier New',monospace;
-        font-size:13px; padding:12px; line-height:1.5; resize:vertical; user-select:text;
+        font-size:14px; padding:12px; line-height:1.6; resize:vertical; user-select:text;
         -webkit-user-select:text; }
       .ipg-editor:focus { outline:none; border-color:var(--blue); }
-      .ipg-validate { margin-top:10px; font-size:12px; border-radius:10px; padding:10px;
+      .ipg-validate { margin-top:10px; font-size:13.5px; border-radius:10px; padding:12px;
         background:#0b0e1a; border:1px solid #38445f; max-height:180px; overflow:auto;
         user-select:text; -webkit-user-select:text; }
       .ipg-validate.pass { border-color:var(--green); color:var(--green); }
@@ -171,10 +171,14 @@ export class AppShell {
     for (const [key, node] of this.screens) {
       node.classList.toggle('ipg-hidden', key !== id);
     }
+    const leavingConsole = this.currentScreen === 'console' && id !== 'console';
     this.currentScreen = id;
     if (id !== 'console' && this.phaserGame) {
       this.engine.pauseGame();
     }
+    // QA fix (stuck controls): leaving the console (debug, complete, modals
+    // via screen switches) must release held inputs.
+    if (leavingConsole) this.resetInput();
   }
 
   // -- Screen 1: splash -----------------------------------------------------------
@@ -227,19 +231,25 @@ export class AppShell {
     card.appendChild(prog);
     card.appendChild(this.el('div', 'ipg-sub',
       `Missions: ${completed}/${MISSIONS.length}  •  Best: ${this.progress.get().games['wau-adventure']?.bestScore ?? 0}`));
+    // QA fix (accessible semantics): the card is a real button
+    card.setAttribute('role', 'button');
+    card.setAttribute('tabindex', '0');
+    card.setAttribute('aria-label', `Play Wau Adventure. ${completed} of ${MISSIONS.length} missions completed.`);
     card.addEventListener('click', () => { sound.unlock(); sound.uiClick(); this.showIntro(); });
+    card.addEventListener('keydown', (e) => {
+      if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); sound.unlock(); sound.uiClick(); this.showIntro(); }
+    });
     grid.appendChild(card);
-
-    for (const soon of COMING_SOON) {
-      const locked = this.el('div', 'ipg-lib-card locked');
-      const art = this.el('div', 'ipg-lib-art', '🔒');
-      art.style.background = '#1a2138';
-      locked.appendChild(art);
-      locked.appendChild(this.el('div', 'ipg-title', `${soon.name} — Coming Soon`));
-      locked.appendChild(this.el('div', 'ipg-sub', soon.blurb));
-      grid.appendChild(locked);
-    }
     screen.appendChild(grid);
+
+    // QA fix (fewer prominent Coming Soon cards): collapsed into a single
+    // compact strip below the playable game instead of four large cards.
+    const soonStrip = this.el('div', 'ipg-sub');
+    soonStrip.style.marginTop = '18px';
+    soonStrip.style.textAlign = 'center';
+    soonStrip.style.opacity = '0.7';
+    soonStrip.textContent = `🔒 More games coming soon: ${COMING_SOON.map((s) => s.name).join(' · ')}`;
+    screen.appendChild(soonStrip);
 
     const footer = this.el('div', 'ipg-row');
     const reset = this.el('button', 'ipg-btn small', 'Reset Progress');
@@ -373,7 +383,13 @@ export class AppShell {
     sysBtns.appendChild(mkSys('⏸ Pause', () => this.togglePause()));
     sysBtns.appendChild(mkSys('↻ Restart', () => this.restartRun()));
     sysBtns.appendChild(mkSys('🐞 Debug', () => this.showInvestigate(), true));
-    sysBtns.appendChild(mkSys(this.progress.get().games['wau-adventure']?.bestScore !== undefined && sound.isMuted() ? '🔇' : '🔊', () => this.toggleSound()));
+    // QA fix (accurate sound toggle): label reflects live mute state
+    const soundBtn = mkSys(sound.isMuted() ? '🔇 Muted' : '🔊 Sound', () => {
+      this.toggleSound();
+      soundBtn.textContent = sound.isMuted() ? '🔇 Muted' : '🔊 Sound';
+    });
+    soundBtn.setAttribute('aria-label', 'Toggle sound effects');
+    sysBtns.appendChild(soundBtn);
     left.appendChild(sysBtns);
     device.appendChild(left);
 
@@ -410,16 +426,27 @@ export class AppShell {
 
     consoleNode.appendChild(device);
 
-    // replace/attach
+    // replace/attach — QA fix (listener teardown): destroy the previous
+    // Phaser game and end the old sync loop BEFORE mounting the new console
+    // so no duplicate canvases, RAF loops, or event listeners leak.
+    this.consoleAlive = false;
+    this.destroyPhaser();
     const old = this.screens.get('console');
     if (old) old.remove();
+    this.screens.delete('console');
+    this.resetInput();
     this.registerScreen('console', consoleNode);
     this.showScreen('console');
+    this.consoleAlive = true;
 
     // mount the game
     this.activeMissionId = missionId ?? this.activeMissionId;
     if (missionId) {
       this.engine.loadMission(missionId);
+    } else {
+      // QA fix (Free Flight): no active debugging mission; previously
+      // repaired student programs keep driving their mechanics.
+      this.engine.clearMission();
     }
 
     // start Phaser inside the frame
@@ -483,21 +510,46 @@ export class AppShell {
       element.addEventListener('touchcancel', cancel, { passive: false });
       // mouse fallback for desktop testing
       element.addEventListener('mousedown', (e) => { e.preventDefault(); press(key); });
+      element.addEventListener('mouseleave', () => release(key));
       window.addEventListener('mouseup', () => release(key));
+      // QA fix (stuck controls): if the window loses focus mid-hold, release
+      window.addEventListener('blur', () => release(key));
     };
 
     for (const [key, btn] of dpadButtons) bindHold(btn, key);
     bindHold(aBtn, 'shield');
     bindHold(bBtn, 'boost');
 
-    // forward input to the engine every animation frame
+    // QA fix (HUD/input loop): the sync loop runs whenever the console
+    // screen EXISTS — not only while it is the visible screen. It guards
+    // forwarding by visibility, so returning from the debug workspace
+    // resumes HUD updates and input forwarding without a rebuild.
     const sync = (): void => {
-      this.engine.setInput(this.inputState);
-      const state = this.engine.getGameState();
-      stateChip.textContent = `SCORE ${state.score}  ♥ ${Math.max(0, state.lives)}`;
-      if (this.currentScreen === 'console') requestAnimationFrame(sync);
+      if (this.consoleAlive) {
+        this.engine.setInput(this.inputState);
+        const state = this.engine.getGameState();
+        stateChip.textContent = `SCORE ${state.score}  ♥ ${Math.max(0, state.lives)}`;
+        requestAnimationFrame(sync);
+      }
     };
     requestAnimationFrame(sync);
+  }
+
+  /** True while a console screen instance is mounted. */
+  private consoleAlive = false;
+
+  /**
+   * QA fix (stuck controls): release every held input. Called on screen
+   * transitions, pause, debug opening, touch cancellation, window blur,
+   * and app backgrounding, so movement never stays active accidentally.
+   */
+  private resetInput(): void {
+    this.inputState = { ...NEUTRAL() };
+    this.heldTouches.clear();
+    this.engine.setInput(this.inputState);
+    this.root.querySelectorAll('.ipg-dpad-btn.active, .ipg-ab-btn.active').forEach(
+      (node) => node.classList.remove('active'),
+    );
   }
 
   private togglePause(): void {
@@ -568,6 +620,10 @@ export class AppShell {
   // -- Screen 5: bug investigation ------------------------------------------------------
 
   showInvestigate(): void {
+    // QA fix: opening the Bug Report pauses gameplay (obstacles, timers and
+    // scenery stop until the modal is dismissed or the workspace opens).
+    this.engine.pauseGame();
+    this.resetInput();
     const context = this.engine.getMissionContext();
     const modal = this.el('div', 'ipg-modal');
     const card = this.el('div', 'ipg-card');
@@ -580,7 +636,11 @@ export class AppShell {
     }
     const row = this.el('div', 'ipg-row');
     const keep = this.el('button', 'ipg-btn', 'Keep Playing');
-    keep.addEventListener('click', () => modal.remove());
+    keep.addEventListener('click', () => {
+      modal.remove();
+      // returning to the game resumes it (predictable resume behaviour)
+      this.engine.resumeGame();
+    });
     row.appendChild(keep);
     if (context) {
       const investigate = this.el('button', 'ipg-btn accent', 'Investigate Bug');
@@ -599,12 +659,18 @@ export class AppShell {
 
   showDebugWorkspace(): void {
     this.engine.pauseGame();
+    this.resetInput();
     const context = this.engine.getMissionContext();
     if (!context) return;
 
     const screen = this.el('div', 'ipg-screen');
+    // QA fix (keyboard/compact screens): debug content scrolls instead of
+    // clipping when the on-screen keyboard appears on small devices.
+    screen.style.overflowY = 'auto';
+    screen.style.justifyContent = 'flex-start';
     const card = this.el('div', 'ipg-card');
     card.style.maxWidth = '720px';
+    card.style.width = '92%';
 
     card.appendChild(this.el('div', 'ipg-title', `Debug Workspace — ${context.missionTitle}`));
     card.appendChild(this.el('div', 'ipg-sub', `Concept: ${context.programmingConcept}`));
@@ -614,6 +680,9 @@ export class AppShell {
     const area = document.createElement('textarea');
     area.className = 'ipg-editor';
     area.spellcheck = false;
+    // QA fix (editor usability): taller editor + auto label for screen readers
+    area.style.minHeight = '240px';
+    area.setAttribute('aria-label', 'Student code editor');
     area.value = this.engine.getStudentCode() || '';
     this.codeArea = area;
     card.appendChild(area);
@@ -621,6 +690,16 @@ export class AppShell {
     this.validationBox = this.el('div', 'ipg-validate');
     this.validationBox.textContent = 'Run your code, then test the solution.';
     card.appendChild(this.validationBox);
+
+    // QA fix (runtime error recovery): student code that crashes during live
+    // play pauses the game and shows a child-friendly message here.
+    const unsubscribeProgramError = this.engine.on('programError', (payload) => {
+      this.validationBox!.className = 'ipg-validate fail';
+      this.validationBox!.textContent = payload.isLoop
+        ? '✗ Your code ran for too long without stopping — a loop never ends. The game paused so you can fix it, then press Run Code to try again.'
+        : `✗ While running your code: ${payload.message} The game paused so you can fix it, then press Run Code to try again.`;
+      sound.bugDiscovered();
+    });
 
     // hint area
     const hintBox = this.el('div', 'ipg-hint');
@@ -630,7 +709,7 @@ export class AppShell {
     const row = this.el('div', 'ipg-row');
     const mk = (label: string, cls: string, handler: () => void): HTMLElement => {
       const btn = this.el('button', `ipg-btn ${cls}`, label);
-      btn.addEventListener('click', () => { sound.uiClick(); handler(); });
+      btn.addEventListener('click', () => { sound.unlock(); sound.uiClick(); handler(); });
       return btn;
     };
     row.appendChild(mk('▶ Run Code', 'primary', () => this.runCode()));
@@ -651,19 +730,46 @@ export class AppShell {
     for (const level of [1, 2, 3] as HintLevel[]) {
       const hintBtn = this.el('button', 'ipg-btn small', `Hint ${level}`);
       hintBtn.addEventListener('click', async () => {
-        const hint = await this.hintProvider.getHint({ missionContext: context, level });
+        // QA fix (fresh AI context): hints always see the CURRENT editor
+        // contents, not a snapshot from when the workspace opened.
+        const liveContext = this.engine.getMissionContext();
+        if (!liveContext) return;
+        const withLiveCode = {
+          ...liveContext,
+          studentCode: area.value,
+        };
+        const hint = await this.hintProvider.getHint({ missionContext: withLiveCode, level });
         hintBox.textContent = `[MOCK TUTOR — temporary] ${hint.text}`;
-        this.progress.recordHint('wau-adventure', context.currentMission, level);
+        this.progress.recordHint('wau-adventure', liveContext.currentMission, level);
       });
       hintRow.appendChild(hintBtn);
     }
     card.appendChild(hintRow);
     card.appendChild(row);
 
+    // QA fix (mission-specific guidance): show restart hint where the fix
+    // only becomes visible after restarting the run
+    const mission = MISSIONS.find((m) => m.missionId === context.currentMission);
+    if (mission?.restartHint) {
+      const restartNote = this.el('div', 'ipg-sub', `ℹ ${mission.restartHint}`);
+      restartNote.style.marginTop = '10px';
+      card.appendChild(restartNote);
+    }
+
     screen.appendChild(card);
+    const oldDebug = this.screens.get('debug');
+    if (oldDebug) oldDebug.remove();
     this.registerScreen('debug', screen);
     this.showScreen('debug');
     this.validationBox.textContent = 'Edit the code, then Run Code and Test Solution.';
+
+    // QA fix (listener teardown): drop the programError subscription when
+    // the workspace closes so listeners never accumulate across visits.
+    const originalClose = this.closeDebugWorkspace.bind(this);
+    this.closeDebugWorkspace = (): void => {
+      unsubscribeProgramError();
+      originalClose();
+    };
   }
 
   private runCode(): void {
@@ -681,8 +787,16 @@ export class AppShell {
 
   private testSolution(): void {
     if (!this.codeArea || !this.validationBox) return;
-    this.engine.applyStudentCode(this.codeArea.value);
-    const result = this.engine.validateSolution();
+    // QA fix (stale-code validation): Test Solution always validates the
+    // CURRENT editor contents. A syntax error stops validation here with
+    // the actual error — it can never complete using an earlier program.
+    const applyResult = this.engine.applyStudentCode(this.codeArea.value);
+    if (!applyResult.ok) {
+      this.validationBox.className = 'ipg-validate fail';
+      this.validationBox.textContent = `✗ Fix the code first: ${applyResult.error}`;
+      return;
+    }
+    const result = this.engine.validateSolution(this.codeArea.value);
     if (!result) return;
     if (result.passed) {
       this.validationBox.className = 'ipg-validate pass';
@@ -785,8 +899,22 @@ export class AppShell {
   private watchAppLifecycle(): void {
     document.addEventListener('visibilitychange', () => {
       if (document.hidden) {
+        // QA fix (stuck controls / backgrounding): pause AND release held
+        // input so returning to the app never resumes phantom movement.
         this.engine.pauseGame();
+        this.resetInput();
         this.onEnginePaused();
+      }
+    });
+    window.addEventListener('blur', () => {
+      // release held keys when the window itself loses focus
+      this.resetInput();
+    });
+    window.addEventListener('keydown', (e) => {
+      // keyboard navigation: Escape pauses the game from the console
+      if (e.key === 'Escape' && this.currentScreen === 'console') {
+        const status = this.engine.getGameState().status;
+        if (status === 'playing' || status === 'paused') this.togglePause();
       }
     });
   }
