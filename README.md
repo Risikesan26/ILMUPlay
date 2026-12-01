@@ -93,10 +93,25 @@ scripts/       generate-icons.py (original app icon)
 
 ## Documentation
 
+- `RISIKESAN_INTEGRATION.md` — **start here, Risikesan**: a copy-paste
+  ILMUcode prompt that integrates the game into ILMU Studio, plus the
+  technical reference
 - `GAME_DESIGN.md` — mechanics, controls, missions, learning objectives
-- `WEB_INTEGRATION.md` — for Risikesan (web platform / Blockly)
+- `WEB_INTEGRATION.md` — full web platform / Blockly API + AST contract
 - `AI_INTEGRATION.md` — for Kirthiggan (RAG tutor)
 - `MISSION_AUTHORING.md` — for Kavinnesh (mission content)
 - `IOS_DEPLOYMENT.md` — for Codex (device deployment)
 - `TEST_REPORT.md` — executed tests and known limitations
 - `HANDOVER.md` — status summary and next steps
+
+## Team quick-start
+
+- **Risikesan (web/ILMU Studio):** open `RISIKESAN_INTEGRATION.md`, copy the
+  ILMUcode prompt block into a session inside your repo, replace the two
+  `⟨...⟩` placeholders, and run it. It instructs the assistant to copy only
+  the platform-independent layers, mount the engine, and wire Blockly to
+  the shared AST.
+- **Kirthiggan (AI tutor):** read `AI_INTEGRATION.md`, implement
+  `HintProvider`, swap the mock in one line.
+- **Kavinnesh (missions):** read `MISSION_AUTHORING.md`, add missions as
+  data — `npm test` covers them automatically.
