@@ -39,6 +39,7 @@ objects. Each field:
 
   unlockCondition: { requiresMissionCompleted: 'm0' },  // omit for first
   completionExplanation: 'Shown on the success screen.',
+  restartHint: 'Optional — shown when the fix only appears after restarting.',
 }
 ```
 
@@ -117,6 +118,14 @@ Validation is **behavioural** — any code producing the expected result passes
     kiteYDeltaSign: '-',        // direction checks (mission 2)
     events: ['coinCollected'],  // engine events that must fire
     notEvents: ['lifeLost'],    // events that must NOT fire
+    obstaclesInBounds: true,    // wave obstacles inside the play area
+    obstacleSpacing: 90,        // minimum left-edge gap between obstacles
+    studentMustSpawn: true,     // reject programs that never call spawnObstacle
+    lifeLostAfterShieldExpiry: true, // ordered: lifeLost AFTER shieldExpired
+    phases: [                   // multi-phase runs (input changes mid-scenario)
+      { input: { shield: true }, frames: 3 },
+      { input: {}, frames: 250 },
+    ],
   },
 }
 ```

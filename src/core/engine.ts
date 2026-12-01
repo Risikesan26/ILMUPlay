@@ -385,6 +385,15 @@ export function tick(state: GameState, input: InputState, hooks: GameProgramHook
         livesAfter: state.lives,
         shielded,
       });
+      // QA fix: automatic bug discovery when an ACTIVE shield fails to
+      // protect (the Mission 5 signature) — damage happened anyway.
+      if (shieldActive && !shielded) {
+        pushEvent(state, {
+          type: 'bugTriggered',
+          missionId: 'm5',
+          reason: 'Your shield was glowing, but the crash still cost you a life.',
+        });
+      }
       pushEvent(state, { type: 'lifeLost', livesAfter: state.lives });
       if (state.lives <= 0 && state.status !== 'gameover') {
         state.status = 'gameover';
@@ -397,14 +406,6 @@ export function tick(state: GameState, input: InputState, hooks: GameProgramHook
         type: 'bugTriggered',
         missionId: 'm3',
         reason: 'You hit an obstacle, but no life was lost.',
-      });
-    } else if (isColliding && shieldActive && !shielded) {
-      // QA fix: shield is glowing but the student program says it does not
-      // block — the Mission 5 bug signature.
-      pushEvent(state, {
-        type: 'bugTriggered',
-        missionId: 'm5',
-        reason: 'Your shield was glowing, but the crash still cost you a life.',
       });
     }
 

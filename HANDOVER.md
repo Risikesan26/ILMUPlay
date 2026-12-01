@@ -1,6 +1,10 @@
 # HANDOVER.md — ILMUplay Go
 
-## Status: complete MVP + 5 missions
+## Status: complete MVP + 5 missions + QA audit fixes
+
+**Post-audit state (see QA_FIX_REPORT.md):** 99/99 automated tests, 0 lint
+errors, 0 dependency vulnerabilities, production build + iOS sync clean, and
+the QA audit's 18 confirmed defects fixed with dedicated regression tests.
 
 Everything in the acceptance criteria is implemented and verified:
 
@@ -94,6 +98,11 @@ npx cap open ios      # open Xcode
 
 - The temporary text editor is deliberately simple (Risikesan's workspace
   replaces it). No syntax highlighting, no autocomplete.
+- Held-input gameplay could not be GUI-automated end-to-end (tooling sends
+  atomic key pairs and the IAB browser throttles RAF between calls); engine
+  tests cover the mechanics, a human/device pass is recommended.
+- Reference solutions ship in the client bundle (documented; not a secrecy
+  claim).
 - Missions 2–5 debug workspaces were validated by automated suites; the GUI
   was driven end-to-end for mission 1 only (see TEST_REPORT.md).
 - Reference solutions ship in the client bundle (acceptable for this stage;

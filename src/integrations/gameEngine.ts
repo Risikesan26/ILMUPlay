@@ -260,9 +260,11 @@ export class ILMUplayGameEngine {
     // is re-applied on its own seam — the engine never silently replaces a
     // student's solution with the built-in reference behaviour.
     const seamSources: string[] = [];
-    if (this.progress && this.mission) {
+    if (this.progress) {
       for (const completed of MISSIONS) {
-        if (completed.missionId === this.mission.missionId) continue;
+        // skip the CURRENT mission (its program is applied separately);
+        // in Free Flight (mission === null) every completed mission applies
+        if (this.mission && completed.missionId === this.mission.missionId) continue;
         if (!this.progress.isCompleted(completed.gameId, completed.missionId)) continue;
         const saved = this.progress.getStudentProgram(completed.gameId, completed.missionId);
         if (saved) seamSources.push(saved);

@@ -31,10 +31,11 @@ const engine = new ILMUplayGameEngine({
 | `applyStudentCode(code)` | Text-editor path. Parses to AST, applies to engine. Returns `{ok, error?}`. |
 | `applyProgram(program)` | **Blockly path.** Accepts an AST object or its JSON string. |
 | `getStudentCode()` / `getStudentProgram()` | Current text / AST. |
-| `validateSolution()` | Runs scenarios headlessly; returns a `ValidationResult`. |
+| `validateSolution(source?)` | Runs scenarios headlessly; returns a `ValidationResult`. Pass the live editor text — validation always targets the current contents. |
 | `getGameState()` / `getGameSnapshot()` | Live state / JSON-safe clone. |
 | `getMissionContext()` | AI tutor payload (see AI_INTEGRATION.md). |
 | `getProgress()` | ProgressStore access. |
+| `clearMission()` | Free Flight: no active mission; repaired programs keep driving their seams. |
 | `destroyGame()` | Removes listeners, resets state. |
 | `on(type, listener)` | Typed event subscription; returns unsubscribe. |
 
@@ -46,7 +47,12 @@ engine.on('scoreChanged', ({ score, delta }) => { ... });
 
 `gameStarted`, `gamePaused`, `gameResumed`, `gameOver`, `bugDiscovered`,
 `codeUpdated`, `validationCompleted`, `missionCompleted`, `scoreChanged`,
-`lifeLost`.
+`lifeLost`, `programError`.
+
+`programError` fires when student code fails during live play: the engine
+pauses safely, falls back to reference behaviour, and hands you
+`{fnName, message, isLoop, paused}` — show a friendly message and let the
+student retry.
 
 `validationCompleted` carries the full result:
 `{ missionId, passed, passedTests, totalTests, expectedBehaviour,
@@ -128,6 +134,13 @@ if (result?.passed) unlockNextMission();
 
 ## Notes
 
+- Completed missions persist a versioned `ProgramRecord`
+  (`{version, format, text, ast}`) — restore either representation via
+  `getStudentProgram()` (text) or `getStudentAst()` (serialized AST).
+- Mission loading is transactional: a locked mission returns false and
+  changes nothing.
+- Completed missions' student programs keep driving their seams in later
+  missions (progression is composable across seams).
 - Progress persistence is pluggable (`StorageBackend`), so the web platform
   can swap localStorage for a server API later without touching the engine.
 - Validation **never** consults the AI tutor; it is deterministic.

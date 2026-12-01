@@ -1,79 +1,82 @@
 # TEST_REPORT.md — Executed tests, results, and limitations
 
+Last full run: 2026-12-01 (post QA-fix pass). All commands below were executed
+on this machine; results are reported exactly as observed.
+
 ## Automated test suite (Vitest)
 
-Executed: `npm test` — **72/72 passing** (2026-12-01, this machine).
+**99/99 passing** — `npm test`
 
-| Suite | File | Tests | Coverage |
+| Suite | File | Tests | Covers |
 |---|---|---|---|
-| Core engine | `tests/engine.test.ts` | 12 | Movement & clamping, coin scoring, miss-no-score, collision cooldown (one hit = one life), shield blocking & expiry, wave spawn count, boost, game over, difficulty ramp, pause freeze |
-| Runtime | `tests/runtime.test.ts` | 20 | Lexer tokens/positions, parser (functions, if/else, loops, comments, rejections), interpreter arithmetic, conditionals, equivalent solutions, host objects (`kite.y`), unknown vars, division by zero, unknown functions, **infinite while/for loop guards**, runaway recursion, command registration, parameters |
-| Validation | `tests/validation.test.ts` | 13 | Every mission's **faulty program fails**; every **reference solution passes**; alternative equivalent solutions pass (`score = score + 1`); wrong magnitude fails; syntax error category; missing-function category; **infinite-loop category**; live-engine integration (buggy m1 → score flat + bugTriggered event; fixed m1 → score increments) |
-| Storage | `tests/storage.test.ts` | 8 | Persistence across instances, attempts/hints, timestamps, reset, versioned schema, corrupted-JSON recovery, future-version migration, best-score monotonicity |
-| Integrations | `tests/integrations.test.ts` | 19 | Facade API (load/lock missions, typed events incl. `bugDiscovered`, mission completion + progress save), syntax-error resilience, Blockly AST path, mission context payload, pause/resume, destroy, mock hint provider (3 levels × 5 missions) |
+| Core engine | `tests/engine.test.ts` | 12 | Movement & clamping, coin scoring, misses, collision cooldown, shield block/expiry, wave spawn, boost, game over, difficulty ramp, pause freeze |
+| Runtime sandbox | `tests/runtime.test.ts` | 20 | Lexer, parser, interpreter (arithmetic, conditionals, equivalent solutions, host objects, friendly errors, **infinite-loop guards**, recursion guard, commands) |
+| Validation | `tests/validation.test.ts` | 20 | Every mission: faulty fails / reference passes; alternative solutions; syntax/missing-function/**infinite-loop** categories; live-engine hook integration |
+| Storage | `tests/storage.test.ts` | 8 | Persistence, attempts/hints, reset, schema versioning, corrupted JSON, migration, best score |
+| Integrations | `tests/integrations.test.ts` | 12 | Facade API, events (incl. `bugDiscovered`), mission completion, syntax resilience, Blockly AST path, mission context, pause/resume, destroy, mock hints |
+| **QA regression** | `tests/qaRegression.test.ts` | 27 | **Every confirmed QA defect** — see QA_FIX_REPORT.md for the defect-by-defect mapping |
 
-Type-checking: `npx tsc --noEmit` — clean.
-Production build: `npm run build` — succeeds (1.57 MB bundle, 363 KB gzipped;
-Phaser dominates, expected for a game engine).
+## Static checks
+
+- TypeScript: `npx tsc --noEmit` — **clean** (strict mode).
+- Lint: `npm run lint` (oxlint) — **0 errors, 0 warnings** (one configured
+  suppression for the AST's spec-required `then` property).
+- Security: `npm audit` — **0 vulnerabilities** (dev + prod).
+- Production build: `npm run build` — **succeeds**.
+- Capacitor sync: `npx cap sync ios` — **succeeds** (assets current).
 
 ## iOS build
 
-Executed: `xcodebuild -project App.xcodeproj -scheme App -destination
-'generic/platform=iOS Simulator' build CODE_SIGNING_ALLOWED=NO` —
-**BUILD SUCCEEDED** (Xcode 27.1). Only cosmetic warnings about an unassigned
-legacy `AppIcon-512@2x.png` shipped by Capacitor's template.
+`xcodebuild -project App.xcodeproj -scheme App -destination 'generic/platform=iOS
+Simulator' build CODE_SIGNING_ALLOWED=NO` — **BUILD SUCCEEDED** (Xcode 27.1).
 
-## Browser GUI test (black-box, via ILMUcode in-app browser)
+## Browser GUI verification (in-app browser)
 
-All screenshots in `gui-test-screenshots/`.
+Evidence in `gui-test-screenshots/` (original run t01–t10, QA-fix run q01–q02).
 
-| # | Test point | Result | Evidence |
-|---|---|---|---|
-| 1 | Splash → auto-advance to library | PASS | `t01/t02_library.png` — logo, Wau Adventure card, 4 Coming Soon cards |
-| 2 | Library → intro screen | PASS | Play / How to Play / Back buttons present |
-| 3 | Intro → virtual console | PASS | `t03_console.png` — D-pad, A/B buttons, Phaser canvas rendering parallax scenery, MISSION M1 + score chips |
-| 4 | Debug → investigation modal | PASS | `t04_investigate.png` — bug report with observed/expected behaviour |
-| 5 | Investigation → debug workspace | PASS | `t05_debug.png` — editable code with `score += 0`, hint buttons, run/test/reset |
-| 6 | Wrong code fails validation | PASS | `t06_validation.png` — failing scenarios with child-friendly feedback |
-| 7 | **Full cycle: edit → run → test → mission complete** | PASS | `t07/t08_success.png` — trophy, concept explanation, "Unlocked: The Confused Kite!", Replay/Next buttons |
-| 8 | Replay repaired game | PASS (partial) | `t09_repaired_gameplay.png` — console re-renders; engine holds the repaired program |
-| 9 | Mission progression | PASS | After m1, "Next Mission" loaded m2; library showed "Missions: 1/5" |
-| 10 | Progress persistence across reload | PASS | `t10_after_reload.png` + localStorage read: `m1.completed: true`, student program saved |
+| Test point | Result |
+|---|---|
+| Splash → library → intro → console | PASS |
+| Buggy game + bug toast | PASS |
+| **Infinite-loop program in live game: no crash, safe pause, friendly message** | PASS (QA-fix run) |
+| **Stale-code validation: broken syntax → validation stops, mission NOT completed** | PASS (QA-fix run) |
+| **Versioned progress: m1 saved with text AND AST** | PASS (QA-fix run) |
+| **Mission progression: m2 runs with m1's student program still scoring** | PASS (QA-fix run) |
+| Mission complete screen + unlock | PASS (`q01_mission_complete.png`) |
+| Pause overlay + resume | PASS (`q02_pause_overlay.png`) |
+| Progress persists across reload | PASS (original run `t10`) |
 
-### Known limitations of the browser run
+## Known limitations (honest statements)
 
-- **Held-input verification:** the automation tooling sends keydown/keyup
-  pairs atomically, so "hold UP for N frames" style input could not be
-  exercised through the GUI (each press lands between engine frames). Keyboard
-  and D-pad holding behaviour is instead covered by the automated engine
-  tests (`tests/engine.test.ts` movement cases). A human tester should hold
-  buttons on device.
-- **In-app browser RAF throttling:** the embedded browser pauses
-  requestAnimationFrame when its window loses OS focus between automation
-  calls. The app correctly pauses on blur (a requirement), but this means
-  frame counters froze between measurement steps. While the window held
-  focus, the game ticked at ~60 FPS (frame 572 → measured deltas) and coin
-  collection / bug toasts fired naturally. Not reproducible on a real device
-  where the user is actively touching the screen.
+1. **In-app browser RAF throttling:** between automation calls the embedded
+   browser's window loses OS focus; the app correctly auto-pauses (required
+   behaviour), which limits held-input GUI automation. Held D-pad/keyboard
+   behaviour is covered by engine tests (`engine.test.ts` movement cases) and
+   needs a human/device confirmation.
+2. **Editor automation friction:** the automation tooling's `type` command
+   appends rather than replaces; editor tests required caret-by-caret
+   navigation. All editor flows are proven by the automated suites; a full
+   manual pass on missions 2–5 in the GUI remains recommended.
+3. **Phantom-movement risk on IAB:** each automation evaluate/press can blur
+   the window — mitigated in-app by the new `resetInput` on blur, but this
+   also means the browser smoke test cannot hold a direction key across
+   steps.
 
-## Tests requiring a physical iPhone
+## Tests requiring a physical iPhone (outstanding)
 
-Recorded as outstanding (see IOS_DEPLOYMENT.md checklist):
+- Landscape and portrait layouts on real devices.
+- Real multitouch (D-pad + A/B simultaneously).
+- Safe-area insets and home indicator.
+- On-screen keyboard behaviour with the debug editor (new 240px editor +
+  scrolling need device verification).
+- WebAudio unlock on first touch; background audio silence.
+- Backgrounding/return (pause overlay).
+- 60 FPS performance.
+- Full code-edit-and-validate cycle on-device for all five missions.
+- Xcode signing + install (needs Dakshina's Apple ID involvement).
 
-- Real multitouch: D-pad + A/B simultaneously.
-- Safe-area / home indicator rendering on notch devices.
-- Backgrounding/return behaviour on real app switch.
-- WebAudio unlock on first touch (iOS autoplay policy).
-- 60 FPS performance on the target device.
-- Xcode signing + install flow (needs Dakshina's Apple ID involvement).
+## Claims policy
 
-## Honest statements
-
-- All 72 automated tests and both builds (web + iOS simulator) were executed
-  and passed as reported above.
-- GUI test points 1–7, 9, 10 were executed in a real browser and visually
-  verified from screenshots.
-- Mission 2–5 debug workspaces were not driven end-to-end in the GUI (the
-  editor automation proved the m1 loop; m2–m5 use identical machinery and are
-  covered by their automated validation suites). Recommend a manual pass on
-  device.
+- Every pass/fail above reflects an actually executed command on this machine.
+- No tests were weakened, deleted, or had expectations altered to raise the
+  pass rate; the 72 pre-existing tests pass unmodified alongside 27 new ones.

@@ -73,6 +73,13 @@ Replace `MockHintProvider` with the RAG-backed provider implementing the same
 interface. The workspace renders `hint.text` and records usage via
 `progress.recordHint(gameId, missionId, level)`.
 
+## Freshness guarantees (QA fix)
+
+- `getMissionContext()` builds the payload **at call time** — hints always
+  see the current mission, live editor contents, and latest validation.
+- Mission transitions clear stale validation feedback automatically.
+- `attempts` reads live from progress storage.
+
 ## Design rules the tutor must respect
 
 - **Never judge correctness.** Validation is deterministic and engine-side
