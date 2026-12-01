@@ -74,6 +74,7 @@ export function createTextures(scene: Phaser.Scene): void {
   createMountainTextures(scene);
   createHouseTexture(scene);
   createTreeTextures(scene);
+  createPaddyTexture(scene);
   createShieldTexture(scene);
   createParticleTextures(scene);
   createButtonTexture(scene, 'btn-blue', PALETTE.primaryBlue);
@@ -257,6 +258,17 @@ function createTreeTextures(scene: Phaser.Scene): void {
   pc.circle(21, 28, 2, rgb(0x6b4423));
   pc.circle(26, 29, 2, rgb(0x6b4423));
   scene.textures.addCanvas('tree', pc.canvas);
+}
+
+// -- paddy field -----------------------------------------------------------------
+
+function createPaddyTexture(scene: Phaser.Scene): void {
+  // W-wide field strip with subtle grid rows — canvas-based so it also
+  // works under Phaser HEADLESS (Graphics.generateTexture needs a renderer)
+  const pc = new PixelCanvas(960, 60);
+  pc.rect(0, 0, 960, 60, rgb(0x2f7d4f));
+  for (let y = 0; y < 60; y += 12) pc.rect(0, y, 960, 5, rgb(0x3c9462));
+  scene.textures.addCanvas('paddy', pc.canvas);
 }
 
 // -- effects -------------------------------------------------------------------

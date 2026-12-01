@@ -3,7 +3,7 @@
   "version": "0.1.0",
   "private": true,
   "type": "module",
-  "description": "ILMUplay Go \u2014 Play. Debug. Learn. Repeat.",
+  "description": "ILMUplay Go — Play. Debug. Learn. Repeat.",
   "scripts": {
     "dev": "vite",
     "build": "tsc --noEmit && vite build",
@@ -21,6 +21,7 @@
   },
   "devDependencies": {
     "@capacitor/cli": "9.0.0",
+    "jsdom": "^26.1.0",
     "oxlint": "^1.14.0",
     "typescript": "5.8.3",
     "vite": "^6.4.6",

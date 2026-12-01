@@ -20,7 +20,15 @@ export class WauAdventureScene extends Phaser.Scene {
   private kite!: Phaser.GameObjects.Image;
   private kiteTail: Phaser.GameObjects.Image[] = [];
   private shieldSprite!: Phaser.GameObjects.Image;
+  /**
+   * Sprite ownership model (QA fix for setTexture-on-destroyed crash):
+   * a sprite's ONLY owner while active is its entry in this map. The moment
+   * a coin is retired (collected animation or culled), it is moved to
+   * `retiredCoinSprites` and removed from the live map — so update() can
+   * never touch a destroyed or pending-destruction sprite again.
+   */
   private coinSprites = new Map<number, Phaser.GameObjects.Image>();
+  private retiredCoinSprites = new Set<Phaser.GameObjects.Image>();
   private obstacleSprites = new Map<number, Phaser.GameObjects.Image>();
 
   private skyGradient!: Phaser.GameObjects.Graphics;
@@ -56,13 +64,7 @@ export class WauAdventureScene extends Phaser.Scene {
     this.farLayer = this.add.tileSprite(0, H - 190, W, 160, 'mountains-far').setOrigin(0, 0);
     this.nearLayer = this.add.tileSprite(0, H - 140, W, 120, 'hills-near').setOrigin(0, 0);
 
-    // paddy field strip with subtle grid
-    const paddy = this.add.graphics();
-    paddy.fillStyle(0x2f7d4f, 1);
-    paddy.fillRect(0, H - 60, W, 60);
-    paddy.fillStyle(0x3c9462, 1);
-    for (let y = 0; y < 60; y += 12) paddy.fillRect(0, H - 60 + y, W, 5);
-    paddy.generateTexture('paddy', W, 60);
+    // paddy field strip (canvas texture from textures.ts — HEADLESS-safe)
     this.paddyLayer = this.add.tileSprite(0, H - 60, W, 60, 'paddy').setOrigin(0, 0);
 
     // clouds
@@ -129,6 +131,13 @@ export class WauAdventureScene extends Phaser.Scene {
 
     this.events.once(Phaser.Scenes.Events.SHUTDOWN, () => {
       this.bugToast?.destroy();
+      this.bugToast = null;
+      // full entity cleanup: cancels tweens, destroys tracked sprites once,
+      // empties the maps — no destroyed sprite survives into a re-mounted scene
+      this.clearEntitySprites();
+    });
+    this.events.once(Phaser.Scenes.Events.DESTROY, () => {
+      this.clearEntitySprites();
     });
   }
 
@@ -235,9 +244,39 @@ export class WauAdventureScene extends Phaser.Scene {
     );
 
     // ---- coins ---------------------------------------------------------------
+    // Lifecycle: live coins own their map entry. On collection the sprite is
+    // retired (moved out of the map, tracked in retiredCoinSprites) and a
+    // tween owns its destruction. Culling retires sprites the same way.
     const seenCoins = new Set<number>();
     for (const coin of state.coins) {
       seenCoins.add(coin.id);
+      if (coin.collected) {
+        // retire on first observation of the collected flag
+        this.retireCoin(coin.id, (sprite) => {
+          if (sprite.alpha === 1) {
+            // collect animation; the tween is the sole owner of destruction
+            this.tweens.add({
+              targets: sprite,
+              scale: 1.6,
+              alpha: 0,
+              y: sprite.y - 20,
+              duration: 250,
+              onComplete: () => this.destroySprite(sprite),
+            });
+            const burst = this.add.particles(coin.x, coin.y, 'spark', {
+              speed: { min: 40, max: 120 },
+              lifespan: 400,
+              quantity: 6,
+              scale: { start: 1, end: 0 },
+            });
+            this.time.delayedCall(500, () => burst.destroy());
+          } else {
+            // already animated once (missed-then-collected edge); retire fully
+            this.destroySprite(sprite);
+          }
+        });
+        continue;
+      }
       let sprite = this.coinSprites.get(coin.id);
       if (!sprite) {
         sprite = this.add.image(coin.x, coin.y, 'coin-0');
@@ -246,29 +285,11 @@ export class WauAdventureScene extends Phaser.Scene {
       const frame = Math.floor(coin.spin) % 3;
       sprite.setTexture(`coin-${frame}`);
       sprite.setPosition(coin.x, coin.y + Math.sin(coin.spin * 0.5) * 2);
-      if (coin.collected && sprite.alpha === 1) {
-        // collect animation
-        this.tweens.add({
-          targets: sprite,
-          scale: 1.6,
-          alpha: 0,
-          y: sprite.y - 20,
-          duration: 250,
-          onComplete: () => sprite?.destroy(),
-        });
-        const burst = this.add.particles(coin.x, coin.y, 'spark', {
-          speed: { min: 40, max: 120 },
-          lifespan: 400,
-          quantity: 6,
-          scale: { start: 1, end: 0 },
-        });
-        this.time.delayedCall(500, () => burst.destroy());
-      }
     }
-    for (const [id, sprite] of this.coinSprites) {
+    for (const id of [...this.coinSprites.keys()]) {
       if (!seenCoins.has(id)) {
-        sprite.destroy();
-        this.coinSprites.delete(id);
+        // engine culled the coin (scrolled off-screen): retire immediately
+        this.retireCoin(id, (sprite) => this.destroySprite(sprite));
       }
     }
 
@@ -287,8 +308,8 @@ export class WauAdventureScene extends Phaser.Scene {
     }
     for (const [id, sprite] of this.obstacleSprites) {
       if (!seenObstacles.has(id)) {
-        sprite.destroy();
         this.obstacleSprites.delete(id);
+        this.destroySprite(sprite);
       }
     }
 
@@ -299,5 +320,56 @@ export class WauAdventureScene extends Phaser.Scene {
     if (mission) {
       this.missionBanner.setText(`MISSION: ${mission.missionTitle.toUpperCase()}`);
     }
+  }
+
+  /**
+   * Move a live coin sprite into retirement, removing it from the live map
+   * FIRST so no later update can touch it. `onRetire` runs exactly once per
+   * sprite; it may start the collect animation (which owns destruction) or
+   * destroy the sprite outright.
+   */
+  private retireCoin(id: number, onRetire: (sprite: Phaser.GameObjects.Image) => void): void {
+    const sprite = this.coinSprites.get(id);
+    if (!sprite) return; // already retired or never existed
+    this.coinSprites.delete(id);
+    this.retiredCoinSprites.add(sprite);
+    onRetire(sprite);
+  }
+
+  /**
+   * Destroy a sprite idempotently and forget it in every tracking structure.
+   * Kills any tweens still targeting it first, so tween-vs-destroy races and
+   * double-destroy are both impossible.
+   */
+  private destroySprite(sprite: Phaser.GameObjects.Image): void {
+    if (!sprite.active) {
+      // already destroyed: just drop the bookkeeping
+      this.retiredCoinSprites.delete(sprite);
+      return;
+    }
+    this.tweens.killTweensOf(sprite);
+    this.retiredCoinSprites.delete(sprite);
+    sprite.destroy();
+  }
+
+  /**
+   * Full entity cleanup — used on scene shutdown and before restarts.
+   * Cancels all coin tweens, destroys every tracked sprite exactly once,
+   * and leaves the maps empty. Safe to call multiple times.
+   */
+  private clearEntitySprites(): void {
+    for (const sprite of this.retiredCoinSprites) {
+      this.destroySprite(sprite);
+    }
+    this.retiredCoinSprites.clear();
+    for (const sprite of this.coinSprites.values()) {
+      this.destroySprite(sprite);
+    }
+    this.coinSprites.clear();
+    for (const sprite of this.obstacleSprites.values()) {
+      this.tweens.killTweensOf(sprite);
+      sprite.destroy();
+    }
+    this.obstacleSprites.clear();
   }
 }
