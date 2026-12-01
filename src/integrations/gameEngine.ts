@@ -130,11 +130,18 @@ export class ILMUplayGameEngine {
 
     this.mission = mission;
 
-    // Restore the student's last working program, or the mission's buggy code.
-    const saved =
-      this.progress?.getStudentProgram(mission.gameId, mission.missionId) ?? null;
-    this.studentSource = saved ?? mission.initialProgram;
-    this.studentProgram = safeParse(this.studentSource);
+    // QA fix (AST restoration): restore from the versioned record — text
+    // first (parsed as JavaScript), else the stored AST deserialized
+    // directly. Never parse serialized JSON as JavaScript source.
+    const record = this.progress?.getProgramRecord(mission.gameId, mission.missionId) ?? null;
+    if (record) {
+      const restored = restoreProgramRecord(record);
+      this.studentProgram = restored.program;
+      this.studentSource = restored.source;
+    } else {
+      this.studentSource = mission.initialProgram;
+      this.studentProgram = safeParse(this.studentSource);
+    }
     this.draftState = this.studentProgram ? 'valid' : 'invalid';
     // the restored program is also the gameplay-recovery baseline
     this.lastGoodProgram = this.studentProgram;
@@ -295,8 +302,11 @@ export class ILMUplayGameEngine {
         // in Free Flight (mission === null) every completed mission applies
         if (this.mission && completed.missionId === this.mission.missionId) continue;
         if (!this.progress.isCompleted(completed.gameId, completed.missionId)) continue;
-        const saved = this.progress.getStudentProgram(completed.gameId, completed.missionId);
-        if (saved) seamSources.push(saved);
+        const record = this.progress.getProgramRecord(completed.gameId, completed.missionId);
+        const restored = record ? restoreProgramRecord(record) : null;
+        if (restored && restored.program) {
+          seamSources.push(restored.source);
+        }
       }
     }
 
@@ -510,6 +520,30 @@ function safeParse(source: string): Program | null {
   } catch {
     return null;
   }
+}
+
+/** Restore a saved program record: AST deserialization with text fallback. */
+function restoreProgramRecord(record: {
+  text: string | null;
+  ast: string | null;
+}): { program: Program | null; source: string } {
+  // 1) stored AST (block-based solutions): deserialize directly — parsing
+  //    serialized JSON as JavaScript is the defect this fixes
+  if (record.ast) {
+    const program = deserializeProgram(record.ast);
+    if (program) {
+      // prefer the original student text for the editor when it is real
+      // JavaScript; otherwise the editor shows the serialized AST
+      const textIsJs = record.text !== null && safeParse(record.text) !== null;
+      return { program, source: textIsJs ? record.text! : record.ast };
+    }
+  }
+  // 2) text (text-based solutions): parse as JavaScript
+  if (record.text !== null) {
+    const program = safeParse(record.text);
+    if (program) return { program, source: record.text };
+  }
+  return { program: null, source: record.text ?? record.ast ?? '' };
 }
 
 /** Parse many sources, dropping any that fail (never throw here). */
