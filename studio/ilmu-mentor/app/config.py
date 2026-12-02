@@ -1,0 +1,57 @@
+"""Application configuration loaded from environment variables / .env."""
+
+from pathlib import Path
+
+from pydantic_settings import BaseSettings, SettingsConfigDict
+
+BASE_DIR = Path(__file__).resolve().parents[1]
+
+KNOWLEDGE_BASE_DIR = BASE_DIR / "knowledge_base" / "docs"
+DATA_DIR = BASE_DIR / "data"
+STATIC_DIR = BASE_DIR / "static"
+
+
+class Settings(BaseSettings):
+    model_config = SettingsConfigDict(
+        env_file=BASE_DIR / ".env",
+        env_file_encoding="utf-8",
+        extra="ignore",
+    )
+
+    app_name: str = "ILMU Mentor"
+    app_version: str = "0.1.0"
+
+    # --- LLM ---------------------------------------------------------------
+    # Any OpenAI-compatible endpoint (OpenAI, Azure-compatible gateways,
+    # LM Studio, Ollama with an OpenAI adapter, etc.).
+    llm_provider: str = "openai"          # openai | anthropic
+    llm_api_key: str = ""                 # required for real AI responses
+    llm_base_url: str = "https://api.openai.com/v1"
+    llm_model: str = "gpt-4o-mini"
+    llm_temperature: float = 0.4
+    llm_timeout_seconds: float = 45.0
+
+    # --- Embeddings ----------------------------------------------------------
+    # "openai" when LLM_API_KEY is an OpenAI key, otherwise the local
+    # feature-hashing embedder is used (no network, deterministic).
+    embedding_provider: str = "auto"     # auto | openai | local
+    embedding_model: str = "text-embedding-3-small"
+
+    # --- Vector store ---------------------------------------------------------
+    # "memory" (numpy, default) or "supabase" (pgvector).
+    vector_store: str = "memory"
+    supabase_url: str = ""
+    supabase_service_key: str = ""
+    supabase_table: str = "ilmu_mentor_kb"
+
+    # --- Retrieval --------------------------------------------------------------
+    retrieval_top_k: int = 4
+    retrieval_min_similarity: float = 0.10
+
+    # --- Misc -----------------------------------------------------------------
+    max_code_chars: int = 8000
+    max_question_chars: int = 2000
+    allowed_origins: str = "http://localhost:3000,http://127.0.0.1:3000"
+
+
+settings = Settings()

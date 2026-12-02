@@ -16,15 +16,17 @@ export const WORLD = {
   coinSize: 22,
   obstacleWidth: 46,
   obstacleHeight: 46,
-  scrollBaseSpeed: 3,
-  boostMultiplier: 2.2,
+  scrollBaseSpeed: 2.45,
+  boostMultiplier: 1.65,
   boostDurationFrames: 90,
   shieldDurationFrames: 150,
   collisionCooldownFrames: 60,
   maxLives: 3,
-  invincibleFrames: 45,
-  coinSpawnInterval: 70,
-  obstacleSpawnInterval: 150,
+  invincibleFrames: 90,
+  shieldRechargeFrames: 310,
+  boostRechargeFrames: 225,
+  coinSpawnInterval: 92,
+  obstacleSpawnInterval: 330,
   obstacleMinGap: 90,
   startingObstacleCount: 5,
 };
@@ -53,6 +55,10 @@ export type Kite = {
   x: number;
   y: number;
   bobPhase: number;
+  vx: number;
+  vy: number;
+  shieldRecharge: number;
+  boostRecharge: number;
   invincibleFramesLeft: number;
   shieldFramesLeft: number;
   boostFramesLeft: number;
@@ -68,6 +74,8 @@ export type GameState = {
   status: GameStatus;
   frame: number;
   score: number;
+  coinChain: number;
+  lastTailwindFrame: number;
   lives: number;
   difficulty: number;
   scrollSpeed: number;
@@ -102,6 +110,8 @@ export type InputState = {
   right: boolean;
   shield: boolean;
   boost: boolean;
+  stickX?: number;
+  stickY?: number;
 };
 
 export const NEUTRAL_INPUT: InputState = {
@@ -167,7 +177,7 @@ export function makeObstacle(state: GameState, waveIndex: number): Obstacle {
     id,
     x: WORLD.width + WORLD.obstacleWidth + 8,
     y,
-    vy: ((waveIndex % 2) === 0 ? 1 : -1) * (0.6 + state.difficulty * 0.1),
+    vy: ((waveIndex % 2) === 0 ? 1 : -1) * (0.28 + Math.min(state.difficulty, 5) * 0.06),
     width: WORLD.obstacleWidth,
     height: WORLD.obstacleHeight,
     passed: false,
@@ -179,13 +189,15 @@ export function createGameState(): GameState {
     status: 'idle',
     frame: 0,
     score: 0,
+    coinChain: 0,
+    lastTailwindFrame: -180,
     lives: WORLD.maxLives,
     difficulty: 0,
     scrollSpeed: WORLD.scrollBaseSpeed,
     kite: {
       x: WORLD.kiteStartX,
       y: WORLD.kiteStartY,
-      bobPhase: 0,
+      bobPhase: 0, vx: 0, vy: 0, shieldRecharge: 0, boostRecharge: 0,
       invincibleFramesLeft: 0,
       shieldFramesLeft: 0,
       boostFramesLeft: 0,
@@ -236,21 +248,27 @@ export function tick(state: GameState, input: InputState, hooks: GameProgramHook
   if (state.status !== 'playing') return;
 
   state.frame++;
-  state.distance += state.scrollSpeed;
+
 
   // difficulty ramps every 1800 frames (~30s)
   state.difficulty = Math.floor(state.frame / 1800);
-  state.scrollSpeed = WORLD.scrollBaseSpeed * (1 + state.difficulty * 0.15);
+  state.scrollSpeed = WORLD.scrollBaseSpeed * (1 + Math.min(5, state.difficulty) * 0.09);
 
   // ---- kite movement --------------------------------------------------
   const kite = state.kite;
   const moveSpeed = 5;
-  if (input.left) kite.x -= moveSpeed;
-  if (input.right) kite.x += moveSpeed;
-  const yBefore = kite.y;
-  const dy = hooks.applyVerticalMove(state, input, moveSpeed);
-  kite.y += dy;
-  kite.bobPhase = (kite.bobPhase + 0.08) % (Math.PI * 2);
+  const x = input.stickX ?? Number(input.right) - Number(input.left);
+  const y = input.stickY ?? Number(input.down) - Number(input.up);
+  const length = Math.max(1, Math.hypot(x, y));
+  const dx = moveSpeed * x / length;
+  const dy = hooks.applyVerticalMove(state, input, moveSpeed * Math.abs(y) / length);
+  // A short glide makes release feel like letting out the line. Reversing
+  // direction catches the wind immediately, including the buggy steering mission.
+  kite.vx = easeVelocity(kite.vx, dx);
+  kite.vy = easeVelocity(kite.vy, dy);
+  kite.x += kite.vx;
+  kite.y += kite.vy;
+  kite.bobPhase = (kite.bobPhase + 0.046) % (Math.PI * 2);
 
   // QA fix: automatic bug discovery for reversed movement (mission 2).
   // Only report when the student is clearly pressing a direction and the
@@ -268,7 +286,7 @@ export function tick(state: GameState, input: InputState, hooks: GameProgramHook
       reason: 'You pressed DOWN, but the kite flew up.',
     });
   }
-  void yBefore;
+
 
   // clamp to playable area
   const half = WORLD.kiteSize / 2;
@@ -276,12 +294,16 @@ export function tick(state: GameState, input: InputState, hooks: GameProgramHook
   kite.y = Math.max(half, Math.min(WORLD.height - half, kite.y));
 
   // ---- power-ups --------------------------------------------------------
-  if (input.shield && kite.shieldFramesLeft <= 0 && state.lives > 0) {
+  kite.shieldRecharge = Math.max(0, kite.shieldRecharge - 1);
+  kite.boostRecharge = Math.max(0, kite.boostRecharge - 1);
+  if (input.shield && kite.shieldRecharge === 0 && state.lives > 0) {
     kite.shieldFramesLeft = WORLD.shieldDurationFrames;
+    kite.shieldRecharge = WORLD.shieldRechargeFrames;
     pushEvent(state, { type: 'shieldActivated' });
   }
-  if (input.boost && kite.boostFramesLeft <= 0) {
+  if (input.boost && kite.boostRecharge === 0) {
     kite.boostFramesLeft = WORLD.boostDurationFrames;
+    kite.boostRecharge = WORLD.boostRechargeFrames;
     pushEvent(state, { type: 'boostActivated' });
   }
   if (kite.shieldFramesLeft > 0) {
@@ -297,14 +319,19 @@ export function tick(state: GameState, input: InputState, hooks: GameProgramHook
   // ---- scrolling world --------------------------------------------------
   const worldSpeed = state.scrollSpeed * (kite.boostFramesLeft > 0 ? WORLD.boostMultiplier : 1);
 
-  // coins
+  state.distance += worldSpeed;
+
+  // Coins trace four-point flight lines with room to reposition between them.
   state.coinSpawnCountdown -= worldSpeed;
   if (state.coinSpawnCountdown <= 0) {
-    state.coinSpawnCountdown = WORLD.coinSpawnInterval * (0.9 + Math.random() * 0.4);
+    const index = state.nextCoinId - 1;
+    const group = Math.floor(index / 4);
+    const position = index % 4;
+    state.coinSpawnCountdown = WORLD.coinSpawnInterval * (position === 3 ? 2.3 : 0.85);
     state.coins.push({
       id: state.nextCoinId++,
       x: WORLD.width + 30,
-      y: 70 + Math.random() * (WORLD.height - 140),
+      y: WORLD.kiteStartY + Math.sin(group * 1.53) * 119 + Math.sin(position * 0.88) * 29,
       collected: false,
       spin: 0,
     });
@@ -317,7 +344,7 @@ export function tick(state: GameState, input: InputState, hooks: GameProgramHook
   // obstacles
   state.obstacleSpawnCountdown -= worldSpeed;
   if (state.obstacleSpawnCountdown <= 0) {
-    state.obstacleSpawnCountdown = WORLD.obstacleSpawnInterval * (0.85 + Math.random() * 0.4);
+    state.obstacleSpawnCountdown = WORLD.obstacleSpawnInterval * (1 + 0.15 * Math.sin(state.nextObstacleId));
     state.obstacles.push(makeObstacle(state, state.frame));
   }
   for (const obstacle of state.obstacles) {
@@ -343,6 +370,12 @@ export function tick(state: GameState, input: InputState, hooks: GameProgramHook
       state.score = hooks.onCoinCollected(state, coin);
       coin.collected = true;
       pushEvent(state, { type: 'coinCollected', coinId: coin.id, scoreAfter: state.score });
+      if (state.score > previous && ++state.coinChain === 3) {
+        state.coinChain = 0;
+        state.lastTailwindFrame = state.frame;
+        kite.shieldRecharge = kite.shieldFramesLeft;
+        kite.boostRecharge = kite.boostFramesLeft;
+      }
       if (state.score === previous) {
         pushEvent(state, {
           type: 'bugTriggered',
@@ -351,6 +384,7 @@ export function tick(state: GameState, input: InputState, hooks: GameProgramHook
         });
       }
     } else if (coin.x < -WORLD.coinSize) {
+      state.coinChain = 0;
       coin.collected = true; // mark handled so it can be culled
       pushEvent(state, { type: 'coinMissed', coinId: coin.id });
     }
@@ -427,11 +461,15 @@ export function startRun(state: GameState, hooks: GameProgramHooks): void {
   state.status = 'playing';
   state.frame = 0;
   state.score = 0;
+  state.coinChain = 0;
+  state.lastTailwindFrame = -180;
   state.lives = WORLD.maxLives;
   state.difficulty = 0;
   state.scrollSpeed = WORLD.scrollBaseSpeed;
   state.kite.x = WORLD.kiteStartX;
   state.kite.y = WORLD.kiteStartY;
+  state.kite.vx = state.kite.vy = 0;
+  state.kite.shieldRecharge = state.kite.boostRecharge = 0;
   state.kite.shieldFramesLeft = 0;
   state.kite.boostFramesLeft = 0;
   state.kite.invincibleFramesLeft = 0;
@@ -446,6 +484,7 @@ export function startRun(state: GameState, hooks: GameProgramHooks): void {
   state.coinSpawnCountdown = WORLD.coinSpawnInterval;
   state.obstacleSpawnCountdown = WORLD.obstacleSpawnInterval;
   state.distance = 0;
+  state.obstacleSpawnCountdown += state.obstacles.length * WORLD.obstacleMinGap;
   state.events = [];
   // QA fix (T5 — Mission 4 automatic bug discovery): a wrong-sized opening
   // wave fires the m4 bug event ONCE per run. Emitted from startRun so every
@@ -460,4 +499,10 @@ export function startRun(state: GameState, hooks: GameProgramHooks): void {
         'Something is missing! This obstacle course should have five obstacles. Can you investigate?',
     });
   }
+}
+
+function easeVelocity(current: number, target: number): number {
+  if (current * target < 0) current = 0;
+  const next = current + (target - current) * (target === 0 ? 0.22 : 0.48);
+  return Math.abs(next) < 0.025 ? 0 : next;
 }

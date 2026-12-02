@@ -12,6 +12,7 @@ export default defineConfig({
           name: 'node-suites',
           include: [
             'tests/engine.test.ts',
+            'tests/flightHandling.test.ts',
             'tests/runtime.test.ts',
             'tests/validation.test.ts',
             'tests/storage.test.ts',

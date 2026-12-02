@@ -4,8 +4,15 @@
   "webDir": "dist",
   "bundledWebRuntime": false,
   "ios": {
-    "contentInset": "always",
+    "contentInset": "never",
     "backgroundColor": "#101321"
+  },
+  "plugins": {
+    "SystemBars": {
+      "hidden": true,
+      "insetsHandling": "css",
+      "initialViewportFitValueHint": "cover"
+    }
   },
   "server": {
     "androidScheme": "https"

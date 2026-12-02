@@ -54,13 +54,13 @@ export class SoundSystem {
   }
 
   coin(): void {
-    this.tone('square', 880, 1320, 90, 0.12);
-    this.tone('square', 1320, 1760, 80, 0.1, 60);
+    this.tone('sine', 880, 1320, 90, 0.12);
+    this.tone('sine', 1320, 1760, 80, 0.1, 60);
   }
 
   hit(): void {
-    this.tone('sawtooth', 300, 60, 250, 0.2);
-    this.tone('square', 150, 40, 200, 0.15, 30);
+    this.tone('triangle', 300, 60, 250, 0.08);
+    this.tone('sine', 150, 40, 200, 0.06, 30);
   }
 
   shield(): void {
@@ -73,23 +73,23 @@ export class SoundSystem {
   }
 
   gameOver(): void {
-    this.tone('square', 440, 440, 150, 0.15);
-    this.tone('square', 330, 330, 150, 0.15, 160);
-    this.tone('square', 220, 110, 400, 0.18, 320);
+    this.tone('sine', 440, 440, 150, 0.15);
+    this.tone('sine', 330, 330, 150, 0.15, 160);
+    this.tone('sine', 220, 110, 400, 0.09, 320);
   }
 
   success(): void {
     const notes = [523, 659, 784, 1047];
-    notes.forEach((freq, i) => this.tone('square', freq, freq, 140, 0.14, i * 120));
+    notes.forEach((freq, i) => this.tone('sine', freq, freq, 140, 0.14, i * 120));
   }
 
   bugDiscovered(): void {
-    this.tone('sawtooth', 600, 500, 120, 0.12);
-    this.tone('sawtooth', 500, 620, 120, 0.12, 130);
+    this.tone('triangle', 600, 500, 120, 0.12);
+    this.tone('triangle', 500, 620, 120, 0.12, 130);
   }
 
   uiClick(): void {
-    this.tone('square', 660, 660, 40, 0.08);
+    this.tone('sine', 660, 660, 40, 0.08);
   }
 }
 
