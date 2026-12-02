@@ -66,17 +66,19 @@ Open [Connected Studio](http://localhost:3100/connect). For a production-mode lo
 npm run dev -- --host 0.0.0.0 --port 5173 --strictPort
 ```
 
-Open [ILMUplay Go](http://localhost:5173) on the laptop. On a phone, use `http://<laptop-ip>:5173` while connected to the same Wi-Fi network. Find the laptop’s IPv4 address in its Wi-Fi network details. The phone can enter `http://<laptop-ip>:3100` in Go’s **Studio connection** dialog. If the site is unreachable, check that the firewall allows Node on the private network and that the Wi-Fi permits devices to talk to each other.
+Open [ILMUplay Go](http://localhost:5173) on the laptop. On a phone, use `http://<laptop-ip>:5173` while connected to the same Wi-Fi network. Find the laptop’s IPv4 address in its Wi-Fi network details. The phone can enter `http://<laptop-ip>:3100` in Go’s **Connect Studio** dialog. If the site is unreachable, check that the firewall allows Node on the private network and that the Wi-Fi permits devices to talk to each other.
 
 ### Pair and play
 
 1. In Studio, select **Create connection code**.
-2. In Go, open **Studio connection** and enter the code. If it asks for a Studio address, use `http://localhost:3100` for the browser on the laptop or `http://<laptop-ip>:3100` for a physical phone.
+2. In Go, open **Connect Studio** and enter the code. If it asks for a Studio address, use `http://localhost:3100` for the browser on the laptop or `http://<laptop-ip>:3100` for a physical phone.
 3. Start **Wau Adventure**. When a bug stops the flight, edit the code in Studio and select **Test on Go**. Replay the flight or advance after Go confirms the fix.
 
 A code works once and expires after ten minutes. Restarting Studio ends the active pairing. Completed missions and accepted fixes are stored on Go.
 
 ## Android app
+
+For a quick install, open a completed [Android Actions run](https://github.com/dnarrayana08/ilmu-play/actions/workflows/android.yml) and download the `ilmuplay-go-debug` artifact. Extract `app-debug.apk` and install it on your Android phone. GitHub requires sign-in to download Actions artifacts. Start Studio on your laptop using the steps above.
 
 Use Android Studio with JDK 21 and Android SDK Platform 37.0, as required by the Capacitor 9 Android project. Enable USB debugging to run on a real phone, or create an emulator in Android Studio. The app supports Android 8.0 or newer with an up-to-date Android System WebView and runs in landscape.
 
@@ -91,7 +93,7 @@ For the Android emulator, enter `http://10.0.2.2:3100` as the Studio address. Fo
 
 ## iPhone app
 
-Use Xcode on a Mac. Run `npm run cap:sync` and `npm run cap:open` from the repository root. Select your development team under **Signing & Capabilities**, pick your iPhone, and press **Run**. Use a distinct bundle identifier if signing requires it. On the iPhone, allow local network access when prompted. Enter the laptop’s address in **Studio connection**. See [iOS deployment notes](IOS_DEPLOYMENT.md) for Xcode and device setup details.
+Use Xcode on a Mac. Run `npm run cap:sync` and `npm run cap:open` from the repository root. Select your development team under **Signing & Capabilities**, pick your iPhone, and press **Run**. Use a distinct bundle identifier if signing requires it. On the iPhone, allow local network access when prompted. Enter the laptop’s address in **Connect Studio**. See [iOS deployment notes](IOS_DEPLOYMENT.md) for Xcode and device setup details.
 
 ## Verification commands
 
