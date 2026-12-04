@@ -2,17 +2,22 @@ import type { Game, Mission, Achievement } from "./types";
 
 // ---------------------------------------------------------------------------
 // Game catalogue. Editable by the game design lead without touching the UI.
+// Every game is rooted in Malaysian culture, heritage, nature or landmarks.
+// Only `available` games can be launched; the rest are coming soon.
 // ---------------------------------------------------------------------------
+
+export type GameAvailability = "available" | "coming-soon";
 
 export const games: Game[] = [
   {
     id: "wau-adventure",
     title: "Wau Adventure",
-    tagline: "Fly the traditional wau, collect coins, dodge obstacles!",
+    tagline: "Fly the traditional wau bulan over the paddy fields of Kelantan.",
     description:
-      "A Malaysian-inspired kite adventure. You control a traditional wau bulan soaring over paddy fields and kampung rooftops, collecting shimmering coins and dodging obstacles. But watch out — the game code hides sneaky bugs that only a true debug detective can fix!",
+      "A Malaysian kite adventure. You pilot a traditional wau bulan soaring over kampung rooftops and paddy fields, collecting shimmering coins and dodging obstacles. But watch out — the game code hides sneaky bugs that only a true debug detective can fix!",
     thumbnail: "wau",
     difficulty: "beginner",
+    availability: "available",
     missionIds: [
       "mission-01",
       "mission-02",
@@ -22,6 +27,32 @@ export const games: Game[] = [
     ],
     concepts: ["variables", "operators", "conditions", "loops", "functions"],
     accent: "primary",
+  },
+  {
+    id: "rimba-explorer",
+    title: "Rimba Explorer",
+    tagline: "Trek the rainforest with orangutans, hornbills and tigers.",
+    description:
+      "Venture into Malaysia's ancient rainforest. Track orangutans, spot hornbills, meet the Malayan tiger, and take on challenges that protect the rimba.",
+    thumbnail: "rimba",
+    difficulty: "intermediate",
+    availability: "coming-soon",
+    missionIds: [],
+    concepts: ["loops", "conditions"],
+    accent: "primary",
+  },
+  {
+    id: "penang-heritage-trail",
+    title: "Penang Heritage Trail",
+    tagline: "Wander George Town's shophouses, trishaws and food stalls.",
+    description:
+      "Stroll the heritage streets of George Town — past shophouses, trishaw rides and famous street food — solving puzzles hidden in the city's history.",
+    thumbnail: "penang",
+    difficulty: "beginner",
+    availability: "coming-soon",
+    missionIds: [],
+    concepts: ["variables", "operators"],
+    accent: "orange",
   },
 ];
 
@@ -41,15 +72,7 @@ export const missions: Mission[] = [
     initialCode: `function collectCoin() {
     score += 0;
 }`,
-    initialIr: {
-      functions: [
-        {
-          name: "collectCoin",
-          params: [],
-          body: [{ kind: "assign", target: "score", op: "+=", value: 0 }],
-        },
-      ],
-    },
+
     hints: [
       { text: "Play the game and collect a coin. Watch the score closely — what number does it show?" },
       { text: "Look inside the collectCoin function. Which line changes the score variable?" },
@@ -58,16 +81,7 @@ export const missions: Mission[] = [
     xpReward: 50,
     difficulty: "beginner",
     prerequisites: [],
-    validationRules: [
-      {
-        id: "m1-score-increment",
-        description: "collectCoin increases the score by 1",
-        check: "irStatementMatches",
-        functionName: "collectCoin",
-        statementIndex: 0,
-        expected: { kind: "assign", target: "score", op: "+=", value: 1 },
-      },
-    ],
+
   },
   {
     id: "mission-02",
@@ -84,15 +98,7 @@ export const missions: Mission[] = [
     initialCode: `function moveRight() {
     x -= 10;
 }`,
-    initialIr: {
-      functions: [
-        {
-          name: "moveRight",
-          params: [],
-          body: [{ kind: "assign", target: "x", op: "-=", value: 10 }],
-        },
-      ],
-    },
+
     hints: [
       { text: "Steer the wau and watch which way it actually moves. Is it mirroring you?" },
       { text: "Open the moveRight function. What does the -= operator do to x?" },
@@ -101,16 +107,7 @@ export const missions: Mission[] = [
     xpReward: 60,
     difficulty: "beginner",
     prerequisites: ["mission-01"],
-    validationRules: [
-      {
-        id: "m2-move-operator",
-        description: "moveRight increases x by 10",
-        check: "irStatementMatches",
-        functionName: "moveRight",
-        statementIndex: 0,
-        expected: { kind: "assign", target: "x", op: "+=", value: 10 },
-      },
-    ],
+
   },
   {
     id: "mission-03",
@@ -129,23 +126,7 @@ export const missions: Mission[] = [
         hitObstacle();
     }
 }`,
-    initialIr: {
-      functions: [
-        {
-          name: "checkObstacle",
-          params: [],
-          body: [
-            {
-              kind: "if",
-              conditions: [
-                { left: "isTouching", comparison: "==", right: "no" },
-              ],
-              then: [{ kind: "call", name: "hitObstacle" }],
-            },
-          ],
-        },
-      ],
-    },
+
     hints: [
       { text: "Fly into an obstacle on purpose. Does the game react at all?" },
       { text: "Read the if condition inside checkObstacle. When is isTouching equal to \"no\" — before or after a crash?" },
@@ -154,20 +135,7 @@ export const missions: Mission[] = [
     xpReward: 80,
     difficulty: "intermediate",
     prerequisites: ["mission-02"],
-    validationRules: [
-      {
-        id: "m3-condition-right-value",
-        description: "The condition compares isTouching to \"yes\"",
-        check: "codeContains",
-        text: 'isTouching == "yes"',
-      },
-      {
-        id: "m3-condition-not-old",
-        description: "The old broken condition is removed",
-        check: "codeNotContains",
-        text: 'isTouching == "no"',
-      },
-    ],
+
   },
   {
     id: "mission-04",
@@ -186,21 +154,7 @@ export const missions: Mission[] = [
         spawnObstacle();
     }
 }`,
-    initialIr: {
-      functions: [
-        {
-          name: "spawnObstacles",
-          params: [],
-          body: [
-            {
-              kind: "repeat",
-              times: 1,
-              body: [{ kind: "call", name: "spawnObstacle" }],
-            },
-          ],
-        },
-      ],
-    },
+
     hints: [
       { text: "Play the game. How many obstacles appear before the sky goes empty?" },
       { text: "Look at the repeat block inside spawnObstacles. What number controls how many times it repeats?" },
@@ -209,16 +163,7 @@ export const missions: Mission[] = [
     xpReward: 90,
     difficulty: "intermediate",
     prerequisites: ["mission-03"],
-    validationRules: [
-      {
-        id: "m4-repeat-count",
-        description: "The repeat loop runs more than once",
-        check: "irStatementMatches",
-        functionName: "spawnObstacles",
-        statementIndex: 0,
-        expected: { kind: "repeat", minTimes: 2 },
-      },
-    ],
+
   },
   {
     id: "mission-05",
@@ -239,20 +184,7 @@ export const missions: Mission[] = [
 function usePower() {
     score += 1;
 }`,
-    initialIr: {
-      functions: [
-        {
-          name: "activateWindBoost",
-          params: [],
-          body: [{ kind: "assign", target: "speed", op: "+=", value: 5 }],
-        },
-        {
-          name: "usePower",
-          params: [],
-          body: [{ kind: "assign", target: "score", op: "+=", value: 1 }],
-        },
-      ],
-    },
+
     hints: [
       { text: "Trigger the special power in the game. What happens — anything at all?" },
       { text: "There are two functions here. activateWindBoost has the boost… but is anyone calling it?" },
@@ -261,22 +193,7 @@ function usePower() {
     xpReward: 120,
     difficulty: "advanced",
     prerequisites: ["mission-04"],
-    validationRules: [
-      {
-        id: "m5-call-boost",
-        description: "usePower calls activateWindBoost",
-        check: "codeContains",
-        text: "activateWindBoost()",
-      },
-      {
-        id: "m5-call-in-right-function",
-        description: "The call lives inside usePower, not outside",
-        check: "irStatementMatches",
-        functionName: "usePower",
-        statementIndex: 1,
-        expected: { kind: "call", name: "activateWindBoost" },
-      },
-    ],
+
   },
 ];
 

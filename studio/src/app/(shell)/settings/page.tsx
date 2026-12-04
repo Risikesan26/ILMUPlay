@@ -1,14 +1,12 @@
 "use client";
 
-import { Blocks, FileCode2, Volume2, VolumeX, Sparkles, Zap } from "lucide-react";
+import { Blocks, FileCode2, Volume2, VolumeX, Sparkles } from "lucide-react";
 import { useProgress } from "@/lib/progress-store";
 import { StudentAvatar, AVATAR_KEYS } from "@/components/artwork";
-import { ProgressBar, SectionTitle } from "@/components/ui";
-import { conceptLabels } from "@/lib/game-data";
+import { SectionTitle } from "@/components/ui";
 
 export default function SettingsPage() {
-  const { settings, updateSettings, student, completedCount, levelInfo, conceptMastery } =
-    useProgress();
+  const { settings, updateSettings } = useProgress();
 
   return (
     <div className="space-y-8">
@@ -163,37 +161,6 @@ export default function SettingsPage() {
                 }`}
               />
             </button>
-          </div>
-        </div>
-      </section>
-
-      {/* Learning summary */}
-      <section>
-        <SectionTitle>Learning Progress Summary</SectionTitle>
-        <div className="card p-5">
-          <div className="flex flex-wrap gap-4">
-            <span className="inline-flex items-center gap-1.5 rounded-full bg-orange-light px-3 py-1.5 text-xs font-bold text-[#C77A1D]">
-              <Zap size={13} fill="currentColor" aria-hidden="true" />
-              {student.xp} XP
-            </span>
-            <span className="rounded-full bg-lavender-light px-3 py-1.5 text-xs font-bold text-primary">
-              {levelInfo.current}
-            </span>
-            <span className="rounded-full bg-success-light px-3 py-1.5 text-xs font-bold text-success">
-              {completedCount} missions completed
-            </span>
-          </div>
-          <div className="mt-4 grid gap-x-8 gap-y-3 sm:grid-cols-2">
-            {(Object.keys(conceptMastery) as Array<keyof typeof conceptMastery>).map(
-              (concept) => (
-                <ProgressBar
-                  key={concept}
-                  percent={conceptMastery[concept]}
-                  label={conceptLabels[concept]}
-                  color={conceptMastery[concept] === 100 ? "success" : "primary"}
-                />
-              )
-            )}
           </div>
         </div>
       </section>

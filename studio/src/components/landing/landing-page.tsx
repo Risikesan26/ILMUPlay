@@ -165,7 +165,7 @@ function HeroWorld({
           className="mt-9"
         >
           <Link
-            href="/demo"
+            href="/connect"
             className="btn group bg-orange px-9 py-4 text-lg font-black text-navy shadow-[0_8px_32px_rgba(255,184,107,0.5)] hover:brightness-110 active:scale-95 sm:px-11"
             data-testid="start-adventure"
           >
@@ -526,10 +526,10 @@ function LandingFooter() {
           <span className="font-display text-sm font-black text-white">ILMUplay</span>
         </div>
         <Link
-          href="/demo"
+          href="/connect"
           className="text-xs font-bold text-lavender transition-colors hover:text-white"
         >
-          Play the proof level →
+          Connect ILMUplay Go →
         </Link>
       </div>
     </footer>

@@ -1,11 +1,13 @@
 # ILMUplay
 
-**Play. Debug. Learn. Repeat.** Fly a Malaysian wau bulan over Kelantan, discover intentional bugs in the game, and repair them in Studio. Go runs the mission tests and applies passing fixes to the playable game.
+**Play. Debug. Learn. Repeat.** Fly a Malaysian wau bulan over Kelantan, discover intentional bugs in the game, and repair the game code yourself. Go runs the mission tests and applies passing fixes to the playable game.
+
+The game runs **only on ILMUplay Go on a phone**. The laptop Studio is the coding workspace: it never plays the game — it edits the code and sends it to the connected phone. Learning is contextual, not a course: when a bug appears, a small interactive tip sits beside the editor (change a number, watch the score update; toggle a condition, watch the decision flip), with one optional quick question and — after the fix — a single mini-challenge on the same idea, graded on the phone.
 
 | Component | Source | Local URL |
 | --- | --- | --- |
-| ILMUplay Go · Wau Adventure game | `src/`, `public/`, `ios/`, `android/` | `http://localhost:5173` |
-| Connected Studio · blocks and text editors | `studio/` | `http://localhost:3100/connect` |
+| ILMUplay Go · Wau Adventure game (phone console, touch controls) | `src/`, `public/`, `ios/`, `android/` | `http://localhost:5173` |
+| Connected Studio · laptop coding environment (Blocks/Text, Mentor) | `studio/` | `http://localhost:3100/connect` |
 | ILMU Mentor · contextual hints | `studio/ilmu-mentor/` | `http://127.0.0.1:8008/api/health` |
 
 ## Set up on a teammate’s laptop
@@ -60,19 +62,19 @@ npm --prefix studio run dev -- --hostname 0.0.0.0 --port 3100
 
 Open [Connected Studio](http://localhost:3100/connect). For a production-mode local run, run `npm --prefix studio run build` and use `start` in place of `dev` above.
 
-### Terminal 3 · Go in a browser
+### Terminal 3 · Go on the phone
 
 ```sh
 npm run dev -- --host 0.0.0.0 --port 5173 --strictPort
 ```
 
-Open [ILMUplay Go](http://localhost:5173) on the laptop. On a phone, use `http://<laptop-ip>:5173` while connected to the same Wi-Fi network. Find the laptop’s IPv4 address in its Wi-Fi network details. The phone can enter `http://<laptop-ip>:3100` in Go’s **Connect Studio** dialog. If the site is unreachable, check that the firewall allows Node on the private network and that the Wi-Fi permits devices to talk to each other.
+ILMUplay Go is the phone console — the game is played with its touch controls. For quick testing, open [ILMUplay Go](http://localhost:5173) in a desktop browser set to a mobile viewport; for real play, open it on a phone via `http://<laptop-ip>:5173` while connected to the same Wi-Fi network. Gameplay is touch-driven (joystick + A/B); there are no keyboard gameplay controls. Find the laptop’s IPv4 address in its Wi-Fi network details. The phone can enter `http://<laptop-ip>:3100` in Go’s **Connect Studio** dialog. If the site is unreachable, check that the firewall allows Node on the private network and that the Wi-Fi permits devices to talk to each other.
 
 ### Pair and play
 
 1. In Studio, select **Create connection code**.
 2. In Go, open **Connect Studio** and enter the code. If it asks for a Studio address, use `http://localhost:3100` for the browser on the laptop or `http://<laptop-ip>:3100` for a physical phone.
-3. Start **Wau Adventure**. When a bug stops the flight, edit the code in Studio and select **Test on Go**. Replay the flight or advance after Go confirms the fix.
+3. Start **Wau Adventure** on the phone. When a bug stops the flight, its mission opens in Studio: the code editor with a small interactive concept playground beside it. Tap the toy (collect coins, fly the kite, open the gate), then follow the "this line is in your code →" link, fix the code, and select **Run Code** — Go executes the updated logic, runs the mission tests, and applies passing fixes.
 
 A code works once and expires after ten minutes. Restarting Studio ends the active pairing. Completed missions and accepted fixes are stored on Go.
 

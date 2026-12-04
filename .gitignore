@@ -6,3 +6,6 @@ ios/App/App/public/
 ios/App/Pods/
 ios/App/output/
 ios/DerivedData/
+
+# local pairing device credentials
+studio/.data/

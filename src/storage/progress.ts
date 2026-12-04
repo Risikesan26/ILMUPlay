@@ -100,6 +100,16 @@ export type MissionProgress = {
   completionTimeMs: number | null;
   /** The student's program that passed validation (versioned record). */
   studentProgram: ProgramRecord | null;
+  /** Learning-cycle mastery tracking (added in place; older files default). */
+  mastery: {
+    /** UNDERSTAND: concept check passed in the Studio lesson. */
+    understood: boolean;
+    understoodAt: number | null;
+    /** MASTER: independent challenge passed on Go without hints. */
+    challengePassed: boolean;
+    challengePassedAt: number | null;
+    challengeAttempts: number;
+  };
 };
 
 export type GameProgress = {
@@ -143,6 +153,14 @@ function migrate(raw: unknown, now: number): ProgressData {
 
   // Normalise every mission's studentProgram into a ProgramRecord:
   // legacy files stored a plain string; the envelope is the current format.
+  // Mastery fields are filled in for older files (defaults, not fake wins).
+  const emptyMastery = (): MissionProgress['mastery'] => ({
+    understood: false,
+    understoodAt: null,
+    challengePassed: false,
+    challengePassedAt: null,
+    challengeAttempts: 0,
+  });
   const normaliseGames = (games: ProgressData['games']): ProgressData['games'] => {
     const result: ProgressData['games'] = {};
     for (const [gameId, game] of Object.entries(games ?? {})) {
@@ -151,6 +169,7 @@ function migrate(raw: unknown, now: number): ProgressData {
         missions[missionId] = {
           ...mission,
           studentProgram: readProgramRecord(mission.studentProgram),
+          mastery: mission.mastery ? { ...emptyMastery(), ...mission.mastery } : emptyMastery(),
         };
       }
       result[gameId] = { gameId, bestScore: game?.bestScore ?? 0, missions };
@@ -233,6 +252,13 @@ export class ProgressStore {
         hintLevelUsed: 0,
         completionTimeMs: null,
         studentProgram: null,
+        mastery: {
+          understood: false,
+          understoodAt: null,
+          challengePassed: false,
+          challengePassedAt: null,
+          challengeAttempts: 0,
+        },
       };
     }
     return game.missions[missionId]!;
@@ -303,6 +329,35 @@ export class ProgressStore {
     return Object.values(game.missions)
       .filter((m) => m.completed)
       .map((m) => m.missionId);
+  }
+
+  // -- learning-cycle mastery --------------------------------------------------
+
+  /** UNDERSTAND: concept check passed in the Studio lesson. */
+  recordUnderstood(gameId: string, missionId: string): void {
+    const mission = this.mission(gameId, missionId);
+    if (mission.mastery.understood) return;
+    mission.mastery.understood = true;
+    mission.mastery.understoodAt = Date.now();
+    this.save();
+  }
+
+  /** MASTER: the student's independent challenge attempt was graded on Go. */
+  recordChallengeAttempt(gameId: string, missionId: string): void {
+    this.mission(gameId, missionId).mastery.challengeAttempts++;
+    this.save();
+  }
+
+  /** MASTER: the independent challenge passed (mastery credit). */
+  recordChallengePassed(gameId: string, missionId: string): void {
+    const mission = this.mission(gameId, missionId);
+    mission.mastery.challengePassed = true;
+    mission.mastery.challengePassedAt = Date.now();
+    this.save();
+  }
+
+  isMastered(gameId: string, missionId: string): boolean {
+    return this.mission(gameId, missionId).mastery.challengePassed;
   }
 
   reset(): void {

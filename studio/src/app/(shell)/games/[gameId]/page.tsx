@@ -5,17 +5,14 @@ import { useParams } from "next/navigation";
 import {
   Lock,
   CheckCircle2,
-  PlayCircle,
   ChevronRight,
-  MousePointer,
-  MoveHorizontal,
-  Sparkles,
   ListChecks,
+  Smartphone,
 } from "lucide-react";
 import { getGame, getMissionsForGame, conceptLabels } from "@/lib/game-data";
 import { useProgress } from "@/lib/progress-store";
-import { GameArt } from "@/components/artwork";
-import { DifficultyBadge, ProgressBar, MockBadge } from "@/components/ui";
+import { GameArt, XpCoin } from "@/components/artwork";
+import { DifficultyBadge, ProgressBar } from "@/components/ui";
 import { ReactNode } from "react";
 
 const statusVisual: Record<
@@ -31,13 +28,13 @@ const statusVisual: Record<
   "in-progress": {
     ring: "ring-orange/50",
     bg: "bg-orange",
-    icon: <PlayCircle size={22} aria-hidden="true" />,
+    icon: <CheckCircle2 size={22} aria-hidden="true" />,
     label: "In Progress",
   },
   available: {
     ring: "ring-primary/40",
     bg: "bg-primary",
-    icon: <PlayCircle size={22} aria-hidden="true" />,
+    icon: <ChevronRight size={22} aria-hidden="true" />,
     label: "Ready to Play",
   },
   locked: {
@@ -131,17 +128,17 @@ export default function GameDetailsPage() {
             </div>
             <div className="rounded-2xl bg-orange-light p-4">
               <h3 className="flex items-center gap-2 text-sm">
-                <MousePointer size={16} className="text-[#C77A1D]" aria-hidden="true" />
-                Controls
+                <Smartphone size={16} className="text-[#C77A1D]" aria-hidden="true" />
+                Where to play
               </h3>
-              <div className="mt-2 flex flex-wrap gap-2 text-xs font-bold text-navy/70">
-                <span className="inline-flex items-center gap-1.5 rounded-full bg-white px-3 py-1.5">
-                  <MoveHorizontal size={13} aria-hidden="true" /> Arrow keys to steer
-                </span>
-                <span className="inline-flex items-center gap-1.5 rounded-full bg-white px-3 py-1.5">
-                  <Sparkles size={13} aria-hidden="true" /> Space for special power
-                </span>
-              </div>
+              <p className="mt-2 text-sm text-navy/70">
+                Wau Adventure runs on <strong>ILMUplay Go</strong> on your phone.
+                This laptop is your coding studio — pair it with Go to play and
+                fix missions.
+              </p>
+              <Link href="/connect" className="btn-primary mt-3 px-4 py-2 text-sm">
+                Connect Go
+              </Link>
             </div>
           </div>
         </div>
@@ -151,9 +148,6 @@ export default function GameDetailsPage() {
       <section aria-label="Mission map">
         <div className="mb-4 flex items-center justify-between">
           <h2 className="text-xl">Mission Map</h2>
-          <span className="inline-flex items-center gap-2 text-xs font-bold text-navy/50">
-            <MockBadge visible={process.env.NODE_ENV !== "production"} /> mock validation engine
-          </span>
         </div>
 
         <div className="relative">
@@ -198,29 +192,43 @@ export default function GameDetailsPage() {
 
                 const inner = (
                   <div
-                    className={`card relative flex h-full flex-col gap-3 p-5 transition-all ${
+                    className={`relative flex h-full flex-col gap-3 rounded-2xl border-2 bg-white p-5 transition-all ${
                       locked
-                        ? "opacity-70"
-                        : "hover:-translate-y-1 hover:shadow-lift"
-                    } ${status === "available" || status === "in-progress" ? "border-primary/30" : ""}`}
+                        ? "border-navy/15 bg-white/60 opacity-75"
+                        : status === "completed"
+                          ? "border-turquoise shadow-[0_6px_18px_rgba(43,191,163,0.35)]"
+                          : "border-tangerine shadow-[0_6px_18px_rgba(244,113,28,0.3)] hover:-translate-y-1"
+                    }`}
                   >
                     <div className="flex items-center justify-between">
                       <span
-                        className={`inline-flex h-11 w-11 items-center justify-center rounded-full text-white ring-4 ${visual.bg} ${visual.ring} ${
-                          status === "completed" ? "bg-success" : visual.bg
+                        className={`quest-node h-11 w-11 text-base ${
+                          status === "completed"
+                            ? "bg-turquoise text-white border-turquoise"
+                            : locked
+                              ? "bg-cream-deep text-navy/40 border-navy/15"
+                              : status === "in-progress"
+                                ? "bg-electric text-white border-electric-deep"
+                                : "bg-tangerine text-white border-tangerine-deep"
                         }`}
                       >
-                        {visual.icon}
+                        {status === "completed" ? (
+                          <CheckCircle2 size={18} aria-hidden="true" />
+                        ) : locked ? (
+                          <Lock size={18} aria-hidden="true" />
+                        ) : (
+                          String(mission.order).padStart(2, "0")
+                        )}
                       </span>
-                      <span className="rounded-full bg-lavender-light px-2.5 py-1 text-[10px] font-bold uppercase tracking-wide text-primary">
-                        {conceptLabels[mission.programmingConcept]}
+                      <span className="inline-flex items-center gap-1.5 rounded-full bg-sunshine-soft px-2.5 py-1 text-[10px] font-extrabold uppercase tracking-wide text-tangerine-deep">
+                        <XpCoin size={14} /> {mission.xpReward}
                       </span>
                     </div>
                     <div>
-                      <p className="text-[10px] font-bold uppercase tracking-widest text-navy/40">
-                        Mission {String(mission.order).padStart(2, "0")}
+                      <p className="text-[10px] font-extrabold uppercase tracking-widest text-navy/40">
+                        Stage {String(mission.order).padStart(2, "0")}
                       </p>
-                      <h3 className="text-base leading-snug text-navy">
+                      <h3 className="font-display text-base leading-snug text-navy">
                         {mission.title}
                       </h3>
                     </div>
@@ -229,12 +237,12 @@ export default function GameDetailsPage() {
                     </p>
                     <div className="mt-auto flex items-center justify-between">
                       <span
-                        className={`text-xs font-bold ${
+                        className={`text-xs font-extrabold uppercase tracking-wide ${
                           status === "completed"
-                            ? "text-success"
+                            ? "text-turquoise"
                             : locked
                               ? "text-navy/40"
-                              : "text-primary"
+                              : "text-tangerine-deep"
                         }`}
                       >
                         {visual.label}
@@ -267,8 +275,8 @@ export default function GameDetailsPage() {
                       </div>
                     ) : (
                       <Link
-                        href={`/play/${game.id}/${mission.id}`}
-                        aria-label={`Open Mission ${mission.order}: ${mission.title}`}
+                        href="/connect"
+                        aria-label={`Play Mission ${mission.order}: ${mission.title} on ILMUplay Go`}
                       >
                         {inner}
                       </Link>

@@ -427,6 +427,16 @@ export class ILMUplayGameEngine {
     return result;
   }
 
+  // -- learning analytics ------------------------------------------------------
+
+  /** Learning events relayed from Studio are mirrored into Go's progress. */
+  markUnderstood(missionId: string): boolean {
+    const mission = MISSIONS.find((m) => m.missionId === missionId);
+    if (!mission || !this.progress) return false;
+    this.progress.recordUnderstood(mission.gameId, mission.missionId);
+    return true;
+  }
+
   // -- introspection ---------------------------------------------------------
 
   getGameState(): GameState {

@@ -73,6 +73,7 @@ export type Hint = {
   text: string;
 };
 
+
 export interface Mission {
   missionId: string;
   gameId: string;

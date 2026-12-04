@@ -1,10 +1,11 @@
 "use client";
 
 import Link from "next/link";
-import { Lock, Settings, Zap, Target, TrendingUp, Lightbulb } from "lucide-react";
-import { achievements, missions, conceptLabels } from "@/lib/game-data";
+import { Settings, Zap, Target, TrendingUp } from "lucide-react";
+import { achievements, conceptLabels, missions } from "@/lib/game-data";
 import { useProgress } from "@/lib/progress-store";
-import { StudentAvatar, AchievementIcon } from "@/components/artwork";
+import { useLearning } from "@/lib/learning-analytics";
+import { StudentAvatar, TrophyCup } from "@/components/artwork";
 import { ProgressBar } from "@/components/ui";
 
 // ---------------------------------------------------------------------------
@@ -15,16 +16,24 @@ import { ProgressBar } from "@/components/ui";
 export default function MyStuffPage() {
   const {
     student,
-    progress,
     completedCount,
     levelInfo,
-    conceptMastery,
     unlockedAchievements,
   } = useProgress();
+  const learning = useLearning();
 
-  const totalHints = missions.reduce(
-    (sum, m) => sum + (progress[m.id]?.hintsUsed ?? 0),
-    0
+  // Learning analytics per concept — never just "bugs fixed".
+  const conceptStats = Object.fromEntries(
+    (Object.keys(conceptLabels) as Array<keyof typeof conceptLabels>).map((concept) => {
+      const conceptMissions = missions.filter((m) => m.programmingConcept === concept);
+      let applied = 0;
+      for (const mission of conceptMissions) {
+        const record = learning.snapshot.missions[mission.id];
+        if (!record) continue;
+        if (record.apply.fixed) applied++;
+      }
+      return [concept, { applied, total: conceptMissions.length }];
+    })
   );
 
   return (
@@ -80,58 +89,49 @@ export default function MyStuffPage() {
         </div>
       </section>
 
-      {/* Badges first — the shiny collection */}
-      <section aria-label="My badges">
+      {/* Trophy shelf — the shiny collection */}
+      <section aria-label="Trophy shelf">
         <div className="mb-4 flex items-end justify-between gap-3">
           <div>
-            <h2 className="text-2xl">My badges</h2>
-            <p className="mt-1 text-sm text-navy/55">
-              {unlockedAchievements.length}/{achievements.length} earned
+            <p className="flex items-center gap-2 text-[11px] font-extrabold uppercase tracking-[.28em] text-tangerine">
+              <span aria-hidden="true" className="h-[3px] w-7 rounded-full bg-tangerine" />
+              Collection
+            </p>
+            <h2 className="mt-1.5 font-display text-2xl text-navy sm:text-3xl">Trophy shelf</h2>
+            <p className="mt-0.5 text-sm font-semibold text-navy/55">
+              {unlockedAchievements.length} of {achievements.length} earned — fix more bugs to fill the shelf.
             </p>
           </div>
         </div>
-        <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
-          {achievements.map((ach) => {
-            const unlocked = unlockedAchievements.includes(
-              ach.id as (typeof unlockedAchievements)[number]
-            );
-            return (
-              <div
-                key={ach.id}
-                className={`card flex items-center gap-4 p-5 ${
-                  unlocked
-                    ? "border-orange/40 bg-gradient-to-br from-orange-light to-white"
-                    : "opacity-75"
-                }`}
-                aria-label={`${ach.name} — ${unlocked ? "unlocked" : "locked"}`}
-              >
+        <div className="rounded-[1.75rem] bg-adventure-navy p-5 shadow-[var(--shadow-game)] sm:p-6">
+          <div className="grid grid-cols-2 gap-4 sm:grid-cols-4 lg:grid-cols-7">
+            {achievements.map((ach) => {
+              const unlocked = unlockedAchievements.includes(
+                ach.id as (typeof unlockedAchievements)[number]
+              );
+              return (
                 <div
-                  className={`inline-flex h-16 w-16 shrink-0 items-center justify-center rounded-2xl ${
-                    unlocked ? "bg-white" : "bg-navy/5 grayscale"
+                  key={ach.id}
+                  title={unlocked ? `${ach.name} — ${ach.description}` : `Locked: ${ach.requirement}`}
+                  aria-label={`${ach.name} — ${unlocked ? "earned" : "locked"}`}
+                  className={`flex flex-col items-center gap-2 rounded-2xl border-2 p-3.5 text-center ${
+                    unlocked
+                      ? "border-sunshine/40 bg-white/10"
+                      : "border-white/5 bg-white/5"
                   }`}
                 >
-                  {unlocked ? (
-                    <AchievementIcon icon={ach.icon} />
-                  ) : (
-                    <Lock size={26} className="text-navy/30" aria-hidden="true" />
-                  )}
-                </div>
-                <div className="min-w-0">
-                  <h3 className="font-display text-base font-extrabold text-navy">
-                    {ach.name}
-                  </h3>
-                  <p className="mt-0.5 text-xs text-navy/60">{ach.description}</p>
+                  <TrophyCup owned={unlocked} size={48} />
                   <p
-                    className={`mt-1.5 text-[11px] font-bold ${
-                      unlocked ? "text-[#C77A1D]" : "text-navy/40"
+                    className={`text-[10px] font-extrabold uppercase leading-tight tracking-wide ${
+                      unlocked ? "text-white" : "text-white/35"
                     }`}
                   >
-                    {unlocked ? "Earned!" : `Unlock: ${ach.requirement}`}
+                    {ach.name}
                   </p>
                 </div>
-              </div>
-            );
-          })}
+              );
+            })}
+          </div>
         </div>
       </section>
 
@@ -140,79 +140,43 @@ export default function MyStuffPage() {
         <div className="mb-4">
           <h2 className="text-2xl">My journey</h2>
           <p className="mt-1 text-sm text-navy/55">
-            Every number here comes from your real missions.
+            Every number here comes from your real missions — not bug counts.
           </p>
         </div>
 
         <div className="card p-5">
           <h3 className="font-display text-base font-extrabold text-navy">
-            Concepts you&apos;ve practised
+            Concepts practised
           </h3>
-          <div className="mt-4 grid gap-x-8 gap-y-4 sm:grid-cols-2">
-            {(Object.keys(conceptMastery) as Array<keyof typeof conceptMastery>).map(
-              (concept) => (
-                <ProgressBar
-                  key={concept}
-                  percent={conceptMastery[concept]}
-                  label={conceptLabels[concept]}
-                  color={conceptMastery[concept] === 100 ? "success" : "primary"}
-                />
-              )
-            )}
+          <div className="mt-4 space-y-5">
+            {(Object.keys(conceptStats) as Array<keyof typeof conceptStats>).map((concept) => {
+              const stats = conceptStats[concept];
+              return (
+                <div key={concept}>
+                  <p className="mb-2 text-sm font-bold text-navy">
+                    {conceptLabels[concept]}
+                  </p>
+                  <ProgressBar
+                    percent={stats.total ? Math.round((stats.applied / stats.total) * 100) : 0}
+                    label={`Missions completed ${stats.applied}/${stats.total}`}
+                    color={stats.applied === stats.total ? "success" : "primary"}
+                  />
+                </div>
+              );
+            })}
           </div>
-        </div>
-
-        <div className="card mt-4 overflow-x-auto">
-          <table className="w-full text-left text-sm">
-            <thead>
-              <tr className="border-b border-navy/10 text-xs font-bold uppercase tracking-wide text-navy/50">
-                <th className="px-4 py-3">Mission</th>
-                <th className="px-4 py-3">Status</th>
-                <th className="px-4 py-3">Tries</th>
-                <th className="px-4 py-3">
-                  <span className="inline-flex items-center gap-1">
-                    <Lightbulb size={12} aria-hidden="true" /> Hints
-                  </span>
-                </th>
-                <th className="px-4 py-3">XP</th>
-              </tr>
-            </thead>
-            <tbody>
-              {missions.map((m) => {
-                const mp = progress[m.id];
-                return (
-                  <tr key={m.id} className="border-b border-navy/5 last:border-0">
-                    <td className="px-4 py-3 font-semibold text-navy">
-                      {String(m.order).padStart(2, "0")} · {m.title}
-                    </td>
-                    <td className="px-4 py-3">
-                      <span
-                        className={`rounded-full px-2.5 py-1 text-[11px] font-bold ${
-                          mp?.status === "completed"
-                            ? "bg-success-light text-success"
-                            : mp?.status === "in-progress"
-                              ? "bg-orange-light text-[#C77A1D]"
-                              : mp?.status === "available"
-                                ? "bg-primary-light text-primary"
-                                : "bg-navy/5 text-navy/40"
-                        }`}
-                      >
-                        {mp?.status ?? "locked"}
-                      </span>
-                    </td>
-                    <td className="px-4 py-3 text-navy/70">{mp?.attempts ?? 0}</td>
-                    <td className="px-4 py-3 text-navy/70">{mp?.hintsUsed ?? 0}</td>
-                    <td className="px-4 py-3 font-bold text-[#C77A1D]">
-                      {mp?.xpEarned ?? 0}
-                    </td>
-                  </tr>
-                );
-              })}
-            </tbody>
-          </table>
-          <p className="border-t border-navy/5 px-4 py-3 text-xs font-bold text-navy/50">
-            Hints used overall: {totalHints} · replaying a mission never repeats XP
-          </p>
+          <div className="mt-6 grid gap-3 sm:grid-cols-2">
+            <div className="rounded-2xl bg-primary/5 p-4 text-center">
+              <p className="font-display text-2xl font-black text-primary">{completedCount}</p>
+              <p className="text-xs font-bold text-navy/55">missions completed</p>
+            </div>
+            <div className="rounded-2xl bg-primary/5 p-4 text-center">
+              <p className="font-display text-2xl font-black text-primary">
+                {missions.reduce((sum, m) => sum + (learning.snapshot.missions[m.id]?.apply.hintsUsed ?? 0), 0)}
+              </p>
+              <p className="text-xs font-bold text-navy/55">hints used</p>
+            </div>
+          </div>
         </div>
       </section>
 

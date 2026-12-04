@@ -6,7 +6,7 @@ import { Play, BookOpen } from "lucide-react";
 import { games, conceptLabels, difficultyLabels } from "@/lib/game-data";
 import { useProgress } from "@/lib/progress-store";
 import { GameArt } from "@/components/artwork";
-import { DifficultyBadge, ProgressBar, MockBadge } from "@/components/ui";
+import { DifficultyBadge, ProgressBar } from "@/components/ui";
 
 const FILTERS = ["All Games", "Beginner", "Intermediate", "Advanced"] as const;
 
@@ -56,9 +56,34 @@ export default function GameLibraryPage() {
             const completed = game.missionIds.filter(
               (id) => progress[id]?.status === "completed"
             ).length;
-            const percent = Math.round(
-              (completed / game.missionIds.length) * 100
-            );
+            const percent = game.missionIds.length
+              ? Math.round((completed / game.missionIds.length) * 100)
+              : 0;
+            const playable = game.availability === "available";
+            if (!playable) {
+              return (
+                <div
+                  key={game.id}
+                  aria-disabled="true"
+                  className="card group relative overflow-hidden opacity-90"
+                >
+                  <div className="relative h-44 overflow-hidden">
+                    <GameArt thumbnail={game.thumbnail} className="h-full w-full object-cover" />
+                    <div className="absolute inset-0 bg-navy/10" />
+                    <span className="absolute bottom-3 right-4 rounded-lg bg-navy/85 px-3 py-1.5 text-xs font-extrabold uppercase tracking-widest text-white">
+                      Coming soon
+                    </span>
+                  </div>
+                  <div className="space-y-3 p-5">
+                    <div>
+                      <h2 className="text-xl text-navy">{game.title}</h2>
+                      <p className="mt-0.5 text-sm text-navy/60">{game.tagline}</p>
+                    </div>
+                    <p className="text-sm leading-relaxed text-navy/55">{game.description}</p>
+                  </div>
+                </div>
+              );
+            }
             return (
               <Link
                 key={game.id}
@@ -99,7 +124,6 @@ export default function GameLibraryPage() {
                       <BookOpen size={14} aria-hidden="true" />
                       {completed}/{game.missionIds.length} missions
                     </span>
-                    <MockBadge visible={false} />
                   </div>
                   <ProgressBar percent={percent} color="success" label="Completion" />
                   <span className="btn-primary w-full px-5 py-2.5 text-sm">

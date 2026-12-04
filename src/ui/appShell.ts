@@ -9,8 +9,8 @@
 import { ILMUplayGameEngine } from '../integrations/gameEngine';
 import { ProgressStore } from '../storage/progress';
 import {
-  StudioConnection, StudioConnectionError, studioDefault,
-  type StudioBug, type StudioResult,
+  StudioConnection, StudioConnectionError, StudioLink, discoverStudio,
+  type ConnectionPhase, type StudioBug, type StudioResult, type StudioLearningEvent,
 } from '../integrations/studioConnection';
 import { MISSIONS } from '../missions/missions';
 import { sound } from '../game/sound';
@@ -37,7 +37,10 @@ export class AppShell {
   private engine: ILMUplayGameEngine;
   private progress: ProgressStore;
   private studio = StudioConnection.restore();
+  private studioLink: StudioLink | null = null;
+  private connectionPhase: ConnectionPhase = this.studio ? 'connected' : 'disconnected';
   private studioModal: HTMLElement | null = null;
+  private pairingCleanup: (() => void) | null = null;
   private bugOverlay: HTMLElement | null = null;
   private bugStatus: HTMLElement | null = null;
   private bugConnect: HTMLElement | null = null;
@@ -50,7 +53,6 @@ export class AppShell {
   private readonly lifetime = new window.AbortController();
   private gameOverOverlay: HTMLElement | null = null;
   private currentScreen: ScreenId = 'library';
-  private keyboardInput = NEUTRAL();
   private consoleInput = NEUTRAL();
   private resetConsoleControls: (() => void) | null = null;
 
@@ -61,6 +63,58 @@ export class AppShell {
     this.showLibrary();
     this.bindGlobalKeys();
     this.watchAppLifecycle();
+    this.startHeartbeat();
+  }
+
+  /**
+   * The link supervisor keeps the Studio connection alive: transient network
+   * failures retry with backoff, stale sessions recover via the trusted
+   * device credential, and only a revoked pairing is terminal. This replaces
+   * a plain heartbeat and stops the "connected" indicator from flapping.
+   */
+  private startHeartbeat(): void {
+    this.studioLink?.stop();
+    this.studioLink = null;
+    const trusted = StudioConnection.restoreTrusted();
+    if (!this.studio || !trusted) return;
+    this.studioLink = new StudioLink(
+      this.studio,
+      trusted,
+      (phase, connection) => {
+        this.connectionPhase = phase;
+        this.studio = connection;
+        this.updateConnectionStatus();
+        if (phase === 'unpaired') this.forgetStudio();
+      },
+      (state) => this.drainLearningEvents(state.learningEvents ?? []),
+    );
+  }
+
+  /** Reflect the connection phase in the library header button. */
+  private updateConnectionStatus(): void {
+    const link = this.root.querySelector('.flight-link');
+    if (link instanceof HTMLElement) {
+      const labels: Record<ConnectionPhase, string> = {
+        connected: 'Studio connection',
+        reconnecting: 'Reconnecting…',
+        disconnected: 'Studio offline',
+        unpaired: 'Connect Studio',
+      };
+      link.textContent = labels[this.connectionPhase];
+    }
+  }
+
+  /**
+   * Learning events reported by Studio (LEARN/PREDICT stages). The only one
+   * that changes Go's persistent progress is a passed concept check, which
+   * awards the UNDERSTAND stage of the learning cycle.
+   */
+  private drainLearningEvents(events: StudioLearningEvent[]): void {
+    for (const event of events) {
+      if (event.type === 'conceptCheck' && event.correct) {
+        this.engine.markUnderstood(event.mission);
+      }
+    }
   }
 
   // -- static structure -------------------------------------------------------
@@ -152,10 +206,10 @@ export class AppShell {
     card.appendChild(this.el('div', 'ipg-title', 'How to Play'));
     const list = this.el('div', 'ipg-sub guide-list');
     for (const [name, detail] of [
-      ['Steer', 'Slide the thumbstick gently to trim your flight, or push it to the edge for a sharper turn. Keyboard: arrows or WASD.'],
-      ['Shield · A / K', 'Raise your shield as you approach a bird or storm cloud. The ring shows when it is ready again.'],
-      ['Boost · B / L', 'Catch the wind to cover ground faster. Collect three coins in a row to recharge both abilities.'],
-      ['Repair', 'A discovered bug pauses your flight. Edit the code in Connected Studio and choose Test on Go.'],
+      ['Steer', 'Slide the thumbstick gently to trim your flight, or push it to the edge for a sharper turn.'],
+      ['Shield · A', 'Raise your shield as you approach a bird or storm cloud. The ring shows when it is ready again.'],
+      ['Boost · B', 'Catch the wind to cover ground faster. Collect three coins in a row to recharge both abilities.'],
+      ['Repair', 'A discovered bug pauses your flight. Edit the code in Connected Studio and choose Run Code.'],
     ] as const) {
       const item = this.el('p', '');
       item.append(this.el('strong', '', name), document.createTextNode(detail));
@@ -366,13 +420,12 @@ export class AppShell {
     const sync = (): void => {
       if (signal.aborted) return;
       const touch = this.consoleInput;
-      const keys = this.keyboardInput;
       this.engine.setInput({
-        up: touch.up || keys.up, down: touch.down || keys.down,
-        left: touch.left || keys.left, right: touch.right || keys.right,
-        shield: touch.shield || keys.shield, boost: touch.boost || keys.boost,
-        stickX: keys.left || keys.right ? undefined : touch.stickX,
-        stickY: keys.up || keys.down ? undefined : touch.stickY,
+        up: touch.up, down: touch.down,
+        left: touch.left, right: touch.right,
+        shield: touch.shield, boost: touch.boost,
+        stickX: touch.stickX,
+        stickY: touch.stickY,
       });
       const state = this.engine.getGameState();
       if (previousDistance !== state.distance && landscape) {
@@ -407,10 +460,9 @@ export class AppShell {
   }
 
   private resetInput(): void {
-    this.keyboardInput = NEUTRAL();
     this.consoleInput = NEUTRAL();
     this.resetConsoleControls?.();
-    this.engine.setInput(this.keyboardInput);
+    this.engine.setInput(this.consoleInput);
   }
 
   private togglePause(): void {
@@ -506,8 +558,11 @@ export class AppShell {
     if (this.currentScreen !== 'console' || this.bug || context?.currentMission !== missionId ||
         this.progress.isCompleted('wau-adventure', missionId)) return;
     localStorage.setItem('ilmuplay-go-unfixed-bug', missionId);
+    // Deterministic id: a reconnected Go re-opens the SAME bug so Studio keeps
+    // the student's saved draft (drafts are keyed by this id) instead of
+    // treating the mission as brand new.
     this.bug = {
-      id: globalThis.crypto.randomUUID?.() ?? Array.from(crypto.getRandomValues(new Uint8Array(16)), n => n.toString(16).padStart(2, '0')).join(''),
+      id: `wau-adventure:${missionId}`,
       mission: missionId,
       title: context.missionTitle,
       concept: context.programmingConcept,
@@ -569,79 +624,173 @@ export class AppShell {
     modal.setAttribute('aria-modal', 'true');
     modal.setAttribute('aria-label', 'Connect Studio');
     const card = this.el('div', 'ipg-card');
-    card.appendChild(this.el('div', 'ipg-title', 'Connect Studio'));
-    const close = this.el('button', 'ipg-btn', 'Back');
-    close.addEventListener('click', () => this.closeStudioPairing());
-    const previous = this.studio;
-    const status = this.el('div', 'ipg-bug-status');
-    status.setAttribute('role', 'status');
-    if (previous) {
-      card.appendChild(this.el('div', 'ipg-sub', `Paired with ${previous.baseUrl}. Keep Connected Studio open while you play.`));
-      const disconnect = this.el('button', 'ipg-btn accent', 'Disconnect');
-      disconnect.addEventListener('click', () => {
-        disconnect.setAttribute('disabled', '');
-        void previous.disconnect().catch(() => undefined).finally(() => {
-          if (this.studio === previous) this.forgetStudio();
-          if (this.studioModal === modal) {
-            this.closeStudioPairing(false);
-            this.showStudioPairing();
-          }
-        });
-      });
-      card.appendChild(this.el('div', 'ipg-row')).append(disconnect, close);
-    } else {
-      card.appendChild(this.el('div', 'ipg-sub', 'Open Connected Studio on your computer and create a code.'));
-      const form = document.createElement('form');
-      const field = (labelText: string, value: string) => {
-        const label = this.el('label', 'ipg-studio-label', labelText);
-        const input = document.createElement('input');
-        input.className = 'ipg-studio-input';
-        input.autocomplete = 'off';
-        input.spellcheck = false;
-        input.required = true;
-        input.value = value;
-        label.appendChild(input);
-        form.appendChild(label);
-        return input;
-      };
-      const code = field('6-character connection code', '');
-      code.autocapitalize = 'characters';
-      code.maxLength = 6;
-      code.pattern = '[A-HJ-NP-Za-hj-np-z2-9]{6}';
-      const address = field('Studio address', studioDefault);
-      address.inputMode = 'url';
-      const pair = this.el('button', 'ipg-btn accent', 'Pair with Studio') as HTMLButtonElement;
-      close.setAttribute('type', 'button');
-      const row = this.el('div', 'ipg-row');
-      row.append(pair, close);
-      form.append(row, status);
-      form.addEventListener('submit', (event) => {
-        event.preventDefault();
-        close.setAttribute('disabled', '');
-        pair.disabled = true;
-        status.textContent = 'Connecting…';
-        void StudioConnection.pair(address.value, code.value).then((connection) => {
-          this.studio = connection;
-          this.closeStudioPairing();
-          if (this.bug) this.startStudioPolling();
-          else if (!fromConsole) this.showLibrary();
-        }).catch((error: unknown) => {
-          status.textContent = error instanceof Error ? error.message : 'Could not connect.';
-        }).finally(() => { pair.disabled = false; close.removeAttribute('disabled'); });
-      });
-      card.appendChild(form);
-    }
     modal.appendChild(card);
     this.studioModal = modal;
     this.screens.get(this.currentScreen)?.setAttribute('inert', '');
     this.bugOverlay?.setAttribute('inert', '');
     this.root.appendChild(modal);
-    close.focus();
+
+    const trusted = StudioConnection.restoreTrusted();
+    if (trusted) {
+      this.showReconnecting(card, trusted, fromConsole);
+    } else {
+      this.showCodeEntry(card, fromConsole);
+    }
+  }
+
+  /** Try the saved trusted credential first — this is the normal startup path. */
+  private showReconnecting(card: HTMLElement, trusted: NonNullable<ReturnType<typeof StudioConnection.restoreTrusted>>, fromConsole: boolean): void {
+    card.appendChild(this.el('div', 'ipg-title', 'Reconnecting to Studio…'));
+    const status = this.el('div', 'ipg-bug-status', 'Looking for your Studio.');
+    status.setAttribute('role', 'status');
+    card.appendChild(status);
+    const spinner = this.el('div', 'ipg-pair-spinner');
+    card.appendChild(spinner);
+
+    let tries = 0;
+    const attempt = () => {
+      void StudioConnection.reconnect(trusted).then((connection) => {
+        if (this.studioModal !== modal()) return;
+        this.studio = connection;
+        this.startHeartbeat();
+        this.closeStudioPairing();
+        if (this.bug) this.startStudioPolling();
+        else if (!fromConsole) this.showLibrary();
+      }).catch((error: unknown) => {
+        if (this.studioModal !== modal()) return;
+        if (error instanceof StudioConnectionError && error.status === 403) {
+          // Pairing revoked or unknown: fall back to the six-digit screen.
+          this.showCodeEntry(card, fromConsole);
+          return;
+        }
+        tries += 1;
+        status.textContent = 'Can’t reach Studio yet. Trying again…';
+        // Exponential backoff, capped at 10 seconds.
+        setTimeout(attempt, Math.min(1000 * 2 ** Math.min(tries, 4), 10_000));
+      });
+    };
+    attempt();
+    function modal(): HTMLElement | null {
+      return card.closest('.ipg-modal');
+    }
+  }
+
+  /** Six-digit code entry: the only screen a student sees on first use. */
+  private showCodeEntry(card: HTMLElement, fromConsole: boolean): void {
+    card.innerHTML = '';
+    card.appendChild(this.el('div', 'ipg-title', 'Connect to ILMUplay Studio'));
+    card.appendChild(this.el('div', 'ipg-sub', 'Enter the 6-digit code shown on your laptop.'));
+
+    const digitsRow = this.el('div', 'ipg-code-row');
+    const boxes: HTMLElement[] = [];
+    for (let i = 0; i < 6; i += 1) {
+      const box = this.el('span', 'ipg-code-digit', '·');
+      box.setAttribute('aria-hidden', 'true');
+      digitsRow.appendChild(box);
+      boxes.push(box);
+    }
+    digitsRow.setAttribute('role', 'group');
+    digitsRow.setAttribute('aria-label', 'Six digit connection code');
+    card.appendChild(digitsRow);
+
+    const status = this.el('div', 'ipg-bug-status');
+    status.setAttribute('role', 'status');
+    card.appendChild(status);
+
+    const entered: string[] = [];
+    const submit = this.el('button', 'ipg-btn accent', 'Connect') as HTMLButtonElement;
+    submit.setAttribute('disabled', '');
+    const back = this.el('button', 'ipg-btn', 'Back');
+    back.addEventListener('click', () => this.closeStudioPairing());
+
+    const render = () => {
+      boxes.forEach((box, i) => {
+        box.textContent = entered[i] ?? '·';
+        box.classList.toggle('filled', i < entered.length);
+      });
+      submit.toggleAttribute('disabled', entered.length !== 6);
+    };
+    const press = (digit: string) => {
+      if (entered.length >= 6) return;
+      sound.uiClick();
+      entered.push(digit);
+      render();
+    };
+    const backspace = () => {
+      entered.pop();
+      render();
+    };
+    const clear = () => {
+      entered.length = 0;
+      render();
+    };
+
+    const keypad = this.el('div', 'ipg-keypad');
+    for (const digit of ['1', '2', '3', '4', '5', '6', '7', '8', '9']) {
+      const key = this.el('button', 'ipg-key', digit);
+      key.addEventListener('click', () => press(digit));
+      keypad.appendChild(key);
+    }
+    const del = this.el('button', 'ipg-key', '⌫');
+    del.setAttribute('aria-label', 'Delete last digit');
+    del.addEventListener('click', backspace);
+    const zero = this.el('button', 'ipg-key', '0');
+    zero.addEventListener('click', () => press('0'));
+    const clr = this.el('button', 'ipg-key', 'C');
+    clr.setAttribute('aria-label', 'Clear all digits');
+    clr.addEventListener('click', clear);
+    keypad.append(del, zero, clr);
+    card.appendChild(keypad);
+
+    const submitCode = () => {
+      if (entered.length !== 6) return;
+      submit.disabled = true;
+      keypad.setAttribute('inert', '');
+      status.textContent = 'Connecting…';
+      const trustedBase = StudioConnection.restoreTrusted()?.baseUrl;
+      const findStudio = trustedBase
+        ? Promise.resolve(trustedBase)
+        : discoverStudio((searched, total) => {
+          status.textContent = `Looking for Studio on this Wi-Fi… (${searched}/${total})`;
+        }).catch(() => null);
+      void Promise.resolve(findStudio).then((origin) => {
+        if (!origin) throw new StudioConnectionError('Can’t find Studio on this Wi-Fi. Make sure Connected Studio is open on your laptop.', 0);
+        status.textContent = 'Connecting…';
+        return StudioConnection.pair(origin, entered.join(''));
+      }).then((connection) => {
+        this.studio = connection;
+        this.startHeartbeat();
+        this.closeStudioPairing();
+        if (this.bug) this.startStudioPolling();
+        else if (!fromConsole) this.showLibrary();
+      }).catch((error: unknown) => {
+        keypad.removeAttribute('inert');
+        submit.disabled = false;
+        status.textContent = error instanceof Error ? error.message : 'Could not connect.';
+      });
+    };
+    submit.addEventListener('click', submitCode);
+    const keyHandler = (event: KeyboardEvent) => {
+      if (/^[0-9]$/.test(event.key)) { press(event.key); event.preventDefault(); }
+      else if (event.key === 'Backspace') { backspace(); event.preventDefault(); }
+      else if (event.key === 'Delete' || event.key === 'Escape') { clear(); event.preventDefault(); }
+      else if (event.key === 'Enter') { submitCode(); event.preventDefault(); }
+    };
+    window.addEventListener('keydown', keyHandler, { signal: this.lifetime.signal });
+    this.pairingCleanup = () => window.removeEventListener('keydown', keyHandler);
+
+    const row = this.el('div', 'ipg-row');
+    row.append(submit, back);
+    card.appendChild(row);
+    render();
+    submit.focus();
   }
 
   private closeStudioPairing(resume = true): void {
     this.studioModal?.remove();
     this.studioModal = null;
+    this.pairingCleanup?.();
+    this.pairingCleanup = null;
     this.bugOverlay?.removeAttribute('inert');
     if (this.bug) {
       this.bugConnect?.focus();
@@ -652,6 +801,8 @@ export class AppShell {
   }
 
   private forgetStudio(): void {
+    this.studioLink?.stop();
+    this.studioLink = null;
     this.studio = null;
     StudioConnection.forget();
     if (this.bug) this.startStudioPolling();
@@ -661,23 +812,29 @@ export class AppShell {
   private startStudioPolling(): void {
     if (this.bugPoll !== null) clearTimeout(this.bugPoll);
     const bug = this.bug;
-    const studio = this.studio;
     const status = this.bugStatus;
     if (!bug || !status || !this.bugConnect) return;
-    this.bugConnect.textContent = studio ? 'Studio Connection' : 'Connect Studio';
-    if (!studio) {
+    this.bugConnect.textContent = this.studio ? 'Studio Connection' : 'Connect Studio';
+    if (!this.studio) {
       status.textContent = 'Connect Go to Studio to unlock this flight.';
       return;
     }
-    let published = false;
+    let publishedWith: StudioConnection | null = null;
     let checked: { id: string; result: StudioResult } | undefined;
-    const active = () => this.bug === bug && this.studio === studio;
+    // The poll reads this.studio live each cycle: the link supervisor may
+    // rotate the connection (token refresh) mid-mission, and a captured
+    // stale object would 401 forever and stall the mission.
+    const active = () => this.bug === bug && this.studio !== null;
     const poll = async () => {
+      const studio = this.studio;
+      if (!studio) return;
       try {
-        if (!published) {
+        if (publishedWith !== studio) {
+          // First contact, or the session was re-established after a drop:
+          // the (new) server session needs the bug brief again.
           status.textContent = 'Sending this mission to Studio…';
           await studio.open(bug);
-          published = true;
+          publishedWith = studio;
           if (!active()) return;
         }
         const state = await studio.state();
@@ -715,15 +872,38 @@ export class AppShell {
           return;
         }
         if (error instanceof StudioConnectionError && error.status === 401) {
-          this.forgetStudio();
-          status.textContent = 'Studio session ended. Create a new connection code to continue.';
-          return;
+          // The session token went stale (e.g. Studio restarted). The link
+          // supervisor re-authenticates with the saved device credential;
+          // keep the mission open and keep polling until it recovers.
+          status.textContent = 'Reconnecting to Studio…';
+          this.studioLink?.requestRecovery();
+          await this.waitForLinkRecovery();
+          if (!active()) return;
+        } else {
+          // Transient Wi-Fi hiccups: keep the mission open and retry. The
+          // pairing is never dropped for a network failure.
+          status.textContent = 'Studio connection interrupted. Retrying…';
         }
-        status.textContent = 'Studio connection interrupted. Retrying…';
       }
       if (active()) this.bugPoll = setTimeout(() => { void poll(); }, 800);
     };
     void poll();
+  }
+
+  /**
+   * The bug poll asks the link supervisor to re-authenticate (it may already
+   * be doing so) and waits until the connection is usable again or the
+   * pairing turns out to be revoked.
+   */
+  private async waitForLinkRecovery(): Promise<void> {
+    const link = this.studioLink;
+    if (!link) return;
+    const deadline = Date.now() + 30_000;
+    while (Date.now() < deadline && this.studioLink === link) {
+      link.requestRecovery();
+      if (this.connectionPhase === 'connected' || this.connectionPhase === 'unpaired') return;
+      await new Promise((resolve) => setTimeout(resolve, 1000));
+    }
   }
 
   private clearBugOverlay(): void {
@@ -768,15 +948,9 @@ export class AppShell {
     }
 
     const row = this.el('div', 'ipg-row');
-    const replay = this.el('button', 'ipg-btn primary', 'Replay Repaired Game');
-    replay.addEventListener('click', () => {
-      screen.remove();
-      this.screens.delete('complete');
-      this.showScreen('console');
-      this.engine.resetGame();
-    });
-    row.appendChild(replay);
-    const nextBtn = this.el('button', 'ipg-btn accent', next ? 'Next Mission' : 'Library');
+    // Forward-first order: next mission (or library) leads, replaying the
+    // repaired flight is the last option.
+    const nextBtn = this.el('button', 'ipg-btn primary', next ? 'Next Mission' : 'Library');
     nextBtn.addEventListener('click', () => {
       screen.remove();
       this.screens.delete('complete');
@@ -787,6 +961,14 @@ export class AppShell {
       }
     });
     row.appendChild(nextBtn);
+    const replay = this.el('button', 'ipg-btn', 'Replay Repaired Game');
+    replay.addEventListener('click', () => {
+      screen.remove();
+      this.screens.delete('complete');
+      this.showScreen('console');
+      this.engine.resetGame();
+    });
+    row.appendChild(replay);
     card.appendChild(row);
     screen.appendChild(card);
     this.registerScreen('complete', screen);
@@ -796,22 +978,13 @@ export class AppShell {
   // -- lifecycle -----------------------------------------------------------------------------
 
   private bindGlobalKeys(): void {
-    const map: Record<string, string> = {
-      ArrowUp: 'up', ArrowDown: 'down', ArrowLeft: 'left', ArrowRight: 'right',
-      KeyW: 'up', KeyS: 'down', KeyA: 'left', KeyD: 'right',
-      KeyK: 'shield', KeyL: 'boost',
-    };
+    // ILMUplay Go is a touch console: gameplay input comes only from the
+    // on-screen joystick and A/B buttons. The keyboard is kept solely for
+    // accessibility (Escape pauses, Space/Enter activate focused buttons).
     window.addEventListener('keydown', (e) => {
-      const key = map[e.code];
-      if (key && this.currentScreen === 'console' && !this.bug && !this.studioModal) {
-        e.preventDefault();
-        this.keyboardInput = { ...this.keyboardInput, [key]: true } as InputState;
-      }
-    }, { signal: this.lifetime.signal });
-    window.addEventListener('keyup', (e) => {
-      const key = map[e.code];
-      if (key && this.currentScreen === 'console' && !this.bug && !this.studioModal) {
-        this.keyboardInput = { ...this.keyboardInput, [key]: false } as InputState;
+      if (e.key === 'Escape' && this.currentScreen === 'console') {
+        const status = this.engine.getGameState().status;
+        if (status === 'playing' || status === 'paused') this.togglePause();
       }
     }, { signal: this.lifetime.signal });
   }
@@ -827,15 +1000,8 @@ export class AppShell {
       }
     }, { signal: this.lifetime.signal });
     window.addEventListener('blur', () => {
-      // release held keys when the window itself loses focus
+      // release held touches when the window itself loses focus
       this.resetInput();
-    }, { signal: this.lifetime.signal });
-    window.addEventListener('keydown', (e) => {
-      // keyboard navigation: Escape pauses the game from the console
-      if (e.key === 'Escape' && this.currentScreen === 'console') {
-        const status = this.engine.getGameState().status;
-        if (status === 'playing' || status === 'paused') this.togglePause();
-      }
     }, { signal: this.lifetime.signal });
   }
 
@@ -860,6 +1026,8 @@ export class AppShell {
 
   destroy(): void {
     this.lifetime.abort();
+    this.studioLink?.stop();
+    this.studioLink = null;
     this.destroyPhaser();
     this.engine.destroyGame();
     this.root.innerHTML = '';
