@@ -1,0 +1,297 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>ILMU Mentor — Test Console</title>
+<style>
+  :root {
+    --bg: #0f1222; --panel: #181c33; --panel2: #1f2440; --border: #2d3357;
+    --text: #e8eaf6; --muted: #9aa1c7; --accent: #6c7bff; --accent2: #38bdf8;
+    --good: #34d399; --warn: #fbbf24; --bad: #f87171;
+  }
+  * { box-sizing: border-box; }
+  body {
+    margin: 0; font-family: 'Segoe UI', system-ui, sans-serif; background: var(--bg);
+    color: var(--text); display: grid; grid-template-columns: 380px 1fr; min-height: 100vh;
+  }
+  .sidebar { background: var(--panel); border-right: 1px solid var(--border); padding: 18px; overflow-y: auto; max-height: 100vh; position: sticky; top: 0; }
+  .main { display: flex; flex-direction: column; padding: 18px; gap: 14px; }
+  h1 { font-size: 20px; margin: 0 0 4px; }
+  h1 span { color: var(--accent2); }
+  .sub { color: var(--muted); font-size: 12px; margin-bottom: 16px; }
+  fieldset { border: 1px solid var(--border); border-radius: 10px; margin: 0 0 14px; padding: 12px; }
+  legend { font-size: 11px; text-transform: uppercase; letter-spacing: 1px; color: var(--accent2); padding: 0 6px; }
+  label { display: block; font-size: 12px; color: var(--muted); margin: 8px 0 3px; }
+  input, select, textarea, button {
+    font-family: inherit; width: 100%; background: var(--panel2); color: var(--text);
+    border: 1px solid var(--border); border-radius: 8px; padding: 8px 10px; font-size: 13px;
+  }
+  textarea { resize: vertical; }
+  .row { display: flex; gap: 8px; }
+  .row > * { flex: 1; }
+  .hint-buttons { display: grid; grid-template-columns: 1fr 1fr 1fr; gap: 8px; }
+  .hint-btn { cursor: pointer; font-weight: 600; transition: transform .05s; }
+  .hint-btn:hover { transform: translateY(-1px); }
+  .hint-btn.l1 { border-color: #2f9e6b; } .hint-btn.l2 { border-color: #b5892f; } .hint-btn.l3 { border-color: #c05555; }
+  .chat { flex: 1; background: var(--panel); border: 1px solid var(--border); border-radius: 12px; display: flex; flex-direction: column; min-height: 420px; }
+  .chat-log { flex: 1; overflow-y: auto; padding: 16px; display: flex; flex-direction: column; gap: 10px; }
+  .bubble { max-width: 82%; padding: 10px 14px; border-radius: 12px; font-size: 14px; line-height: 1.5; white-space: pre-wrap; }
+  .bubble.user { align-self: flex-end; background: var(--accent); color: white; border-bottom-right-radius: 3px; }
+  .bubble.mentor { align-self: flex-start; background: var(--panel2); border-bottom-left-radius: 3px; border: 1px solid var(--border); }
+  .bubble.mentor .meta { font-size: 11px; color: var(--muted); margin-top: 8px; border-top: 1px dashed var(--border); padding-top: 6px; }
+  .bubble.mentor .tag { display: inline-block; padding: 1px 8px; border-radius: 99px; font-size: 10px; font-weight: 600; margin-right: 6px; }
+  .tag.llm { background: #14343f; color: var(--accent2); }
+  .tag.fallback { background: #3f2d14; color: var(--warn); }
+  .tag.lvl { background: #1c2a52; color: var(--accent); }
+  .tag.concept { background: #143f2a; color: var(--good); }
+  .tag.action { background: #3f1439; color: #f0abfc; }
+  .chat-input { display: flex; gap: 8px; padding: 12px; border-top: 1px solid var(--border); }
+  .chat-input button { width: 90px; cursor: pointer; font-weight: 600; background: var(--accent); border: none; }
+  .chat-input button:disabled { opacity: .5; cursor: wait; }
+  .status-bar { font-size: 12px; color: var(--muted); display: flex; gap: 14px; align-items: center; }
+  .dot { width: 9px; height: 9px; border-radius: 50%; display: inline-block; margin-right: 4px; }
+  .dot.ok { background: var(--good); } .dot.warn { background: var(--warn); } .dot.bad { background: var(--bad); }
+  .retrieval pre { background: var(--bg); border: 1px solid var(--border); border-radius: 8px; padding: 8px; font-size: 11px; overflow-x: auto; max-height: 180px; overflow-y: auto; }
+  .code-area { font-family: 'Cascadia Code', Consolas, monospace; font-size: 12px; }
+  .small { font-size: 11px; color: var(--muted); }
+  .actions-top { display: flex; gap: 8px; align-items: center; }
+  button.secondary { background: var(--panel2); cursor: pointer; font-size: 12px; width: auto; padding: 6px 12px; }
+</style>
+</head>
+<body>
+  <aside class="sidebar">
+    <h1>ILMU <span>Mentor</span> — Test Console</h1>
+    <div class="sub">Standalone AI tutor testing interface. Not the ILMUplay game frontend.</div>
+
+    <fieldset>
+      <legend>Student</legend>
+      <label>Age group</label>
+      <select id="ageGroup">
+        <option value="9-11">9–11 (beginner)</option>
+        <option value="12-15" selected>12–15 (advanced)</option>
+      </select>
+      <label>Language</label>
+      <select id="language">
+        <option value="en" selected>English</option>
+        <option value="ms">Bahasa Melayu</option>
+      </select>
+    </fieldset>
+
+    <fieldset>
+      <legend>Game context</legend>
+      <label>Game name</label>
+      <input id="gameName" value="Star Collector">
+      <label>Mission</label>
+      <input id="mission" value="Collect 10 stars to win">
+      <label>Programming concept</label>
+      <select id="concept">
+        <option value="" selected>(auto — detected from question)</option>
+        <option>Variables</option><option>Data Types</option><option>Operators</option>
+        <option>Conditions</option><option>Loops</option><option>Functions</option>
+        <option>Events</option><option>Coordinates</option><option>Collision Detection</option>
+        <option>Game Logic</option><option>Debugging Techniques</option><option>JavaScript Fundamentals</option>
+        <option>Common Programming Mistakes</option>
+      </select>
+      <label>Expected behaviour</label>
+      <textarea id="expected" rows="2">Collecting a star adds 10 points to the score</textarea>
+      <label>Actual behaviour (bug)</label>
+      <textarea id="actual" rows="2">Score shows NaN after collecting the first star</textarea>
+    </fieldset>
+
+    <fieldset>
+      <legend>Student's code</legend>
+      <textarea id="code" class="code-area" rows="8">let playerName = "Ali";
+
+function collectStar() {
+  score += 10;
+}
+
+collectStar();</textarea>
+    </fieldset>
+
+    <fieldset>
+      <legend>Progressive hints</legend>
+      <div class="hint-buttons">
+        <button class="hint-btn l1" onclick="requestHint(1)">Level 1<br><span class="small">Small hint</span></button>
+        <button class="hint-btn l2" onclick="requestHint(2)">Level 2<br><span class="small">Guided</span></button>
+        <button class="hint-btn l3" onclick="requestHint(3)">Level 3<br><span class="small">Detailed</span></button>
+      </div>
+      <label style="margin-top:12px">Actions</label>
+      <div class="row">
+        <button class="secondary" onclick="requestAnalyze()">Analyze code</button>
+        <button class="secondary" onclick="clearChat()">Clear chat</button>
+      </div>
+    </fieldset>
+  </aside>
+
+  <main class="main">
+    <div class="status-bar" id="statusBar">checking health…</div>
+    <div class="chat">
+      <div class="chat-log" id="chatLog"></div>
+      <div class="chat-input">
+        <input id="question" placeholder="Ask ILMU Mentor about your bug…" onkeydown="if(event.key==='Enter')sendChat()">
+        <button id="sendBtn" onclick="sendChat()">Send</button>
+      </div>
+    </div>
+  </main>
+
+<script>
+const API = "";
+const chatLog = document.getElementById("chatLog");
+let lastResponse = null;
+// conversation memory sent to the backend so follow-ups build on the dialogue
+let conversation = [];
+
+function rememberTurn(role, content) {
+  const apiRole = role === "user" ? "student" : "mentor";
+  conversation.push({ role: apiRole, content: String(content).slice(0, 4000) });
+  if (conversation.length > 40) conversation = conversation.slice(-40);
+}
+
+function addBubble(role, text, metaHTML) {
+  const div = document.createElement("div");
+  div.className = "bubble " + role;
+  div.textContent = text;
+  if (metaHTML) {
+    const meta = document.createElement("div");
+    meta.className = "meta";
+    meta.innerHTML = metaHTML;
+    div.appendChild(meta);
+  }
+  chatLog.appendChild(div);
+  chatLog.scrollTop = chatLog.scrollHeight;
+  return div;
+}
+
+function contextPayload() {
+  return {
+    student: { age_group: document.getElementById("ageGroup").value,
+               language: document.getElementById("language").value },
+    game_context: {
+      game_name: document.getElementById("gameName").value,
+      mission: document.getElementById("mission").value,
+      programming_concept: document.getElementById("concept").value || null,
+      expected_behaviour: document.getElementById("expected").value,
+      actual_behaviour: document.getElementById("actual").value
+    },
+    code: document.getElementById("code").value || null
+  };
+}
+
+function previousHints() {
+  return window.__hints || [];
+}
+
+function escapeHtml(s) {
+  return String(s ?? "").replace(/[&<>"']/g, c => ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
+}
+
+function metaFor(resp) {
+  let tags = "";
+  if (resp.concept) tags += `<span class="tag concept">${escapeHtml(resp.concept)}</span>`;
+  if (resp.hint_level) tags += `<span class="tag lvl">hint L${resp.hint_level}</span>`;
+  tags += resp.generated_by === "llm"
+    ? `<span class="tag llm">LLM</span>`
+    : `<span class="tag fallback">retrieval-only mode</span>`;
+  let html = tags;
+  if (resp.suggested_action) html += `<br><span class="tag action">try:</span> ${escapeHtml(resp.suggested_action)}`;
+  if (resp.retrieval && resp.retrieval.chunks && resp.retrieval.chunks.length) {
+    const list = resp.retrieval.chunks.map(c =>
+      `${c.concept} — ${c.title} (${c.source_doc}, sim ${c.similarity.toFixed(2)})`).join("\n");
+    html += `<br><details class="retrieval"><summary class="small" style="cursor:pointer">retrieved knowledge (${resp.retrieval.chunks.length} chunks)</summary><pre>${escapeHtml(list)}</pre></details>`;
+  }
+  return html;
+}
+
+async function postJSON(url, body) {
+  const res = await fetch(API + url, {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify(body)
+  });
+  const data = await res.json();
+  if (!res.ok) throw new Error(data.detail || res.statusText);
+  return data;
+}
+
+function setBusy(busy) { document.getElementById("sendBtn").disabled = busy; }
+
+async function sendChat() {
+  const q = document.getElementById("question").value.trim();
+  if (!q) return;
+  addBubble("user", q);
+  rememberTurn("user", q);
+  document.getElementById("question").value = "";
+  setBusy(true);
+  try {
+    const resp = await postJSON("/api/mentor/chat", { ...contextPayload(), question: q, previous_hints: previousHints(), conversation_history: conversation.slice(0, -1) });
+    lastResponse = resp;
+    rememberTurn("mentor", resp.message);
+    if (resp.hint_level) window.__hints = [...previousHints(), resp.message];
+    addBubble("mentor", resp.message, metaFor(resp));
+  } catch (e) {
+    addBubble("mentor", "Error: " + e.message);
+  } finally { setBusy(false); }
+}
+
+async function requestHint(level) {
+  setBusy(true);
+  const label = `Hint level ${level}, please!`;
+  addBubble("user", label);
+  rememberTurn("user", label);
+  try {
+    const resp = await postJSON("/api/mentor/hint", { ...contextPayload(), hint_level: level, previous_hints: previousHints() });
+    lastResponse = resp;
+    window.__hints = [...previousHints(), resp.message];
+    rememberTurn("mentor", resp.message);
+    addBubble("mentor", resp.message, metaFor(resp));
+  } catch (e) {
+    addBubble("mentor", "Error: " + e.message);
+  } finally { setBusy(false); }
+}
+
+async function requestAnalyze() {
+  setBusy(true);
+  addBubble("user", "Can you analyse my code?");
+  try {
+    const resp = await postJSON("/api/mentor/analyze", contextPayload());
+    lastResponse = resp;
+    addBubble("mentor", resp.message, metaFor(resp));
+  } catch (e) {
+    addBubble("mentor", "Error: " + e.message);
+  } finally { setBusy(false); }
+}
+
+function clearChat() {
+  chatLog.innerHTML = "";
+  window.__hints = [];
+  conversation = [];
+  addBubble("mentor", "Chat cleared. Ask me anything about your bug!");
+}
+
+async function checkHealth() {
+  const bar = document.getElementById("statusBar");
+  try {
+    const res = await fetch("/api/health");
+    const h = await res.json();
+    let parts = [];
+    parts.push(h.status === "ok"
+      ? `<span><span class="dot ok"></span>service up</span>`
+      : `<span><span class="dot bad"></span>degraded</span>`);
+    parts.push(h.llm_connected
+      ? `<span><span class="dot ok"></span>LLM connected</span>`
+      : `<span><span class="dot warn"></span>no LLM key — retrieval-only fallback</span>`);
+    parts.push(`<span>${h.knowledge_chunks} KB chunks</span>`);
+    parts.push(`<span>${h.embedding_provider}</span>`);
+    bar.innerHTML = parts.join("");
+  } catch (e) {
+    bar.innerHTML = `<span><span class="dot bad"></span>API unreachable: ${escapeHtml(e.message)}</span>`;
+  }
+}
+
+addBubble("mentor", "Hi! I'm ILMU Mentor 🤖 Set your age group, language and game context on the left, then ask me about your bug or request a hint.");
+checkHealth();
+</script>
+</body>
+</html>
