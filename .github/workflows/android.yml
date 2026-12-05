@@ -50,6 +50,7 @@ jobs:
         run: |
           npm ci
           npm run android:sync
+          chmod +x android/gradlew
           cd android
           ./gradlew --no-daemon assembleDebug
       - uses: actions/upload-artifact@v4
