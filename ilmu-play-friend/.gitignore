@@ -9,3 +9,6 @@ ios/DerivedData/
 
 # local pairing device credentials
 studio/.data/
+
+# mentor backend local secrets (API keys)
+studio/ilmu-mentor/.env
