@@ -22,7 +22,14 @@ describe('ILMUplayGameEngine facade', () => {
   });
 
   it('emits typed events: start, score, life lost, game over', () => {
-    const engine = engineWithProgress();
+    const store = new ProgressStore(new MemoryBackend());
+    store.completeMission('wau-adventure', 'm1', {
+      version: 1,
+      format: 'text',
+      text: 'function applyVerticalMove(up, down, speed) { let dy = 0; if (up) { dy = -speed; } if (down) { dy = speed; } return dy; }',
+      ast: null,
+    }, 100);
+    const engine = new ILMUplayGameEngine({ progressStore: store });
     const started = vi.fn();
     const scoreChanged = vi.fn();
     const lifeLost = vi.fn();
@@ -31,7 +38,7 @@ describe('ILMUplayGameEngine facade', () => {
     engine.on('lifeLost', lifeLost);
     engine.on('gameOver', vi.fn());
 
-    engine.loadMission('m1');
+    engine.loadMission('m2');
     // fixed code so scoring works (the default program is intentionally buggy)
     engine.applyStudentCode('function onCoinCollected(score) { score += 1; return score; }');
     engine.startGame();
@@ -46,17 +53,16 @@ describe('ILMUplayGameEngine facade', () => {
     expect(lifeLost).not.toHaveBeenCalled();
   });
 
-  it('bugDiscovered fires when the buggy program misses a score', () => {
+  it('bugDiscovered fires when the buggy program moves the wrong way on m1', () => {
     const engine = engineWithProgress();
     const bug = vi.fn();
     engine.on('bugDiscovered', bug);
     engine.loadMission('m1'); // buggy program by default
     engine.startGame();
-    const state = engine.getGameState();
-    state.coins.push({ id: 1, x: state.kite.x, y: state.kite.y, collected: false, spin: 0 });
+    engine.setInput({ up: true });
     engine.step();
     expect(bug).toHaveBeenCalledWith(
-      expect.objectContaining({ missionId: 'm1', reason: expect.stringContaining('score') }),
+      expect.objectContaining({ missionId: 'm1', reason: expect.stringContaining('UP') }),
     );
   });
 
@@ -70,9 +76,11 @@ describe('ILMUplayGameEngine facade', () => {
     engine.startGame();
 
     const apply = engine.applyStudentCode(`
-      function onCoinCollected(score) {
-        score = score + 1;
-        return score;
+      function applyVerticalMove(up, down, speed) {
+        let dy = 0;
+        if (up) { dy = -speed; }
+        if (down) { dy = speed; }
+        return dy;
       }
     `);
     expect(apply.ok).toBe(true);
@@ -100,8 +108,15 @@ describe('ILMUplayGameEngine facade', () => {
   });
 
   it('applyProgram accepts a pre-parsed program (Blockly path)', () => {
-    const engine = engineWithProgress();
-    engine.loadMission('m1');
+    const store = new ProgressStore(new MemoryBackend());
+    store.completeMission('wau-adventure', 'm1', {
+      version: 1,
+      format: 'text',
+      text: 'function applyVerticalMove(up, down, speed) { let dy = 0; if (up) { dy = -speed; } if (down) { dy = speed; } return dy; }',
+      ast: null,
+    }, 100);
+    const engine = new ILMUplayGameEngine({ progressStore: store });
+    engine.loadMission('m2');
     const program = {
       kind: 'Program' as const,
       functions: [
@@ -136,9 +151,34 @@ describe('ILMUplayGameEngine facade', () => {
     expect(context).not.toBeNull();
     expect(context!.currentGame).toBe('wau-adventure');
     expect(context!.currentMission).toBe('m1');
-    expect(context!.programmingConcept).toContain('Variables');
-    expect(context!.studentCode).toContain('onCoinCollected');
+    expect(context!.programmingConcept).toContain('movement');
+    expect(context!.studentCode).toContain('applyVerticalMove');
     expect(context!.expectedBehaviour).toBeTruthy();
+  });
+
+  it('uncompleted missions stay buggy so only solved mechanics work', () => {
+    const store = new ProgressStore(new MemoryBackend());
+    const engine = new ILMUplayGameEngine({ progressStore: store });
+    engine.loadMission('m1');
+    // Fix m1 (movement), leave m2 (score), m3 (collision), m4 (wave), m5 (shield) unsolved.
+    engine.applyStudentCode(
+      'function applyVerticalMove(up, down, speed) { let dy = 0; if (up) { dy = -speed; } if (down) { dy = speed; } return dy; }',
+    );
+    expect(engine.validateSolution()?.passed).toBe(true);
+
+    engine.startGame();
+    const state = engine.getGameState();
+    // m4 (unsolved): only 1 obstacle spawned
+    expect(state.obstacles).toHaveLength(1);
+    // m1 (solved): UP moves kite up
+    const y0 = state.kite.y;
+    engine.setInput({ up: true });
+    engine.step();
+    expect(state.kite.y).toBeLessThan(y0);
+    // m2 (unsolved): collecting a coin keeps score at 0
+    state.coins.push({ id: 99, x: state.kite.x, y: state.kite.y, collected: false, spin: 0 });
+    engine.step();
+    expect(state.score).toBe(0);
   });
 
   it('pause and resume work; step is ignored while paused', () => {
@@ -182,9 +222,9 @@ describe('MockHintProvider (temporary, clearly labelled)', () => {
     const provider = new MockHintProvider();
     const hint1 = await provider.getHint({ missionContext: context, level: 1 });
     expect(hint1.source).toBe('mock');
-    expect(hint1.text).toContain('variable');
+    expect(hint1.text).toContain('y = 0');
     const hint3 = await provider.getHint({ missionContext: context, level: 3 });
-    expect(hint3.text).toContain('score += 1');
+    expect(hint3.text).toContain('-speed');
   });
 
   it('all five missions have three hint levels', () => {

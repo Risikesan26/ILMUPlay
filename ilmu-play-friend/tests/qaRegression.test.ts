@@ -32,19 +32,12 @@ describe('QA defect: student code crashes the live game loop', () => {
     engine.loadMission('m1');
     // broken code applied successfully at parse time; the loop explodes at runtime
     engine.applyStudentCode(
-      'function onCoinCollected(score) { while (true) { } return score; }',
+      'function applyVerticalMove(up, down, speed) { while (true) { } return 0; }',
     );
     engine.startGame();
 
     const programError = vi.fn();
     engine.on('programError', programError);
-
-    // force a coin collection to invoke the seam: the engine's coin tick
-    // triggers onCoinCollected when a coin touches the kite
-    const state = engine.getGameState();
-    state.coins.push({
-      id: 999, x: state.kite.x, y: state.kite.y, collected: false, spin: 0,
-    });
 
     // must not throw; the loop is contained
     expect(() => engine.step()).not.toThrow();
@@ -58,12 +51,8 @@ describe('QA defect: student code crashes the live game loop', () => {
   it('runtime errors (unknown variable) are contained and reported', () => {
     const engine = new ILMUplayGameEngine({ progressStore: new ProgressStore(new MemoryBackend()) });
     engine.loadMission('m1');
-    engine.applyStudentCode('function onCoinCollected(score) { return mysteryVariable; }');
+    engine.applyStudentCode('function applyVerticalMove(up, down, speed) { return mysteryVariable; }');
     engine.startGame();
-    const state = engine.getGameState();
-    state.coins.push({
-      id: 999, x: state.kite.x, y: state.kite.y, collected: false, spin: 0,
-    });
     expect(() => engine.step()).not.toThrow();
     expect(engine.getGameState().status).toBe('paused');
   });
@@ -261,18 +250,18 @@ describe('QA defect: mission 5 shield expiry validated for only 3 frames', () =>
   });
 });
 
-describe('QA defect: mission 2 reversed movement not auto-discovered', () => {
-  it('pressing UP with the buggy program fires the m2 bug event', () => {
-    const program = parseProgram(mission('m2').initialProgram);
+describe('QA defect: mission 1 reversed movement not auto-discovered', () => {
+  it('pressing UP with the buggy program fires the m1 bug event', () => {
+    const program = parseProgram(mission('m1').initialProgram);
     const hooks = createProgramHooks(program, { missionSeamFunctions: ['applyVerticalMove'] });
     const state = createGameState();
     state.status = 'playing';
     tick(state, input({ up: true }), hooks);
-    expect(state.events.some((e) => e.type === 'bugTriggered' && e.missionId === 'm2')).toBe(true);
+    expect(state.events.some((e) => e.type === 'bugTriggered' && e.missionId === 'm1')).toBe(true);
   });
 
   it('correct movement never fires the bug event', () => {
-    const program = parseProgram(mission('m2').referenceSolution);
+    const program = parseProgram(mission('m1').referenceSolution);
     const hooks = createProgramHooks(program, { missionSeamFunctions: ['applyVerticalMove'] });
     const state = createGameState();
     state.status = 'playing';
@@ -316,12 +305,17 @@ describe('QA defect: mission progression and transactional loading', () => {
     engine.loadMission('m2');
     engine.startGame();
 
-    // m1's seam (onCoinCollected) must use the STUDENT's program, not the
+    // m2's seam (onCoinCollected) must use the STUDENT's program, not the
     // engine reference: the distinction is invisible for score+1, so use a
     // distinctive student program (score += 3) and check the live score.
     const store2 = new ProgressStore(new MemoryBackend());
     store2.completeMission(
       'wau-adventure', 'm1',
+      makeProgramRecord(mission('m1').referenceSolution, null, 'text'),
+      1000,
+    );
+    store2.completeMission(
+      'wau-adventure', 'm2',
       makeProgramRecord(
         'function onCoinCollected(score) { score += 3; return score; }',
         null, 'text',
@@ -329,7 +323,7 @@ describe('QA defect: mission progression and transactional loading', () => {
       1000,
     );
     const engine2 = new ILMUplayGameEngine({ progressStore: store2 });
-    engine2.loadMission('m2');
+    engine2.loadMission('m3');
     engine2.startGame();
     const state = engine2.getGameState();
     state.coins.push({
@@ -370,11 +364,16 @@ describe('QA defect: Free Flight retains mission context', () => {
     const store = new ProgressStore(new MemoryBackend());
     store.completeMission(
       'wau-adventure', 'm1',
+      makeProgramRecord(mission('m1').referenceSolution, null, 'text'),
+      1000,
+    );
+    store.completeMission(
+      'wau-adventure', 'm2',
       makeProgramRecord('function onCoinCollected(score) { score += 3; return score; }', null, 'text'),
       1000,
     );
     const engine = new ILMUplayGameEngine({ progressStore: store });
-    engine.loadMission('m1');
+    engine.loadMission('m2');
     expect(engine.getMissionContext()).not.toBeNull();
 
     engine.clearMission(); // free flight
@@ -396,7 +395,7 @@ describe('QA defect: AST/text persistence round-trip', () => {
     const store = new ProgressStore(new MemoryBackend());
     const engine = new ILMUplayGameEngine({ progressStore: store });
     engine.loadMission('m1');
-    const source = 'function onCoinCollected(score) { score = score + 1; return score; }';
+    const source = 'function applyVerticalMove(up, down, speed) { let dy = 0; if (up) { dy = -speed; } if (down) { dy = speed; } return dy; }';
     engine.applyStudentCode(source);
     const result = engine.validateSolution(source);
     expect(result?.passed).toBe(true);
@@ -435,7 +434,7 @@ describe('QA defect: AST/text persistence round-trip', () => {
   });
 
   it('text and AST representations validate identically', () => {
-    const source = 'function onCoinCollected(score) { score += 1; return score; }';
+    const source = 'function applyVerticalMove(up, down, speed) { let dy = 0; if (up) { dy = -speed; } if (down) { dy = speed; } return dy; }';
     const program = parseProgram(source);
     const viaText = validateSolution(mission('m1'), source);
     const viaAst = validateSolution(mission('m1'), program);
@@ -449,10 +448,10 @@ describe('QA defect: mission transitions leave stale AI context', () => {
     const store = new ProgressStore(new MemoryBackend());
     const engine = new ILMUplayGameEngine({ progressStore: store });
     store.completeMission('wau-adventure', 'm1',
-      makeProgramRecord('function onCoinCollected(score) { score += 1; return score; }', null, 'text'), 1);
+      makeProgramRecord(mission('m1').referenceSolution, null, 'text'), 1);
     engine.loadMission('m1');
     // produce a failing validation on m1
-    engine.applyStudentCode('function onCoinCollected(score) { score += 9; return score; }');
+    engine.applyStudentCode('function applyVerticalMove(up, down, speed) { return 0; }');
     engine.validateSolution();
     const failing = engine.getMissionContext();
     expect(failing?.validationFailures.length).toBeGreaterThan(0);

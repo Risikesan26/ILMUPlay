@@ -105,75 +105,8 @@ export const MISSIONS: Mission[] = [
   {
     missionId: 'm1',
     gameId: 'wau-adventure',
-    title: 'The Missing Score',
-    difficulty: 1,
-    programmingConcept: 'Variables and assignment',
-    learningObjective:
-      'Understand how variables store information and how their values change.',
-    bugDescription:
-      'The player collects coins, but the score does not increase.',
-    expectedBehaviour:
-      'Collecting a coin adds 1 to the score. Collecting three coins adds 3.',
-    observedBehaviour:
-      'You collected a coin, but the score stayed the same.',
-    initialProgram: `// Runs every time the kite touches a coin.
-// score holds the points collected so far.
-function onCoinCollected(score) {
-  score += 0;
-  return score;
-}`,
-    referenceSolution: `function onCoinCollected(score) {
-  score += 1;
-  return score;
-}`,
-    seamFunction: 'onCoinCollected',
-    validationScenarios: [
-      {
-        name: 'one coin adds one point',
-        description: 'Collecting a single coin increases the score by 1.',
-        input: { run: { moveKiteTo: { x: 480, y: 270 }, placeCoins: [{ x: 490, y: 270 }], frames: 5 } },
-        expect: { scoreDelta: 1, events: ['coinCollected'] },
-      },
-      {
-        name: 'three coins add three points',
-        description: 'Collecting three coins increases the score by 3.',
-        input: {
-          run: {
-            moveKiteTo: { x: 460, y: 270 },
-            placeCoins: [
-              { x: 470, y: 270 },
-              { x: 490, y: 270 },
-              { x: 510, y: 270 },
-            ],
-            input: { right: true },
-            frames: 8,
-          },
-        },
-        expect: { scoreDelta: 3, events: ['coinCollected'] },
-      },
-      {
-        name: 'missing a coin keeps the score',
-        description: 'A coin flying past without being touched changes nothing.',
-        input: { run: { moveKiteTo: { x: 100, y: 100 }, placeCoins: [{ x: 900, y: 450 }], frames: 60 } },
-        expect: { scoreDelta: 0, notEvents: ['coinCollected'] },
-      },
-    ],
-    hints: [
-      { level: 1, text: 'A variable is like a box that remembers a value. Every coin should put something into the score box.' },
-      { level: 2, text: 'Look closely at the line "score += 0;". Adding zero never changes a number. What could you add instead?' },
-      { level: 3, text: 'Try changing "score += 0;" so the score grows by one each time: "score += 1;".' },
-    ],
-    unlockCondition: {},
-    completionExplanation:
-      'The repaired function adds one point to the current score for every coin. A variable keeps track of that total between coins.',
-    discoveryNotification:
-      'Something strange happened! You collected a coin, but your score did not change.',
-  },
-  {
-    missionId: 'm2',
-    gameId: 'wau-adventure',
     title: 'The Confused Kite',
-    difficulty: 2,
+    difficulty: 1,
     programmingConcept: 'Arithmetic operators and directional movement',
     learningObjective:
       'Understand positive and negative movement in a screen coordinate system.',
@@ -184,15 +117,27 @@ function onCoinCollected(score) {
     observedBehaviour:
       'The kite moves the opposite way from the direction you press.',
     initialProgram: `// Runs every frame to decide vertical movement.
-// input.up and input.down are true/false.
+// up and down are true when those buttons are pressed.
 function applyVerticalMove(up, down, speed) {
   let dy = 0;
+  let maxStep = speed;
+
+  if (maxStep < 0) {
+    maxStep = 0;
+  }
+
+  // Pressing both up and down at once cancels out movement.
+  if (up && down) {
+    return 0;
+  }
+
   if (up) {
     dy = speed;
   }
   if (down) {
     dy = -speed;
   }
+
   return dy;
 }`,
     referenceSolution: `function applyVerticalMove(up, down, speed) {
@@ -255,11 +200,86 @@ function applyVerticalMove(up, down, speed) {
       { level: 2, text: 'Compare the "if (up)" and "if (down)" blocks. They set dy, the change in height. Which sign moves toward the top?' },
       { level: 3, text: 'In the "if (up)" block, try setting dy to -speed. In the "if (down)" block, try setting dy to speed.' },
     ],
-    unlockCondition: { requiresMissionCompleted: 'm1' },
+    unlockCondition: {},
     completionExplanation:
       'Screens measure y downwards. A negative change moves the kite up, and a positive change moves it down.',
     discoveryNotification:
       'Something strange happened! Pressing UP made the kite fly down.',
+  },
+  {
+    missionId: 'm2',
+    gameId: 'wau-adventure',
+    title: 'The Missing Score',
+    difficulty: 2,
+    programmingConcept: 'Variables and assignment',
+    learningObjective:
+      'Understand how variables store information and how their values change.',
+    bugDescription:
+      'The player collects coins, but the score does not increase.',
+    expectedBehaviour:
+      'Collecting a coin adds 1 to the score. Collecting three coins adds 3.',
+    observedBehaviour:
+      'You collected a coin, but the score stayed the same.',
+    initialProgram: `// Runs every time the kite touches a coin.
+// score holds the points collected so far.
+function onCoinCollected(score) {
+  let startingScore = score;
+  if (startingScore < 0) {
+    score = 0;
+  }
+
+  // Update the player's coin score when a coin is picked up.
+  score += 0;
+
+  let updatedScore = score;
+  return updatedScore;
+}`,
+    referenceSolution: `function onCoinCollected(score) {
+  score += 1;
+  return score;
+}`,
+    seamFunction: 'onCoinCollected',
+    validationScenarios: [
+      {
+        name: 'one coin adds one point',
+        description: 'Collecting a single coin increases the score by 1.',
+        input: { run: { moveKiteTo: { x: 480, y: 270 }, placeCoins: [{ x: 490, y: 270 }], frames: 5 } },
+        expect: { scoreDelta: 1, events: ['coinCollected'] },
+      },
+      {
+        name: 'three coins add three points',
+        description: 'Collecting three coins increases the score by 3.',
+        input: {
+          run: {
+            moveKiteTo: { x: 460, y: 270 },
+            placeCoins: [
+              { x: 470, y: 270 },
+              { x: 490, y: 270 },
+              { x: 510, y: 270 },
+            ],
+            input: { right: true },
+            frames: 8,
+          },
+        },
+        expect: { scoreDelta: 3, events: ['coinCollected'] },
+      },
+      {
+        name: 'missing a coin keeps the score',
+        description: 'A coin flying past without being touched changes nothing.',
+        input: { run: { moveKiteTo: { x: 100, y: 100 }, placeCoins: [{ x: 900, y: 450 }], frames: 60 } },
+        expect: { scoreDelta: 0, notEvents: ['coinCollected'] },
+      },
+    ],
+    hints: [
+      { level: 1, text: 'A variable is like a box that remembers a value. Every coin should put something into the score box.' },
+      { level: 2, text: 'Look closely at the line "score += 0;". Adding zero never changes a number. What could you add instead?' },
+      { level: 3, text: 'Try changing "score += 0;" so the score grows by one each time: "score += 1;".' },
+    ],
+    unlockCondition: { requiresMissionCompleted: 'm1' },
+    completionExplanation:
+      'The repaired function adds one point to the current score for every coin. A variable keeps track of that total between coins.',
+    discoveryNotification:
+      'Something strange happened! You collected a coin, but your score did not change.',
   },
   {
     missionId: 'm3',
@@ -278,7 +298,14 @@ function applyVerticalMove(up, down, speed) {
 // isColliding: is the kite touching it right now?
 // shielded: is the shield protecting the kite?
 function shouldLoseLife(isColliding, shielded) {
+  let hitDetected = false;
+  let canTakeDamage = !shielded;
+
   if (!isColliding) {
+    hitDetected = true;
+  }
+
+  if (hitDetected && canTakeDamage) {
     return true;
   }
   return false;
@@ -395,12 +422,17 @@ function shouldLoseLife(isColliding, shielded) {
     expectedBehaviour: 'Exactly five obstacles appear in the opening wave.',
     observedBehaviour: 'The sky feels empty — only one obstacle shows up.',
     initialProgram: `// Runs once when the game starts.
-// Each loop pass places one obstacle.
+// Each loop pass places one obstacle in the sky.
 function spawnWaveObstacles() {
-  for (let i = 0; i < 1; i++) {
+  let spawnedCount = 0;
+  let firstSlot = 0;
+
+  for (let i = firstSlot; i < 1; i++) {
     spawnObstacle(i);
+    spawnedCount += 1;
   }
-  return 0;
+
+  return spawnedCount;
 }`,
     referenceSolution: `function spawnWaveObstacles() {
   for (let i = 0; i < 5; i++) {
@@ -464,6 +496,14 @@ function spawnWaveObstacles() {
     initialProgram: `// The engine asks this before every collision.
 // shieldActive: is the shield glowing right now?
 function canBlockDamage(shieldActive) {
+  let shieldReady = shieldActive;
+  let blockDamage = false;
+
+  if (shieldReady) {
+    blockDamage = true;
+  }
+
+  // Bug: this ignores blockDamage and always returns false.
   return false;
 }`,
     referenceSolution: `function canBlockDamage(shieldActive) {

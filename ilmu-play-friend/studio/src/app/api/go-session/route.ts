@@ -410,6 +410,7 @@ export async function POST(request: Request) {
         result: session.result,
         pending: Boolean(session.draft),
         ...(isStudioToken && device ? { device: publicDevice(device) } : {}),
+        ...(isStudioToken && !session.phone ? { codeExpiresIn: Math.max(0, session.codeExpires - now) } : {}),
         ...(!isStudioToken && { draft: session.draft }),
         ...(!isStudioToken && { learningEvents: events }),
       });

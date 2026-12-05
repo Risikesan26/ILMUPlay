@@ -18,18 +18,18 @@ import { MISSIONS } from '../src/missions/missions';
 import { parseProgram } from '../src/runtime/parser';
 import { deserializeProgram, serializeProgram } from '../src/runtime/ast';
 
-/** m1 student AST: "score = score + 1" — a valid ALTERNATIVE form that is
- * textually distinct from the reference (proves the student's program, not
- * the built-in, is driving) while still passing validation (+1 per coin). */
-function m1AstPlus3() {
-  return parseProgram('function onCoinCollected(score) { score = score + 1; return score; }');
-}
-
-/** m2 student AST: correct vertical movement. */
-function m2AstCorrect() {
+/** m1 student AST: correct vertical movement. */
+function m1AstMovement() {
   return parseProgram(
     'function applyVerticalMove(up, down, speed) { let dy = 0; if (up) { dy = -speed; } if (down) { dy = speed; } return dy; }',
   );
+}
+
+/** m2 student AST: "score = score + 1" — a valid ALTERNATIVE form that is
+ * textually distinct from the reference (proves the student's program, not
+ * the built-in, is driving) while still passing validation (+1 per coin). */
+function m2AstCoin() {
+  return parseProgram('function onCoinCollected(score) { score = score + 1; return score; }');
 }
 
 /** A fresh backend seeded from a source store's persisted JSON. */
@@ -45,7 +45,7 @@ describe('T4: AST-only program restoration (new engine + store)', () => {
     // 1. submit a valid structured AST through applyProgram
     const engine = new ILMUplayGameEngine({ progressStore: new ProgressStore(new MemoryBackend()) });
     engine.loadMission('m1');
-    const ast = m1AstPlus3();
+    const ast = m1AstMovement();
     expect(engine.applyProgram(ast)).toBe(true);
 
     // 2. validate successfully + persist
@@ -63,14 +63,13 @@ describe('T4: AST-only program restoration (new engine + store)', () => {
     //    the in-memory program is non-null
     expect(engine2.getStudentProgram()).not.toBeNull();
 
-    // 6. the restored program changes actual gameplay (+3, not reference +1)
+    // 6. the restored program drives actual gameplay (UP moves kite up)
     engine2.startGame();
     const state = engine2.getGameState();
-    state.coins.push({
-      id: 777, x: state.kite.x, y: state.kite.y, collected: false, spin: 0,
-    });
+    const y0 = state.kite.y;
+    engine2.setInput({ up: true });
     engine2.step();
-    expect(state.score).toBe(1);
+    expect(state.kite.y).toBeLessThan(y0);
 
     // 7. the restored program passes validation (no syntax error)
     const revalidated = engine2.validateSolution();
@@ -83,7 +82,7 @@ describe('T4: AST-only program restoration (new engine + store)', () => {
     const store = new ProgressStore(new MemoryBackend());
     const engine = new ILMUplayGameEngine({ progressStore: store });
     engine.loadMission('m1');
-    engine.applyProgram(m1AstPlus3());
+    engine.applyProgram(m1AstMovement());
     expect(engine.validateSolution()?.passed).toBe(true);
 
     // NEW engine + store; open m2 (unlocked because m1 is completed)
@@ -94,18 +93,17 @@ describe('T4: AST-only program restoration (new engine + store)', () => {
 
     // m1's restored AST still drives its seam inside m2
     const state = engine2.getGameState();
-    state.coins.push({
-      id: 778, x: state.kite.x, y: state.kite.y, collected: false, spin: 0,
-    });
+    const y0 = state.kite.y;
+    engine2.setInput({ up: true });
     engine2.step();
-    expect(state.score).toBe(1);
+    expect(state.kite.y).toBeLessThan(y0);
   });
 
   it('AST-based solutions remain active in Free Flight', () => {
     const store = new ProgressStore(new MemoryBackend());
     const engine = new ILMUplayGameEngine({ progressStore: store });
     engine.loadMission('m1');
-    engine.applyProgram(m1AstPlus3());
+    engine.applyProgram(m1AstMovement());
     engine.validateSolution();
 
     // NEW engine + store → Free Flight (clearMission)
@@ -114,18 +112,17 @@ describe('T4: AST-only program restoration (new engine + store)', () => {
     engine2.clearMission();
     engine2.startGame();
     const state = engine2.getGameState();
-    state.coins.push({
-      id: 779, x: state.kite.x, y: state.kite.y, collected: false, spin: 0,
-    });
+    const y0 = state.kite.y;
+    engine2.setInput({ up: true });
     engine2.step();
-    expect(state.score).toBe(1);
+    expect(state.kite.y).toBeLessThan(y0);
   });
 
   it('round-trip: AST record → restored program → serialized AST is stable', () => {
     const store = new ProgressStore(new MemoryBackend());
     const engine = new ILMUplayGameEngine({ progressStore: store });
     engine.loadMission('m1');
-    const ast = m1AstPlus3();
+    const ast = m1AstMovement();
     engine.applyProgram(ast);
     engine.validateSolution();
 
@@ -146,7 +143,9 @@ describe('T4: AST-only program restoration (new engine + store)', () => {
     const store = new ProgressStore(new MemoryBackend());
     const engine = new ILMUplayGameEngine({ progressStore: store });
     engine.loadMission('m1');
-    engine.applyStudentCode('function onCoinCollected(score) { score = score + 1; return score; }');
+    engine.applyStudentCode(
+      'function applyVerticalMove(up, down, speed) { let dy = 0; if (up) { dy = -speed; } if (down) { dy = speed; } return dy; }',
+    );
     expect(engine.validateSolution()?.passed).toBe(true);
 
     const reopened = new ProgressStore(seedBackend(store));
@@ -155,11 +154,10 @@ describe('T4: AST-only program restoration (new engine + store)', () => {
     expect(engine2.getStudentProgram()).not.toBeNull();
     engine2.startGame();
     const state = engine2.getGameState();
-    state.coins.push({
-      id: 780, x: state.kite.x, y: state.kite.y, collected: false, spin: 0,
-    });
+    const y0 = state.kite.y;
+    engine2.setInput({ up: true });
     engine2.step();
-    expect(state.score).toBe(1);
+    expect(state.kite.y).toBeLessThan(y0);
   });
 
   it('multi-mission AST restoration: all completed seams drive their mechanics', () => {
@@ -167,10 +165,10 @@ describe('T4: AST-only program restoration (new engine + store)', () => {
     // complete m1 AND m2 with AST-based solutions
     const engine = new ILMUplayGameEngine({ progressStore: store });
     engine.loadMission('m1');
-    engine.applyProgram(m1AstPlus3());
+    engine.applyProgram(m1AstMovement());
     engine.validateSolution();
     engine.loadMission('m2');
-    engine.applyProgram(m2AstCorrect());
+    engine.applyProgram(m2AstCoin());
     expect(engine.validateSolution()?.passed).toBe(true);
 
     // new engine + store → m3 (unlocked by m2)
@@ -179,14 +177,14 @@ describe('T4: AST-only program restoration (new engine + store)', () => {
     expect(engine2.loadMission('m3')).toBe(true);
     engine2.startGame();
 
-    // BOTH restored ASTs drive their seams: coin scores +3 (m1)…
+    // BOTH restored ASTs drive their seams: coin scores +1 (m2)…
     const state = engine2.getGameState();
     state.coins.push({
       id: 781, x: state.kite.x, y: state.kite.y, collected: false, spin: 0,
     });
     engine2.step();
     expect(state.score).toBe(1);
-    // …and UP moves the kite up (m2), not down
+    // …and UP moves the kite up (m1), not down
     const y0 = state.kite.y;
     engine2.setInput({ up: true });
     engine2.step();

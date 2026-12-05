@@ -25,8 +25,8 @@ export type ScreenId =
 
 const FLIGHT_LENGTH = 1200;
 const objectives: Record<string, string> = {
-  m1: 'Collect a gold coin',
-  m2: 'Climb above the coin trail',
+  m1: 'Climb above the coin trail',
+  m2: 'Collect a gold coin',
   m3: 'Brush an obstacle without a shield',
   m4: 'Count the opening obstacles',
   m5: 'Shield before you touch an obstacle',
@@ -647,26 +647,55 @@ export class AppShell {
     const spinner = this.el('div', 'ipg-pair-spinner');
     card.appendChild(spinner);
 
+    let cancelled = false;
+    let retryTimer: ReturnType<typeof setTimeout> | null = null;
+    const stopRetrying = () => {
+      cancelled = true;
+      if (retryTimer !== null) {
+        clearTimeout(retryTimer);
+        retryTimer = null;
+      }
+    };
+    this.pairingCleanup = stopRetrying;
+
+    const newCode = this.el('button', 'ipg-btn accent', 'Enter new code');
+    newCode.addEventListener('click', () => {
+      stopRetrying();
+      this.forgetStudio();
+      this.showCodeEntry(card, fromConsole);
+    });
+    const back = this.el('button', 'ipg-btn', 'Back');
+    back.addEventListener('click', () => {
+      stopRetrying();
+      this.closeStudioPairing();
+    });
+    const row = this.el('div', 'ipg-row');
+    row.append(newCode, back);
+    card.appendChild(row);
+
     let tries = 0;
     const attempt = () => {
+      if (cancelled || this.studioModal !== modal()) return;
       void StudioConnection.reconnect(trusted).then((connection) => {
-        if (this.studioModal !== modal()) return;
+        if (cancelled || this.studioModal !== modal()) return;
         this.studio = connection;
         this.startHeartbeat();
         this.closeStudioPairing();
         if (this.bug) this.startStudioPolling();
         else if (!fromConsole) this.showLibrary();
       }).catch((error: unknown) => {
-        if (this.studioModal !== modal()) return;
+        if (cancelled || this.studioModal !== modal()) return;
         if (error instanceof StudioConnectionError && error.status === 403) {
-          // Pairing revoked or unknown: fall back to the six-digit screen.
+          // Pairing revoked or unknown: clear stale device and fall back to the six-digit screen.
+          stopRetrying();
+          this.forgetStudio();
           this.showCodeEntry(card, fromConsole);
           return;
         }
         tries += 1;
         status.textContent = 'Can’t reach Studio yet. Trying again…';
         // Exponential backoff, capped at 10 seconds.
-        setTimeout(attempt, Math.min(1000 * 2 ** Math.min(tries, 4), 10_000));
+        retryTimer = setTimeout(attempt, Math.min(1000 * 2 ** Math.min(tries, 4), 10_000));
       });
     };
     attempt();
@@ -948,27 +977,38 @@ export class AppShell {
     }
 
     const row = this.el('div', 'ipg-row');
-    // Forward-first order: next mission (or library) leads, replaying the
-    // repaired flight is the last option.
-    const nextBtn = this.el('button', 'ipg-btn primary', next ? 'Next Mission' : 'Library');
-    nextBtn.addEventListener('click', () => {
-      screen.remove();
-      this.screens.delete('complete');
-      if (next) {
+    if (next) {
+      // Forward-first order: next mission leads, testing the repaired game is second.
+      const nextBtn = this.el('button', 'ipg-btn primary', 'Next Mission');
+      nextBtn.addEventListener('click', () => {
+        screen.remove();
+        this.screens.delete('complete');
         this.startConsole(next.missionId);
-      } else {
+      });
+      const testBtn = this.el('button', 'ipg-btn', 'Test the Game');
+      testBtn.addEventListener('click', () => {
+        screen.remove();
+        this.screens.delete('complete');
+        this.showScreen('console');
+        this.engine.resetGame();
+      });
+      row.append(nextBtn, testBtn);
+    } else {
+      // All missions completed: offer playing all completed games (free flight) or returning to library.
+      const playAll = this.el('button', 'ipg-btn primary', 'Play All Completed Games');
+      playAll.addEventListener('click', () => {
+        screen.remove();
+        this.screens.delete('complete');
+        this.startConsole(null);
+      });
+      const libraryBtn = this.el('button', 'ipg-btn', 'Library');
+      libraryBtn.addEventListener('click', () => {
+        screen.remove();
+        this.screens.delete('complete');
         this.showLibrary();
-      }
-    });
-    row.appendChild(nextBtn);
-    const replay = this.el('button', 'ipg-btn', 'Replay Repaired Game');
-    replay.addEventListener('click', () => {
-      screen.remove();
-      this.screens.delete('complete');
-      this.showScreen('console');
-      this.engine.resetGame();
-    });
-    row.appendChild(replay);
+      });
+      row.append(playAll, libraryBtn);
+    }
     card.appendChild(row);
     screen.appendChild(card);
     this.registerScreen('complete', screen);

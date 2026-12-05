@@ -21,8 +21,8 @@ import { ProgressStore, MemoryBackend } from '../src/storage/progress';
 import { MISSIONS } from '../src/missions/missions';
 
 const solutions: Record<string, string> = {
-  m1: 'function onCoinCollected(score) { score += 1; return score; }',
-  m2: 'function applyVerticalMove(up, down, speed) { let dy = 0; if (up) { dy = -speed; } if (down) { dy = speed; } return dy; }',
+  m1: 'function applyVerticalMove(up, down, speed) { let dy = 0; if (up) { dy = -speed; } if (down) { dy = speed; } return dy; }',
+  m2: 'function onCoinCollected(score) { score += 1; return score; }',
   m3: 'function shouldLoseLife(isColliding, shielded) { if (isColliding && !shielded) { return true; } return false; }',
   m4: 'function spawnWaveObstacles() { for (let i = 0; i < 5; i++) { spawnObstacle(i); } return 0; }',
   m5: 'function canBlockDamage(shieldActive) { return shieldActive; }',
@@ -102,13 +102,12 @@ describe('T3: stale validation API — all five missions', () => {
     engine.applyStudentCode('function broken(');
 
     // the game must still be PLAYABLE (last-good program on the seams):
-    // a coin collected scores via the m1 student program
+    // pressing UP moves the kite up via the m1 student program
     const state = engine.getGameState();
-    state.coins.push({
-      id: 4242, x: state.kite.x, y: state.kite.y, collected: false, spin: 0,
-    });
+    const y0 = state.kite.y;
+    engine.setInput({ up: true });
     expect(() => engine.step()).not.toThrow();
-    expect(state.score).toBe(1); // m1's +1 (student program still active)
+    expect(state.kite.y).toBeLessThan(y0); // m1's movement (student program still active)
 
     // ...but validation of the broken draft still fails
     const result = engine.validateSolution();

@@ -141,7 +141,7 @@ function DebugStage({
     setThinking(true);
     setMentorError("");
     try {
-      const concept = ["variables", "operators", "conditions", "loops", "functions"][Number(bug.mission[1]) - 1];
+      const concept = ["operators", "variables", "conditions", "loops", "functions"][Number(bug.mission[1]) - 1];
       const response = await fetch(`/api/go-mentor/${action}`, {
         method: "POST", headers: { "Content-Type": "application/json" },
         body: JSON.stringify({

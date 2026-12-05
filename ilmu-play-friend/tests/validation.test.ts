@@ -34,23 +34,23 @@ describe('mission validation', () => {
   );
 
   it('accepts alternative equivalent solutions (behaviour-based, not text match)', () => {
-    // Mission 1: alternative spelling of the same fix
+    // Mission 2: alternative spelling of the same fix
     const alt = `function onCoinCollected(score) {
       score = score + 1;
       return score;
     }`;
-    expect(validateSolution(mission('m1'), alt).passed).toBe(true);
+    expect(validateSolution(mission('m2'), alt).passed).toBe(true);
 
     // still one point per coin, not more
     const wrong = `function onCoinCollected(score) {
       score += 5;
       return score;
     }`;
-    expect(validateSolution(mission('m1'), wrong).passed).toBe(false);
+    expect(validateSolution(mission('m2'), wrong).passed).toBe(false);
   });
 
   it('reports syntax errors with child-friendly messages', () => {
-    const result = validateSolution(mission('m1'), 'function onCoinCollected() { let = ; }');
+    const result = validateSolution(mission('m1'), 'function applyVerticalMove() { let = ; }');
     expect(result.errorCategory).toBe('syntax');
     expect(result.passed).toBe(false);
     expect(result.feedback).toMatch(/spelling|grammar/i);
@@ -64,7 +64,7 @@ describe('mission validation', () => {
   it('reports infinite loops as a dedicated error category', () => {
     const result = validateSolution(
       mission('m1'),
-      'function onCoinCollected() { while (true) { } return 0; }',
+      'function applyVerticalMove() { while (true) { } return 0; }',
     );
     expect(result.errorCategory).toBe('infinite-loop');
     expect(result.passed).toBe(false);
@@ -73,7 +73,7 @@ describe('mission validation', () => {
   it('runtime errors in student code surface a friendly result', () => {
     const result = validateSolution(
       mission('m1'),
-      'function onCoinCollected() { return undefinedVariable; }',
+      'function applyVerticalMove() { return undefinedVariable; }',
     );
     expect(result.passed).toBe(false);
     expect(['runtime', 'wrong-behaviour']).toContain(result.errorCategory);
@@ -99,10 +99,10 @@ describe('regression: repaired mechanics stay repaired', () => {
 });
 
 describe('programHooks: student code drives the engine', () => {
-  it('the buggy m1 program keeps the score flat in a live engine tick', async () => {
+  it('the buggy m2 program keeps the score flat in a live engine tick', async () => {
     const { createProgramHooks } = await import('../src/core/programHooks');
     const { createGameState, startRun, tick, NEUTRAL_INPUT } = await import('../src/core/engine');
-    const program = compileStudentCode(mission('m1').initialProgram);
+    const program = compileStudentCode(mission('m2').initialProgram);
     const hooks = createProgramHooks(program, { missionSeamFunctions: ['onCoinCollected'] });
     const state = createGameState();
     startRun(state, hooks);
@@ -112,10 +112,10 @@ describe('programHooks: student code drives the engine', () => {
     expect(state.events.some((e) => e.type === 'bugTriggered')).toBe(true);
   });
 
-  it('the corrected m1 program raises the score in a live engine tick', async () => {
+  it('the corrected m2 program raises the score in a live engine tick', async () => {
     const { createProgramHooks } = await import('../src/core/programHooks');
     const { createGameState, startRun, tick, NEUTRAL_INPUT } = await import('../src/core/engine');
-    const program = compileStudentCode(mission('m1').referenceSolution);
+    const program = compileStudentCode(mission('m2').referenceSolution);
     const hooks = createProgramHooks(program, { missionSeamFunctions: ['onCoinCollected'] });
     const state = createGameState();
     startRun(state, hooks);

@@ -1,7 +1,7 @@
 // Shared session helpers for the connect pages (not a route module, so it
 // can export freely — Next.js page files must only export the component).
 
-export type Pair = { token: string; code: string };
+export type Pair = { token: string; code: string; expiresAt?: number };
 
 export type BugBrief = {
   id: string; mission: string; title: string; concept: string;
@@ -22,6 +22,7 @@ export type SessionState = {
   bug: BugBrief | null;
   pending: boolean;
   result: Result | null;
+  codeExpiresIn?: number;
   device?: { deviceId: string; name: string; lastConnectedAt: number; revoked: boolean };
 };
 

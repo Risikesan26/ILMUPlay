@@ -10,11 +10,11 @@ type Patch = {
 };
 
 const fields: Record<string, Patch[]> = {
-  m1: [{ line: "score += 0;", label: "add %1 to score" }],
-  m2: [
+  m1: [
     { line: "if (up) {\n    dy = speed;", label: "when UP is pressed, move by %1", options: ["speed", "-speed"] },
     { line: "if (down) {\n    dy = -speed;", label: "when DOWN is pressed, move by %1", options: ["-speed", "speed"] },
   ],
+  m2: [{ line: "score += 0;", label: "add %1 to score" }],
   m3: [{ line: "if (!isColliding)", label: "lose a life if %1", options: [
     "!isColliding", "isColliding", "shielded", "isColliding && shielded", "isColliding && !shielded",
   ] }],
@@ -24,8 +24,8 @@ const fields: Record<string, Patch[]> = {
 
 function changeLine(mission: string, index: number, line: string, value: string) {
   switch (mission) {
-    case "m1": return `score += ${value};`;
-    case "m2": return `if (${index === 0 ? "up" : "down"}) {\n    dy = ${value};`;
+    case "m1": return `if (${index === 0 ? "up" : "down"}) {\n    dy = ${value};`;
+    case "m2": return `score += ${value};`;
     case "m3": return `if (${value})`;
     case "m4": return `i < ${value};`;
     case "m5": return `return ${value};`;

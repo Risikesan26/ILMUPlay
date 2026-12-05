@@ -6,7 +6,7 @@ import { serializeProgram } from '../src/runtime/ast';
 import { MemoryBackend, ProgressStore, makeProgramRecord } from '../src/storage/progress';
 import { validateSolution } from '../src/validation/validator';
 
-const [score, movement, , , shield] = MISSIONS;
+const [movement, score, , , shield] = MISSIONS;
 const gameId = 'wau-adventure';
 
 describe('final audit grading and editor regressions', () => {
@@ -26,8 +26,10 @@ describe('final audit grading and editor regressions', () => {
   });
 
   it('keeps playback usable and blocks completion after a malformed structured submission', () => {
-    const engine = new ILMUplayGameEngine();
-    engine.loadMission('m1');
+    const store = new ProgressStore(new MemoryBackend());
+    store.completeMission(gameId, 'm1', makeProgramRecord(movement!.referenceSolution, null, 'text'), 1);
+    const engine = new ILMUplayGameEngine({ progressStore: store });
+    engine.loadMission('m2');
     expect(engine.applyProgram(parseProgram(score!.referenceSolution))).toBe(true);
     expect(engine.validateSolution()?.passed).toBe(true);
     const completed = vi.fn();
@@ -47,14 +49,15 @@ describe('final audit grading and editor regressions', () => {
     expect(state.score).toBe(1);
   });
 
-  it('keeps an earlier AST hook active when moving to M2 and Free Flight', () => {
+  it('keeps an earlier AST hook active when moving to M3 and Free Flight', () => {
     const backend = new MemoryBackend();
     const store = new ProgressStore(backend);
+    store.completeMission(gameId, 'm1', makeProgramRecord(movement!.referenceSolution, null, 'text'), 1);
     // Different output distinguishes the stored hook from the built-in +1.
     const ast = parseProgram('function onCoinCollected(score) { return score + 3; }');
-    store.completeMission(gameId, 'm1', makeProgramRecord(null, serializeProgram(ast), 'ast'), 1);
+    store.completeMission(gameId, 'm2', makeProgramRecord(null, serializeProgram(ast), 'ast'), 1);
     const engine = new ILMUplayGameEngine({ progressStore: new ProgressStore(backend) });
-    expect(engine.loadMission('m2')).toBe(true);
+    expect(engine.loadMission('m3')).toBe(true);
     for (const freeFlight of [false, true]) {
       if (freeFlight) engine.clearMission();
       engine.resetGame();
@@ -66,9 +69,11 @@ describe('final audit grading and editor regressions', () => {
   });
 
   it('rejects overflowing literals and contains arithmetic overflow during gameplay', () => {
-    const engine = new ILMUplayGameEngine();
+    const store = new ProgressStore(new MemoryBackend());
+    store.completeMission(gameId, 'm1', makeProgramRecord(movement!.referenceSolution, null, 'text'), 1);
+    const engine = new ILMUplayGameEngine({ progressStore: store });
     const invalid = '9'.repeat(400);
-    expect(engine.loadMission('m1')).toBe(true);
+    expect(engine.loadMission('m2')).toBe(true);
     expect(engine.applyStudentCode(`function onCoinCollected(score) { return ${invalid}; }`).ok).toBe(false);
 
     const large = '9'.repeat(160);

@@ -270,19 +270,19 @@ export function tick(state: GameState, input: InputState, hooks: GameProgramHook
   kite.y += kite.vy;
   kite.bobPhase = (kite.bobPhase + 0.046) % (Math.PI * 2);
 
-  // QA fix: automatic bug discovery for reversed movement (mission 2).
+  // QA fix: automatic bug discovery for reversed movement (mission 1).
   // Only report when the student is clearly pressing a direction and the
   // kite moves the opposite way — never on natural drift.
   if (input.up && dy > 1) {
     pushEvent(state, {
       type: 'bugTriggered',
-      missionId: 'm2',
+      missionId: 'm1',
       reason: 'You pressed UP, but the kite flew down.',
     });
   } else if (input.down && dy < -1) {
     pushEvent(state, {
       type: 'bugTriggered',
-      missionId: 'm2',
+      missionId: 'm1',
       reason: 'You pressed DOWN, but the kite flew up.',
     });
   }
@@ -379,7 +379,7 @@ export function tick(state: GameState, input: InputState, hooks: GameProgramHook
       if (state.score === previous) {
         pushEvent(state, {
           type: 'bugTriggered',
-          missionId: 'm1',
+          missionId: 'm2',
           reason: 'You collected a coin, but the score did not change.',
         });
       }

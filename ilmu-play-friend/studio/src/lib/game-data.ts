@@ -25,7 +25,7 @@ export const games: Game[] = [
       "mission-04",
       "mission-05",
     ],
-    concepts: ["variables", "operators", "conditions", "loops", "functions"],
+    concepts: ["operators", "variables", "conditions", "loops", "functions"],
     accent: "primary",
   },
   {
@@ -61,22 +61,26 @@ export const missions: Mission[] = [
     id: "mission-01",
     gameId: "wau-adventure",
     order: 1,
-    title: "The Missing Point",
+    title: "Wrong Direction",
     description:
-      "Your wau glides beautifully and collects coins — but the score board never moves. Something in the coin-collecting code is quietly eating your points.",
-    objective: "Collect a coin and make the score increase by 1.",
-    programmingConcept: "variables",
+      "You tilt left, the wau dives right! The wind isn't confused — the movement code is using the wrong sign.",
+    objective: "Make the wau move in the same direction you steer.",
+    programmingConcept: "operators",
     bugDescription:
-      "Collecting a coin does not increase the score. The code adds 0 instead of 1.",
-    expectedBehaviour: "Every collected coin adds 1 point to the score.",
-    initialCode: `function collectCoin() {
-    score += 0;
+      "The character moves in the opposite direction because the movement code subtracts instead of adds.",
+    expectedBehaviour: "Pressing left moves the wau left, pressing right moves it right.",
+    initialCode: `function moveRight() {
+    let step = 10;
+    if (step > 0) {
+        x -= 10;
+    }
+    return x;
 }`,
 
     hints: [
-      { text: "Play the game and collect a coin. Watch the score closely — what number does it show?" },
-      { text: "Look inside the collectCoin function. Which line changes the score variable?" },
-      { text: "Adding zero keeps a number exactly the same. What should the wau add to the score each time?" },
+      { text: "Steer the wau and watch which way it actually moves. Is it mirroring you?" },
+      { text: "Open the moveRight function. What does the -= operator do to x?" },
+      { text: "Moving right should grow x. Which operator makes a number bigger?" },
     ],
     xpReward: 50,
     difficulty: "beginner",
@@ -87,22 +91,29 @@ export const missions: Mission[] = [
     id: "mission-02",
     gameId: "wau-adventure",
     order: 2,
-    title: "Wrong Direction",
+    title: "The Missing Point",
     description:
-      "You tilt left, the wau dives right! The wind isn't confused — the movement code is using the wrong sign.",
-    objective: "Make the wau move in the same direction you steer.",
-    programmingConcept: "operators",
+      "Your wau glides beautifully and collects coins — but the score board never moves. Something in the coin-collecting code is quietly eating your points.",
+    objective: "Collect a coin and make the score increase by 1.",
+    programmingConcept: "variables",
     bugDescription:
-      "The character moves in the opposite direction because the movement code subtracts instead of adds.",
-    expectedBehaviour: "Pressing left moves the wau left, pressing right moves it right.",
-    initialCode: `function moveRight() {
-    x -= 10;
+      "Collecting a coin does not increase the score. The code adds 0 instead of 1.",
+    expectedBehaviour: "Every collected coin adds 1 point to the score.",
+    initialCode: `function collectCoin() {
+    let startingScore = score;
+    if (startingScore < 0) {
+        score = 0;
+    }
+
+    score += 0;
+
+    return score;
 }`,
 
     hints: [
-      { text: "Steer the wau and watch which way it actually moves. Is it mirroring you?" },
-      { text: "Open the moveRight function. What does the -= operator do to x?" },
-      { text: "Moving right should grow x. Which operator makes a number bigger?" },
+      { text: "Play the game and collect a coin. Watch the score closely — what number does it show?" },
+      { text: "Look inside the collectCoin function. Which line changes the score variable?" },
+      { text: "Adding zero keeps a number exactly the same. What should the wau add to the score each time?" },
     ],
     xpReward: 60,
     difficulty: "beginner",
@@ -122,7 +133,11 @@ export const missions: Mission[] = [
       "The character passes through obstacles because the collision condition is wrong: it only triggers when the wau and the obstacle are NOT touching.",
     expectedBehaviour: "When the wau touches an obstacle, the collision is detected.",
     initialCode: `function checkObstacle() {
+    let hitDetected = false;
     if (isTouching == "no") {
+        hitDetected = true;
+    }
+    if (hitDetected) {
         hitObstacle();
     }
 }`,
@@ -150,9 +165,12 @@ export const missions: Mission[] = [
       "Obstacles do not respawn because the repetition loop is set to run only once.",
     expectedBehaviour: "Obstacles continuously respawn as old ones leave the screen.",
     initialCode: `function spawnObstacles() {
+    let spawned = 0;
     repeat (1) {
         spawnObstacle();
+        spawned += 1;
     }
+    return spawned;
 }`,
 
     hints: [
@@ -178,11 +196,15 @@ export const missions: Mission[] = [
       "The special ability does not work: the usePower function never calls the activateWindBoost function.",
     expectedBehaviour: "Using the special power triggers the Wind Boost effect.",
     initialCode: `function activateWindBoost() {
-    speed += 5;
+    let boostAmount = 5;
+    speed += boostAmount;
+    return speed;
 }
 
 function usePower() {
-    score += 1;
+    let bonusPoints = 1;
+    score += bonusPoints;
+    return score;
 }`,
 
     hints: [
@@ -207,17 +229,17 @@ export const achievements: Achievement[] = [
   },
   {
     id: "first-mission",
-    name: "Coin Collector",
+    name: "Sky Steerer",
     description: "Completed Wau Adventure Mission 01.",
-    requirement: "Complete The Missing Point.",
-    icon: "coin",
+    requirement: "Complete Wrong Direction.",
+    icon: "compass",
   },
   {
     id: "logic-explorer",
-    name: "Logic Explorer",
-    description: "Solved an operators challenge.",
-    requirement: "Complete Mission 02: Wrong Direction.",
-    icon: "compass",
+    name: "Coin Collector",
+    description: "Solved a variables challenge.",
+    requirement: "Complete Mission 02: The Missing Point.",
+    icon: "coin",
   },
   {
     id: "three-missions",

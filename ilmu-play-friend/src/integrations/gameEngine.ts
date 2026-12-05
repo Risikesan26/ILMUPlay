@@ -96,6 +96,7 @@ export class ILMUplayGameEngine {
     this.state = createGameState();
     this.events = new TypedGameEventEmitter();
     this.progress = options.progressStore ?? null;
+    this.applyProgramInternal(null);
   }
 
   /** Subscribe to typed game events. Returns an unsubscribe function. */
@@ -310,10 +311,10 @@ export class ILMUplayGameEngine {
     };
 
     let hooks = defaultHooks;
-    if (this.progress) {
-      for (const mission of MISSIONS) {
-        if (mission.missionId === this.mission?.missionId) continue;
-        if (!this.progress.isCompleted(mission.gameId, mission.missionId)) continue;
+    for (const mission of MISSIONS) {
+      if (mission.missionId === this.mission?.missionId) continue;
+      const isCompleted = this.progress?.isCompleted(mission.gameId, mission.missionId) ?? false;
+      if (isCompleted && this.progress) {
         const record = this.progress.getProgramRecord(mission.gameId, mission.missionId);
         const savedProgram = record ? restoreProgramRecord(record).program : null;
         if (savedProgram) {
@@ -322,6 +323,14 @@ export class ILMUplayGameEngine {
             baseHooks: hooks,
           }, onProgramError);
         }
+      } else {
+        // Uncompleted missions stay buggy until the student solves them, so
+        // each fixed bug unlocks only that single mechanic.
+        const buggyProgram = parseProgram(mission.initialProgram);
+        hooks = createProgramHooks(buggyProgram, {
+          missionSeamFunctions: [mission.seamFunction],
+          baseHooks: hooks,
+        }, onProgramError);
       }
     }
     if (this.mission && program) {
