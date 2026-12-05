@@ -269,7 +269,7 @@ export class SupabaseSessionStore implements SessionStore {
     const params = new URLSearchParams();
     if (options.select) params.set("select", options.select);
     for (const f of options.filters ?? []) {
-      params.set(f.column, `${f.op}.${JSON.stringify(f.value)}`);
+      params.set(f.column, `${f.op}.${f.value === null ? "null" : String(f.value)}`);
     }
     const url = `${this.base}/${table}${params.size ? `?${params}` : ""}`;
     const response = await fetch(url, {
