@@ -20,6 +20,7 @@ import {
 import MissionBlocks, { blockValues } from "./mission-blocks";
 import { MentorLesson } from "./mentor-lesson";
 import { MentorChatPanel } from "./mentor-chat-panel";
+import { ConceptPowerCard, getConceptCard } from "@/components/concept-power-cards";
 import { exchange, draftKey, type Pair, type SessionState, type BugBrief } from "./session";
 import { getMission } from "@/lib/game-data";
 import { useProgress } from "@/lib/progress-store";
@@ -479,6 +480,29 @@ function DebugStage({
             </p>
           </div>
         )}
+
+        {/* Unlock collectible Concept Power Card when this mission is solved! */}
+        {solved && (() => {
+          const card = getConceptCard(bug.mission);
+          if (!card) return null;
+          return (
+            <div className="space-y-2.5 pt-1">
+              <div className="flex items-center justify-between gap-2">
+                <span className="inline-flex items-center gap-1.5 text-xs font-extrabold uppercase tracking-wider text-primary">
+                  <Sparkles size={13} aria-hidden="true" />
+                  New Concept Power Card Unlocked!
+                </span>
+                <Link
+                  href="/my-stuff"
+                  className="text-xs font-extrabold text-primary hover:underline"
+                >
+                  Open My Card Deck →
+                </Link>
+              </div>
+              <ConceptPowerCard card={card} unlocked compact />
+            </div>
+          );
+        })()}
       </div>
     </section>
   );

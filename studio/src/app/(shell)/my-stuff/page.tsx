@@ -1,11 +1,12 @@
 "use client";
 
 import Link from "next/link";
-import { Settings, Zap, Target, TrendingUp } from "lucide-react";
+import { Settings, Zap, Target, TrendingUp, Sparkles } from "lucide-react";
 import { achievements, conceptLabels, missions } from "@/lib/game-data";
 import { useProgress } from "@/lib/progress-store";
 import { useLearning } from "@/lib/learning-analytics";
 import { StudentAvatar, TrophyCup } from "@/components/artwork";
+import { ConceptPowerCard, CONCEPT_CARDS } from "@/components/concept-power-cards";
 import { ProgressBar } from "@/components/ui";
 
 // ---------------------------------------------------------------------------
@@ -16,11 +17,16 @@ import { ProgressBar } from "@/components/ui";
 export default function MyStuffPage() {
   const {
     student,
+    progress,
     completedCount,
     levelInfo,
     unlockedAchievements,
   } = useProgress();
   const learning = useLearning();
+
+  const unlockedCardCount = CONCEPT_CARDS.filter(
+    (card) => progress[card.missionId]?.status === "completed"
+  ).length;
 
   // Learning analytics per concept — never just "bugs fixed".
   const conceptStats = Object.fromEntries(
@@ -86,6 +92,35 @@ export default function MyStuffPage() {
               </span>
             </span>
           </div>
+        </div>
+      </section>
+
+      {/* Concept Power Cards Deck — collectible CS knowledge cards */}
+      <section aria-label="Concept Power Cards">
+        <div className="mb-4 flex flex-wrap items-end justify-between gap-3">
+          <div>
+            <p className="flex items-center gap-2 text-[11px] font-extrabold uppercase tracking-[.28em] text-primary">
+              <span aria-hidden="true" className="h-[3px] w-7 rounded-full bg-primary" />
+              Knowledge Deck
+            </p>
+            <h2 className="mt-1.5 flex items-center gap-2 font-display text-2xl text-navy sm:text-3xl">
+              Concept Power Cards
+              <Sparkles size={20} className="text-tangerine" aria-hidden="true" />
+            </h2>
+            <p className="mt-0.5 text-sm font-semibold text-navy/55">
+              {unlockedCardCount} of {CONCEPT_CARDS.length} collected — tap any unlocked card to flip between Blocks and real JavaScript!
+            </p>
+          </div>
+        </div>
+
+        <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
+          {CONCEPT_CARDS.map((card) => (
+            <ConceptPowerCard
+              key={card.missionId}
+              card={card}
+              unlocked={progress[card.missionId]?.status === "completed"}
+            />
+          ))}
         </div>
       </section>
 
