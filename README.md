@@ -15,8 +15,8 @@ The game runs **only on ILMUplay Go on a phone**. The laptop Studio is the codin
 Install Git, Node.js 24 LTS with npm, and Python 3.12. The browser setup works on macOS, Windows, and Linux. If GitHub asks you to sign in, use an account with access to this repository.
 
 ```sh
-git clone https://github.com/dnarrayana08/ilmu-play.git
-cd ilmu-play
+git clone https://github.com/Risikesan26/ILMUPlay.git
+cd ILMUPlay
 npm ci
 npm --prefix studio ci
 ```
@@ -43,7 +43,7 @@ py -3.12 -m venv .venv
 .\.venv\Scripts\python.exe -m uvicorn app.main:app --host 127.0.0.1 --port 8008
 ```
 
-Mentor can retrieve hints from its bundled knowledge base without an API key. See [Mentor configuration](studio/ilmu-mentor/README.md) for optional model-generated hints.
+Mentor can retrieve hints from its bundled knowledge base without an API key. See [Mentor configuration](docs/studio/ilmu-mentor/README.md) for optional model-generated hints.
 
 ### Terminal 2 · Connected Studio
 
@@ -80,7 +80,7 @@ A code works once and expires after ten minutes. Restarting Studio ends the acti
 
 ## Android app
 
-For a quick install, open a completed [Android Actions run](https://github.com/dnarrayana08/ilmu-play/actions/workflows/android.yml) and download the `ilmuplay-go-debug` artifact. Extract `app-debug.apk` and install it on your Android phone. GitHub requires sign-in to download Actions artifacts. Start Studio on your laptop using the steps above.
+For a quick install, open a completed [Android Actions run](https://github.com/Risikesan26/ILMUPlay/actions/workflows/android.yml) and download the `ilmuplay-go-debug` artifact. Extract `app-debug.apk` and install it on your Android phone. GitHub requires sign-in to download Actions artifacts. Start Studio on your laptop using the steps above.
 
 Use Android Studio with JDK 21 and Android SDK Platform 37.0, as required by the Capacitor 9 Android project. Enable USB debugging to run on a real phone, or create an emulator in Android Studio. The app supports Android 8.0 or newer with an up-to-date Android System WebView and runs in landscape.
 
@@ -95,7 +95,7 @@ For the Android emulator, enter `http://10.0.2.2:3100` as the Studio address. Fo
 
 ## iPhone app
 
-Use Xcode on a Mac. Run `npm run cap:sync` and `npm run cap:open` from the repository root. Select your development team under **Signing & Capabilities**, pick your iPhone, and press **Run**. Use a distinct bundle identifier if signing requires it. On the iPhone, allow local network access when prompted. Enter the laptop’s address in **Connect Studio**. See [iOS deployment notes](IOS_DEPLOYMENT.md) for Xcode and device setup details.
+Use Xcode on a Mac. Run `npm run cap:sync` and `npm run cap:open` from the repository root. Select your development team under **Signing & Capabilities**, pick your iPhone, and press **Run**. Use a distinct bundle identifier if signing requires it. On the iPhone, allow local network access when prompted. Enter the laptop’s address in **Connect Studio**. See [iOS deployment notes](docs/IOS_DEPLOYMENT.md) for Xcode and device setup details.
 
 ## Verification commands
 
@@ -106,4 +106,4 @@ npm run build
 npm --prefix studio run build
 ```
 
-[Connected Studio notes](studio/CONNECTED_STUDIO.md) explain the pairing protocol and local Mentor integration. [Studio integration contracts](studio/INTEGRATION_CONTRACTS.md) describe the web adapters.
+[Connected Studio notes](docs/studio/CONNECTED_STUDIO.md) explain the pairing protocol and local Mentor integration. [Studio integration contracts](docs/studio/INTEGRATION_CONTRACTS.md) describe the web adapters. Additional architecture, mission authoring, and test reports live in `docs/`.
