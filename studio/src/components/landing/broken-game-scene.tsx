@@ -4,8 +4,9 @@ import { useEffect, useRef } from "react";
 
 // ---------------------------------------------------------------------------
 // The Broken Game — crisp 60fps HTML5 Canvas mini-game for Section 2.
-// Students fly a detailed Wau Bulan kite with cursor, touch, or arrow keys
-// into a glowing Star Coin. Score stays 0 (bug!) until they fix the code.
+// Phase 1 (buggy): Fly the Wau Bulan into the Star Coin — score stays 0!
+// Phase 2 (fixed): Turns into an endlessly playable coin-chasing arcade game
+// where drifting Star Coins respawn continuously and every grab adds +1!
 // ---------------------------------------------------------------------------
 
 export type DemoPhase = "ready" | "bug-shown" | "fixed" | "scored";
@@ -29,6 +30,16 @@ interface FloatingText {
   life: number;
 }
 
+interface CoinEntity {
+  x: number;
+  y: number;
+  baseY: number;
+  vx: number;
+  bobPhase: number;
+  bobAmp: number;
+  spawnScale: number;
+}
+
 const STARS = Array.from({ length: 28 }, (_, i) => ({
   x: ((i * 137) % 100) / 100,
   y: ((i * 73) % 72) / 100,
@@ -41,12 +52,14 @@ export default function BrokenGameScene({
   collecting,
   pilotEnabled,
   fixed = false,
+  score = 0,
   onCollected,
 }: {
   collected: boolean;
   collecting: boolean;
   pilotEnabled: boolean;
   fixed?: boolean;
+  score?: number;
   onCollected: () => void;
 }) {
   const canvasRef = useRef<HTMLCanvasElement>(null);
@@ -55,12 +68,20 @@ export default function BrokenGameScene({
     collecting,
     pilotEnabled,
     fixed,
+    score,
     onCollected,
   });
 
   useEffect(() => {
-    stateRef.current = { collected, collecting, pilotEnabled, fixed, onCollected };
-  }, [collected, collecting, pilotEnabled, fixed, onCollected]);
+    stateRef.current = {
+      collected,
+      collecting,
+      pilotEnabled,
+      fixed,
+      score,
+      onCollected,
+    };
+  }, [collected, collecting, pilotEnabled, fixed, score, onCollected]);
 
   useEffect(() => {
     const canvas = canvasRef.current;
@@ -85,7 +106,7 @@ export default function BrokenGameScene({
     const ro = new ResizeObserver(resize);
     ro.observe(canvas);
 
-    // Kite physics state (normalized-ish in pixel space)
+    // Kite physics state
     const kite = {
       x: width * 0.24,
       y: height * 0.54,
@@ -94,29 +115,87 @@ export default function BrokenGameScene({
       tilt: 0,
     };
     let pointer: { x: number; y: number } | null = null;
+    let manualTarget: { x: number; y: number } | null = null;
     const keys = new Set<string>();
     const trail: { x: number; y: number; alpha: number }[] = [];
     const particles: Particle[] = [];
     const popups: FloatingText[] = [];
-    let fired = false;
+    let buggyFired = false;
+    let wasFixed = false;
+    let arcadeUnlocked = false;
     let lastTime = performance.now();
+
+    // Active coins in the sky
+    const coins: CoinEntity[] = [
+      {
+        x: width * 0.77,
+        y: height * 0.48,
+        baseY: height * 0.48,
+        vx: 0,
+        bobPhase: 0,
+        bobAmp: 4,
+        spawnScale: 1,
+      },
+    ];
+
+    const spawnArcadeCoin = (fromRightEdge: boolean, avoidX: number, avoidY: number): CoinEntity => {
+      const minY = Math.max(76, height * 0.26);
+      const maxY = Math.max(minY + 30, height - 48);
+      let cx = fromRightEdge
+        ? width + 24 + Math.random() * 90
+        : 60 + Math.random() * Math.max(120, width - 120);
+      let cy = minY + Math.random() * (maxY - minY);
+
+      if (!fromRightEdge) {
+        // Ensure coin doesn't spawn right on top of the kite
+        for (let tries = 0; tries < 8; tries++) {
+          if (Math.hypot(cx - avoidX, cy - avoidY) >= 135) break;
+          cx = 60 + Math.random() * Math.max(120, width - 120);
+          cy = minY + Math.random() * (maxY - minY);
+        }
+      }
+
+      const speedBoost = Math.min(85, stateRef.current.score * 4.5);
+      return {
+        x: cx,
+        y: cy,
+        baseY: cy,
+        vx: -(72 + Math.random() * 48 + speedBoost),
+        bobPhase: Math.random() * Math.PI * 2,
+        bobAmp: 10 + Math.random() * 14,
+        spawnScale: 0.25,
+      };
+    };
+
+    const resetToSingleDemoCoin = () => {
+      coins.length = 0;
+      coins.push({
+        x: width * 0.77,
+        y: height * 0.48,
+        baseY: height * 0.48,
+        vx: 0,
+        bobPhase: 0,
+        bobAmp: 4,
+        spawnScale: 1,
+      });
+    };
 
     const spawnBurst = (cx: number, cy: number, isGood: boolean) => {
       const palette = isGood
         ? ["#FFC93C", "#22A06B", "#34D399", "#FFF3C4"]
         : ["#E45858", "#A78BFA", "#FFB86B", "#FFFFFF"];
-      for (let i = 0; i < 24; i++) {
-        const angle = (Math.PI * 2 * i) / 24 + Math.random() * 0.25;
+      for (let i = 0; i < 22; i++) {
+        const angle = (Math.PI * 2 * i) / 22 + Math.random() * 0.25;
         const speed = 70 + Math.random() * 140;
         particles.push({
           x: cx,
           y: cy,
           vx: Math.cos(angle) * speed,
           vy: Math.sin(angle) * speed,
-          life: 0.75 + Math.random() * 0.35,
+          life: 0.65 + Math.random() * 0.35,
           maxLife: 1.0,
           color: palette[i % palette.length],
-          size: 3 + Math.random() * 3.5,
+          size: 3 + Math.random() * 3.2,
         });
       }
       popups.push({
@@ -124,16 +203,18 @@ export default function BrokenGameScene({
         y: cy - 16,
         text: isGood ? "+1 SCORE!" : "+0?! BUG!",
         color: isGood ? "#34D399" : "#FF6B6B",
-        life: 1.15,
+        life: 1.05,
       });
     };
 
     const updatePointer = (clientX: number, clientY: number) => {
       const rect = canvas.getBoundingClientRect();
-      pointer = {
+      const next = {
         x: Math.max(36, Math.min(width - 36, clientX - rect.left)),
         y: Math.max(36, Math.min(height - 36, clientY - rect.top)),
       };
+      pointer = next;
+      manualTarget = next;
     };
 
     const onPointerMove = (e: PointerEvent) => {
@@ -170,16 +251,19 @@ export default function BrokenGameScene({
       x: number,
       y: number,
       tilt: number,
-      time: number
+      time: number,
+      poweredUp: boolean
     ) => {
       ctx.save();
       ctx.translate(x, y);
       ctx.rotate(tilt);
 
-      // Soft glow
-      ctx.fillStyle = "rgba(167, 139, 250, 0.22)";
+      // Soft aura (turns golden-emerald when scoring high!)
+      ctx.fillStyle = poweredUp
+        ? "rgba(255, 201, 60, 0.24)"
+        : "rgba(167, 139, 250, 0.22)";
       ctx.beginPath();
-      ctx.arc(0, 0, 38, 0, Math.PI * 2);
+      ctx.arc(0, 0, poweredUp ? 42 : 38, 0, Math.PI * 2);
       ctx.fill();
 
       // Animated ribbons
@@ -258,9 +342,13 @@ export default function BrokenGameScene({
       ctx.restore();
     };
 
-    const drawCoin = (cx: number, cy: number, time: number) => {
+    const drawCoin = (cx: number, cy: number, time: number, scale: number) => {
       const pulse = 1 + Math.sin(time * 4) * 0.08;
-      const spinWidth = Math.max(0.25, Math.abs(Math.cos(time * 2.4)));
+      const spinWidth = Math.max(0.25, Math.abs(Math.cos(time * 2.6)));
+
+      ctx.save();
+      ctx.translate(cx, cy);
+      ctx.scale(scale, scale);
 
       // Outer target ring
       ctx.save();
@@ -268,22 +356,21 @@ export default function BrokenGameScene({
       ctx.lineWidth = 2;
       ctx.setLineDash([6, 6]);
       ctx.beginPath();
-      ctx.arc(cx, cy, 32 * pulse, time, time + Math.PI * 2);
+      ctx.arc(0, 0, 30 * pulse, time, time + Math.PI * 2);
       ctx.stroke();
       ctx.restore();
 
       // Glow
-      const glow = ctx.createRadialGradient(cx, cy, 4, cx, cy, 34);
+      const glow = ctx.createRadialGradient(0, 0, 4, 0, 0, 32);
       glow.addColorStop(0, "rgba(255, 201, 60, 0.5)");
       glow.addColorStop(1, "rgba(255, 201, 60, 0)");
       ctx.fillStyle = glow;
       ctx.beginPath();
-      ctx.arc(cx, cy, 34, 0, Math.PI * 2);
+      ctx.arc(0, 0, 32, 0, Math.PI * 2);
       ctx.fill();
 
       // Spinning coin body
       ctx.save();
-      ctx.translate(cx, cy + Math.sin(time * 3) * 4);
       ctx.scale(spinWidth, 1);
 
       const coinGrad = ctx.createLinearGradient(-16, -16, 16, 16);
@@ -313,6 +400,8 @@ export default function BrokenGameScene({
       ctx.closePath();
       ctx.fill();
       ctx.restore();
+
+      ctx.restore();
     };
 
     const render = (now: number) => {
@@ -321,19 +410,62 @@ export default function BrokenGameScene({
       const t = now / 1000;
       const st = stateRef.current;
 
-      // Re-arm collision when coin reappears
-      if (st.collected && fired) {
-        fired = false;
+      // Sync reset / transition between buggy demo and live arcade mode
+      if (st.fixed && !wasFixed) {
+        wasFixed = true;
+        buggyFired = false;
+        arcadeUnlocked = false;
+        resetToSingleDemoCoin();
+      } else if (!st.fixed && wasFixed) {
+        wasFixed = false;
+        buggyFired = false;
+        arcadeUnlocked = false;
+        pointer = null;
+        manualTarget = null;
+        resetToSingleDemoCoin();
+      }
+      if (!st.fixed && st.collected && buggyFired) {
+        buggyFired = false;
       }
 
-      const coinX = width * 0.77;
-      const coinY = height * 0.44;
+      // In live arcade mode (after scoring the first fixed coin), keep 3 coins active
+      const liveArcade = st.fixed && (arcadeUnlocked || st.score >= 1);
+      const targetCoinCount = liveArcade ? 3 : 1;
+      while (coins.length < targetCoinCount) {
+        coins.push(spawnArcadeCoin(coins.length > 0, kite.x, kite.y));
+      }
+
+      // Update coins
+      for (const c of coins) {
+        c.spawnScale = Math.min(1, c.spawnScale + dt * 4.5);
+        if (liveArcade) {
+          if (c.vx === 0) {
+            c.vx = -(78 + Math.random() * 40);
+          }
+          c.x += c.vx * dt;
+          c.y = Math.max(
+            68,
+            Math.min(height - 38, c.baseY + Math.sin(t * 2.8 + c.bobPhase) * c.bobAmp)
+          );
+          if (c.x < -34) {
+            const fresh = spawnArcadeCoin(true, kite.x, kite.y);
+            Object.assign(c, fresh);
+          }
+        } else {
+          c.x = width * 0.77;
+          c.y = height * 0.48 + Math.sin(t * 3) * 4;
+        }
+      }
 
       // Update kite movement
-      let targetX = width * 0.26 + Math.sin(t * 1.1) * 18;
-      let targetY = height * 0.54 + Math.cos(t * 1.4) * 12;
+      let targetX = manualTarget
+        ? manualTarget.x
+        : width * 0.26 + Math.sin(t * 1.1) * 18;
+      let targetY = manualTarget
+        ? manualTarget.y
+        : height * 0.54 + Math.cos(t * 1.4) * 12;
 
-      if (st.collecting) {
+      if (!st.fixed && st.collecting) {
         targetX = width * 0.28;
         targetY = height * 0.55;
       } else if (pointer && st.pilotEnabled) {
@@ -342,49 +474,72 @@ export default function BrokenGameScene({
       }
 
       if (st.pilotEnabled) {
-        const keySpeed = 280 * dt;
+        const keySpeed = 320 * dt;
+        let movedByKey = false;
         if (keys.has("ArrowLeft") || keys.has("a")) {
           pointer = null;
           kite.x -= keySpeed;
-          targetX = kite.x;
+          movedByKey = true;
         }
         if (keys.has("ArrowRight") || keys.has("d")) {
           pointer = null;
           kite.x += keySpeed;
-          targetX = kite.x;
+          movedByKey = true;
         }
         if (keys.has("ArrowUp") || keys.has("w")) {
           pointer = null;
           kite.y -= keySpeed;
-          targetY = kite.y;
+          movedByKey = true;
         }
         if (keys.has("ArrowDown") || keys.has("s")) {
           pointer = null;
           kite.y += keySpeed;
+          movedByKey = true;
+        }
+        if (movedByKey) {
+          kite.x = Math.max(30, Math.min(width - 30, kite.x));
+          kite.y = Math.max(34, Math.min(height - 34, kite.y));
+          manualTarget = { x: kite.x, y: kite.y };
+          targetX = kite.x;
           targetY = kite.y;
         }
       }
 
       const dx = targetX - kite.x;
       const dy = targetY - kite.y;
-      kite.vx += (dx * 6.5 - kite.vx) * (1 - Math.exp(-8 * dt));
-      kite.vy += (dy * 6.5 - kite.vy) * (1 - Math.exp(-8 * dt));
+      kite.vx += (dx * 7.5 - kite.vx) * (1 - Math.exp(-9 * dt));
+      kite.vy += (dy * 7.5 - kite.vy) * (1 - Math.exp(-9 * dt));
       kite.x = Math.max(30, Math.min(width - 30, kite.x + kite.vx * dt));
       kite.y = Math.max(34, Math.min(height - 34, kite.y + kite.vy * dt));
       kite.tilt += (Math.max(-0.35, Math.min(0.35, kite.vx * 0.0018)) - kite.tilt) * 0.15;
 
       // Trail
-      trail.push({ x: kite.x, y: kite.y, alpha: 0.75 });
+      trail.push({ x: kite.x, y: kite.y, alpha: 0.78 });
       if (trail.length > 18) trail.shift();
-      for (const p of trail) p.alpha *= 0.91;
+      for (const p of trail) p.alpha *= 0.9;
 
       // Collision check
-      if (!st.collected && !fired && st.pilotEnabled) {
-        const dist = Math.hypot(kite.x - coinX, kite.y - coinY);
-        if (dist < 42) {
-          fired = true;
-          spawnBurst(coinX, coinY, st.fixed);
-          st.onCollected();
+      if (st.pilotEnabled) {
+        if (st.fixed) {
+          // Endless playable mode: grab any coin to score +1 and immediately respawn!
+          for (let i = 0; i < coins.length; i++) {
+            const c = coins[i];
+            if (Math.hypot(kite.x - c.x, kite.y - c.y) < 42) {
+              const wasFirstHit = !arcadeUnlocked;
+              arcadeUnlocked = true;
+              spawnBurst(c.x, c.y, true);
+              st.onCollected();
+              coins[i] = spawnArcadeCoin(!wasFirstHit, kite.x, kite.y);
+            }
+          }
+        } else if (!st.collected && !buggyFired && coins[0]) {
+          // Buggy mode: single coin triggers the 0-score bug
+          const c = coins[0];
+          if (Math.hypot(kite.x - c.x, kite.y - c.y) < 42) {
+            buggyFired = true;
+            spawnBurst(c.x, c.y, false);
+            st.onCollected();
+          }
         }
       }
 
@@ -409,15 +564,16 @@ export default function BrokenGameScene({
         ctx.fill();
       }
 
-      // Drifting clouds
+      // Drifting clouds (scroll slightly faster once flying live!)
       ctx.fillStyle = "rgba(255, 255, 255, 0.07)";
-      const c1 = ((t * 14) % (width + 160)) - 80;
-      const c2 = ((t * 9 + width * 0.5) % (width + 180)) - 90;
+      const cloudMult = liveArcade ? 2.4 : 1;
+      const c1 = ((t * 14 * cloudMult) % (width + 160)) - 80;
+      const c2 = ((t * 9 * cloudMult + width * 0.5) % (width + 180)) - 90;
       for (const [cx, cy, r] of [
-        [c1, height * 0.25, 26],
-        [c1 + 22, height * 0.23, 20],
-        [c2, height * 0.62, 24],
-        [c2 + 24, height * 0.64, 18],
+        [width - c1, height * 0.25, 26],
+        [width - c1 + 22, height * 0.23, 20],
+        [width - c2, height * 0.62, 24],
+        [width - c2 + 24, height * 0.64, 18],
       ]) {
         ctx.beginPath();
         ctx.ellipse(cx, cy, r * 1.6, r * 0.75, 0, 0, Math.PI * 2);
@@ -435,35 +591,40 @@ export default function BrokenGameScene({
       ctx.closePath();
       ctx.fill();
 
-      // Dotted flight path hint when ready
-      if (!st.collected && st.pilotEnabled && !pointer) {
+      // Dotted flight path hint before the player starts moving
+      if (!st.collected && st.pilotEnabled && !manualTarget && !liveArcade && coins[0]) {
         ctx.save();
         ctx.strokeStyle = "rgba(255, 201, 60, 0.24)";
         ctx.lineWidth = 2;
         ctx.setLineDash([6, 8]);
         ctx.beginPath();
         ctx.moveTo(kite.x + 32, kite.y);
-        ctx.quadraticCurveTo(width * 0.52, height * 0.3, coinX - 30, coinY);
+        ctx.quadraticCurveTo(width * 0.52, height * 0.3, coins[0].x - 30, coins[0].y);
         ctx.stroke();
         ctx.restore();
       }
 
-      // Stardust trail
+      // Stardust trail (shimmers gold once live!)
+      const poweredUp = st.fixed && st.score >= 5;
       for (let i = 0; i < trail.length; i++) {
         const p = trail[i];
-        ctx.fillStyle = `rgba(167, 139, 250, ${p.alpha * 0.45})`;
+        ctx.fillStyle = poweredUp
+          ? `rgba(255, 201, 60, ${p.alpha * 0.5})`
+          : `rgba(167, 139, 250, ${p.alpha * 0.45})`;
         ctx.beginPath();
         ctx.arc(p.x, p.y, 3 + (i / trail.length) * 6, 0, Math.PI * 2);
         ctx.fill();
       }
 
-      // Coin
-      if (!st.collected) {
-        drawCoin(coinX, coinY, t);
+      // Coins
+      if (!st.collected || st.fixed) {
+        for (const c of coins) {
+          drawCoin(c.x, c.y, t + c.bobPhase, c.spawnScale);
+        }
       }
 
       // Wau Kite
-      drawWau(kite.x, kite.y, kite.tilt, t);
+      drawWau(kite.x, kite.y, kite.tilt, t, poweredUp);
 
       // Particles
       for (let i = particles.length - 1; i >= 0; i--) {
@@ -487,7 +648,7 @@ export default function BrokenGameScene({
       // Floating "+0?! BUG!" or "+1 SCORE!" popups
       for (let i = popups.length - 1; i >= 0; i--) {
         const pop = popups[i];
-        pop.y -= 28 * dt;
+        pop.y -= 32 * dt;
         pop.life -= dt;
         if (pop.life <= 0) {
           popups.splice(i, 1);
@@ -523,7 +684,7 @@ export default function BrokenGameScene({
     <canvas
       ref={canvasRef}
       className="h-full w-full cursor-crosshair touch-none block"
-      aria-label="Interactive Wau Bulan mini-game: fly the kite into the coin"
+      aria-label="Interactive Wau Bulan mini-game: fly the kite into the coins"
     />
   );
 }

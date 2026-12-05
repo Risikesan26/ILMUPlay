@@ -223,20 +223,26 @@ function HeroWorld({
 function BrokenGame({ reducedMotion }: { reducedMotion: boolean }) {
   const [phase, setPhase] = useState<DemoPhase>("ready");
   const [score, setScore] = useState(0);
+  const [bestScore, setBestScore] = useState(0);
   const [collecting, setCollecting] = useState(false);
   const [demoMode, setDemoMode] = useState<"blocks" | "js">("blocks");
 
   const handleCollected = useCallback(() => {
-    if (phase === "ready" || phase === "fixed") {
+    if (phase === "fixed" || phase === "scored") {
+      setScore((prev) => {
+        const next = prev + 1;
+        setBestScore((best) => Math.max(best, next));
+        return next;
+      });
+      if (phase === "fixed") setPhase("scored");
+      return;
+    }
+
+    if (phase === "ready") {
       setCollecting(true);
       window.setTimeout(() => setCollecting(false), 750);
       window.setTimeout(() => {
-        if (phase === "fixed") {
-          setScore(1);
-          setPhase("scored");
-        } else {
-          setPhase("bug-shown");
-        }
+        setPhase("bug-shown");
       }, 420);
     }
   }, [phase]);
@@ -304,8 +310,9 @@ function BrokenGame({ reducedMotion }: { reducedMotion: boolean }) {
               <BrokenGameScene
                 collected={phase === "bug-shown"}
                 collecting={collecting}
-                pilotEnabled={phase === "ready" || phase === "fixed"}
+                pilotEnabled={phase !== "bug-shown"}
                 fixed={isFixed}
+                score={score}
                 onCollected={handleCollected}
               />
 
@@ -316,7 +323,7 @@ function BrokenGame({ reducedMotion }: { reducedMotion: boolean }) {
                 </div>
                 <div>
                   <p className="text-[10px] font-bold uppercase tracking-widest text-white/55">
-                    Score
+                    Score{bestScore > 1 ? ` · Best ${bestScore}` : ""}
                   </p>
                   <p
                     className={`font-display text-2xl font-black leading-none ${
@@ -337,13 +344,19 @@ function BrokenGame({ reducedMotion }: { reducedMotion: boolean }) {
               <div className="pointer-events-none absolute right-4 top-4 max-w-[58%] rounded-2xl border border-white/15 bg-[#121636]/80 px-4 py-2.5 text-right backdrop-blur">
                 <p className="text-xs font-bold leading-snug text-white/90 sm:text-sm">
                   {phase === "ready" &&
+                    !collecting &&
                     "Move your mouse or arrow keys to fly into the coin!"}
                   {collecting && "Collecting..."}
                   {phase === "bug-shown" &&
                     "Whoa! You grabbed it, but Score is still 0?!"}
                   {phase === "fixed" &&
-                    "Patched! Fly into the coin again to test your fix!"}
-                  {phase === "scored" && "Score: 1 — Bug squashed!"}
+                    "Patched! Fly into the coin to test your fix!"}
+                  {phase === "scored" &&
+                    (score < 5
+                      ? "It works! Keep flying to catch drifting coins!"
+                      : score < 10
+                        ? `Score ${score} — Awesome flying!`
+                        : `Score ${score} — Master Wau Pilot!`)}
                 </p>
               </div>
             </div>
@@ -480,13 +493,13 @@ function BrokenGame({ reducedMotion }: { reducedMotion: boolean }) {
                 ) : phase === "scored" ? (
                   <div className="flex flex-wrap items-center justify-center gap-2">
                     <span className="inline-flex items-center gap-2 rounded-full border border-[#34D399]/40 bg-[#22A06B]/20 px-5 py-2.5 text-sm font-black text-[#34D399]">
-                      <Sparkles size={16} aria-hidden="true" /> YOU FIXED IT!
+                      <Sparkles size={16} aria-hidden="true" /> PLAYABLE · SCORE {score}
                     </span>
                     <button
                       onClick={handleReset}
                       className="cursor-pointer rounded-full px-4 py-2 text-xs font-bold text-white/60 transition-colors hover:bg-white/10 hover:text-white"
                     >
-                      Play again
+                      Reset Bug Demo
                     </button>
                   </div>
                 ) : (
