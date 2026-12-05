@@ -5,10 +5,10 @@ import { motion } from "framer-motion";
 import { Coins, Play, RotateCcw, Shield, StepForward } from "lucide-react";
 
 // ---------------------------------------------------------------------------
-// ConceptToy — Zero-scroll interactive CS concept labs (one per mission).
-// Left: Tactile visual playground. Right: Live code/memory/logic trace +
-// 1-line golden CS takeaway so 9–15 year olds genuinely grasp WHY the bug
-// happens before jumping into Code Lab.
+// ConceptToy — Zero-scroll interactive Block-First concept labs.
+// Visual block pills mirror the EXACT Blockly blocks students edit next in
+// Code Lab (matching colors & wording), so learning flows naturally:
+//   Visual Toy + Block Preview → Edit Real Blocks → Optional Peek JS.
 // ---------------------------------------------------------------------------
 
 export function ConceptToy({ mission }: { mission: string }) {
@@ -19,13 +19,43 @@ export function ConceptToy({ mission }: { mission: string }) {
   return <FunctionToy />;
 }
 
+/** Styled block pill matching the Blockly blocks in Code Lab. */
+function BlockChip({
+  color,
+  active = false,
+  children,
+}: {
+  color: string;
+  active?: boolean;
+  children: React.ReactNode;
+}) {
+  return (
+    <div
+      style={{ backgroundColor: color }}
+      className={`inline-flex flex-wrap items-center gap-1.5 rounded-xl px-3 py-1.5 font-display text-xs font-extrabold text-white shadow-sm transition-transform ${
+        active ? "scale-[1.03] ring-2 ring-[#FFC93C]" : "opacity-95"
+      }`}
+    >
+      {children}
+    </div>
+  );
+}
+
+function SlotValue({ children }: { children: React.ReactNode }) {
+  return (
+    <span className="rounded-md bg-white/95 px-2 py-0.5 font-mono text-[11px] font-black text-navy shadow-inner">
+      {children}
+    </span>
+  );
+}
+
 /* ============================================================================
- * MISSION 1 — Operators & Screen Coordinates (applyVerticalMove)
+ * MISSION 1 — Operators & Screen Coordinates (Block color: #236B93)
  * ========================================================================== */
 function MovementToy() {
   const [fixed, setFixed] = useState(false);
   const [speed, setSpeed] = useState(20);
-  const [yPos, setYPos] = useState(260); // 60 (top) .. 460 (bottom)
+  const [yPos, setYPos] = useState(260);
   const [lastMove, setLastMove] = useState<{
     btn: "UP" | "DOWN" | null;
     before: number;
@@ -54,24 +84,26 @@ function MovementToy() {
 
   return (
     <div className="grid gap-3 md:grid-cols-[1.2fr_1fr]">
-      {/* Left: Visual Sky + Coordinate Ruler */}
+      {/* Left: Visual Sky + Height Ruler */}
       <div className="flex flex-col justify-between gap-2.5">
         <div className="relative h-40 overflow-hidden rounded-2xl border-2 border-sky-200 bg-gradient-to-b from-sky-200 via-sky-100 to-emerald-100">
-          {/* Y-axis coordinate ticks */}
-          {[0, 250, 500].map((tick, idx) => (
+          {[
+            { label: "Top (0)", pos: "10%" },
+            { label: "Middle (250)", pos: "50%" },
+            { label: "Bottom (500)", pos: "86%" },
+          ].map((tick) => (
             <div
-              key={tick}
+              key={tick.label}
               className="pointer-events-none absolute inset-x-0 flex items-center"
-              style={{ top: idx === 0 ? "10%" : idx === 1 ? "50%" : "86%" }}
+              style={{ top: tick.pos }}
             >
-              <span className="ml-2 rounded bg-white/85 px-1.5 py-0.5 font-mono text-[10px] font-black text-sky-900">
-                y={tick}
+              <span className="ml-2 rounded bg-white/85 px-1.5 py-0.5 text-[10px] font-black text-sky-900">
+                {tick.label}
               </span>
               <span className="ml-1.5 h-px flex-1 border-t border-dashed border-sky-900/15" />
             </div>
           ))}
 
-          {/* Animated Kite */}
           <motion.div
             animate={{ top: `${Math.max(14, Math.min(86, percentTop))}%` }}
             transition={{ type: "spring", stiffness: 260, damping: 18 }}
@@ -79,12 +111,11 @@ function MovementToy() {
           >
             <div className="flex items-center gap-1.5 rounded-2xl bg-gradient-to-br from-[#F4711C] to-[#FFC93C] px-2.5 py-1.5 shadow-md">
               <span className="text-lg">🪁</span>
-              <span className="font-mono text-[11px] font-black text-navy">y={yPos}</span>
+              <span className="font-mono text-[11px] font-black text-navy">y = {yPos}</span>
             </div>
           </motion.div>
         </div>
 
-        {/* Interactive Controls */}
         <div className="flex flex-wrap items-center justify-between gap-1.5">
           <div className="flex gap-1.5">
             <button
@@ -104,13 +135,13 @@ function MovementToy() {
           </div>
 
           <div className="flex items-center gap-1">
-            <span className="text-[10px] font-extrabold text-navy/50">speed:</span>
+            <span className="text-[10px] font-extrabold text-navy/50">Speed:</span>
             {[10, 20, 40].map((s) => (
               <button
                 key={s}
                 type="button"
                 onClick={() => setSpeed(s)}
-                className={`cursor-pointer rounded-lg px-2 py-1 font-mono text-[10px] font-black ${
+                className={`cursor-pointer rounded-lg px-2 py-1 text-[10px] font-black ${
                   speed === s ? "bg-navy text-white" : "bg-navy/5 text-navy/60"
                 }`}
               >
@@ -121,11 +152,11 @@ function MovementToy() {
         </div>
       </div>
 
-      {/* Right: Live Math + Operator Breakdown */}
-      <div className="flex flex-col justify-between gap-2 rounded-2xl border border-navy/10 bg-[#121633] p-3.5 text-white">
+      {/* Right: Matching Block Preview + Plain Math */}
+      <div className="flex flex-col justify-between gap-2.5 rounded-2xl border-2 border-sky-200/80 bg-[#F4F8FF] p-3.5">
         <div className="flex items-center justify-between gap-2">
-          <span className="text-[10px] font-extrabold uppercase tracking-wider text-turquoise">
-            Live Coordinate Math
+          <span className="text-[10px] font-extrabold uppercase tracking-wider text-primary">
+            How Your Blocks Work
           </span>
           <button
             type="button"
@@ -135,34 +166,37 @@ function MovementToy() {
               setLastMove({ btn: null, before: 260, dy: 0, after: 260, correct: true });
             }}
             className={`cursor-pointer rounded-full px-2.5 py-0.5 text-[10px] font-black ${
-              fixed ? "bg-emerald-400 text-[#121633]" : "bg-amber-400 text-[#121633]"
+              fixed ? "bg-emerald-500 text-white" : "bg-amber-400 text-navy"
             }`}
           >
-            {fixed ? "Fixed: -speed" : "Buggy: +speed"}
+            {fixed ? "Fixed Blocks ✓" : "Buggy Blocks ✕"}
           </button>
         </div>
 
-        <div className="space-y-1 rounded-xl bg-white/5 p-2.5 font-mono text-xs">
-          <div className={lastMove.btn === "UP" ? "font-bold text-[#FFC93C]" : "text-white/60"}>
-            if (up) {"{"} dy = {fixed ? "-speed" : "speed"}; {"}"}
-          </div>
-          <div className={lastMove.btn === "DOWN" ? "font-bold text-[#FFC93C]" : "text-white/60"}>
-            if (down) {"{"} dy = {fixed ? "speed" : "-speed"}; {"}"}
-          </div>
-          <div className="mt-1.5 border-t border-white/10 pt-1.5 text-[11px]">
-            {lastMove.btn ? (
-              <span className={lastMove.correct ? "text-emerald-300" : "text-rose-300"}>
-                y: {lastMove.before} {lastMove.dy >= 0 ? `+ ${lastMove.dy}` : `- ${Math.abs(lastMove.dy)}`} = <strong>{lastMove.after}</strong>{" "}
-                {lastMove.dy < 0 ? "(UP ↑)" : "(DOWN ↓)"}
-              </span>
-            ) : (
-              <span className="text-white/55">Tap ▲ UP or ▼ DOWN to trace y!</span>
-            )}
-          </div>
+        <div className="space-y-1.5">
+          <BlockChip color="#236B93" active={lastMove.btn === "UP"}>
+            <span>when UP is pressed, move by</span>
+            <SlotValue>{fixed ? "-speed" : "speed"}</SlotValue>
+          </BlockChip>
+          <BlockChip color="#236B93" active={lastMove.btn === "DOWN"}>
+            <span>when DOWN is pressed, move by</span>
+            <SlotValue>{fixed ? "speed" : "-speed"}</SlotValue>
+          </BlockChip>
         </div>
 
-        <p className="text-[11px] font-semibold leading-snug text-white/80">
-          <strong className="text-[#FFC93C]">Concept:</strong> Screens measure <code className="text-turquoise">y = 0</code> at the <strong>TOP</strong>, so subtracting (<code className="text-turquoise">-</code>) flies UP!
+        <div className="rounded-xl bg-white px-3 py-2 text-xs font-bold shadow-xs">
+          {lastMove.btn ? (
+            <span className={lastMove.correct ? "text-emerald-700" : "text-rose-700"}>
+              Height: {lastMove.before} {lastMove.dy >= 0 ? `+ ${lastMove.dy}` : `- ${Math.abs(lastMove.dy)}`} = <strong>{lastMove.after}</strong>{" "}
+              {lastMove.dy < 0 ? "(Climbed UP ↑)" : "(Dropped DOWN ↓)"}
+            </span>
+          ) : (
+            <span className="text-navy/55">Tap ▲ UP or ▼ DOWN to watch height change!</span>
+          )}
+        </div>
+
+        <p className="text-[11px] font-semibold leading-snug text-navy/75">
+          <strong className="text-primary">Remember:</strong> Top of screen is <strong>0</strong>. Minus (<strong>-</strong>) climbs UP, plus (<strong>+</strong>) drops DOWN!
         </p>
       </div>
     </div>
@@ -170,7 +204,7 @@ function MovementToy() {
 }
 
 /* ============================================================================
- * MISSION 2 — Variables & Assignment (onCoinCollected)
+ * MISSION 2 — Variables & Assignment (Block color: #6450D2)
  * ========================================================================== */
 function VariableToy() {
   const [step, setStep] = useState<0 | 1 | 5>(0);
@@ -196,13 +230,15 @@ function VariableToy() {
         <div className="flex items-center justify-between gap-3">
           <div className="flex items-center gap-3">
             <motion.div
-              key={score + "-" + history.length}
+              key={`${score}-${history.length}`}
               initial={{ scale: 0.85 }}
               animate={{ scale: 1 }}
               transition={{ type: "spring", stiffness: 360, damping: 16 }}
               className="flex h-16 w-20 flex-col items-center justify-center rounded-2xl border-2 border-amber-400 bg-white shadow-sm"
             >
-              <span className="font-mono text-[10px] font-black text-amber-600">let score</span>
+              <span className="text-[10px] font-black uppercase tracking-wider text-amber-600">
+                Score Box
+              </span>
               <span className="font-display text-2xl font-black text-navy">{score}</span>
             </motion.div>
             <div>
@@ -213,13 +249,12 @@ function VariableToy() {
                     : "bg-amber-200 text-amber-900"
                 }`}
               >
-                {step === 1 ? "Just Right (+1)" : step === 0 ? "Bug: Stuck (+0)" : "Too Much (+5)"}
+                {step === 1 ? "Just Right (+1)" : step === 0 ? "Bug: Stuck at 0" : "Too Many (+5)"}
               </span>
-              <p className="mt-1 font-mono text-xs font-black text-navy">
-                score += {step};
-              </p>
-              <p className="text-[11px] font-semibold text-navy/60">
-                same as <code className="font-mono">score = score + {step}</code>
+              <p className="mt-1 text-xs font-bold text-navy/75">
+                {step === 0
+                  ? "Adding 0 never changes the box!"
+                  : `Each coin adds ${step} into the box.`}
               </p>
             </div>
           </div>
@@ -241,13 +276,13 @@ function VariableToy() {
                 key={v}
                 type="button"
                 onClick={() => reset(v)}
-                className={`cursor-pointer rounded-xl px-2.5 py-1.5 font-mono text-[11px] font-black ${
+                className={`cursor-pointer rounded-xl px-2.5 py-1.5 text-[11px] font-black ${
                   step === v
                     ? v === 1 ? "bg-emerald-500 text-white" : "bg-amber-400 text-navy"
                     : "bg-white text-navy/65 hover:bg-navy/5"
                 }`}
               >
-                +={v}
+                Add {v}
               </button>
             ))}
           </div>
@@ -261,26 +296,34 @@ function VariableToy() {
         </div>
       </div>
 
-      {/* Right: Memory Assignment Trace */}
-      <div className="flex flex-col justify-between gap-2 rounded-2xl border border-navy/10 bg-[#121633] p-3.5 text-white">
-        <span className="text-[10px] font-extrabold uppercase tracking-wider text-turquoise">
-          Variable Memory Trace
+      {/* Right: Matching Block Preview + Memory Steps */}
+      <div className="flex flex-col justify-between gap-2.5 rounded-2xl border-2 border-purple-200/80 bg-[#F7F5FF] p-3.5">
+        <span className="text-[10px] font-extrabold uppercase tracking-wider text-primary">
+          How Your Block Works
         </span>
 
-        <div className="min-h-[4.5rem] space-y-1 rounded-xl bg-white/5 p-2.5 font-mono text-[11px]">
+        <div>
+          <BlockChip color="#6450D2" active={history.length > 0}>
+            <span>add</span>
+            <SlotValue>{step}</SlotValue>
+            <span>to score</span>
+          </BlockChip>
+        </div>
+
+        <div className="min-h-[3.5rem] space-y-1 rounded-xl bg-white px-3 py-2 text-xs font-bold shadow-xs">
           {history.length === 0 ? (
-            <p className="text-white/55">Tap &ldquo;+ Coin&rdquo; to watch memory update!</p>
+            <p className="text-navy/50">Tap &ldquo;+ Coin&rdquo; to watch the score box grow!</p>
           ) : (
             history.map((h, i) => (
-              <div key={i} className={h.add === 1 ? "text-emerald-300" : "text-amber-200"}>
-                score = {h.before} + {h.add} → <strong>{h.after}</strong>
+              <div key={i} className={h.add === 1 ? "text-emerald-700" : "text-amber-700"}>
+                Coin {i + 1}: {h.before} + {h.add} → <strong>{h.after}</strong>
               </div>
             ))
           )}
         </div>
 
-        <p className="text-[11px] font-semibold leading-snug text-white/80">
-          <strong className="text-[#FFC93C]">Concept:</strong> A <strong>variable</strong> stores data in memory. <code className="text-turquoise">+= 1</code> reads the old total, adds 1, and saves it back!
+        <p className="text-[11px] font-semibold leading-snug text-navy/75">
+          <strong className="text-primary">Remember:</strong> A <strong>variable</strong> is a box that remembers your total and updates it on every coin!
         </p>
       </div>
     </div>
@@ -288,32 +331,26 @@ function VariableToy() {
 }
 
 /* ============================================================================
- * MISSION 3 — Conditionals & Boolean Logic (shouldLoseLife)
+ * MISSION 3 — Conditionals & Boolean Logic (Block color: #C85A25)
  * ========================================================================== */
 function ConditionToy() {
-  const [isColliding, setIsColliding] = useState(true);
+  const [touching, setTouching] = useState(true);
   const [shielded, setShielded] = useState(false);
-  const [rule, setRule] = useState<"buggy" | "simple" | "pro">("buggy");
+  const [rule, setRule] = useState<"buggy" | "pro">("buggy");
 
-  const result =
-    rule === "buggy"
-      ? !isColliding
-      : rule === "simple"
-        ? isColliding
-        : isColliding && !shielded;
-
-  const expected = isColliding && !shielded;
+  const result = rule === "buggy" ? !touching : touching && !shielded;
+  const expected = touching && !shielded;
   const matchesGoal = result === expected;
 
   return (
     <div className="grid gap-3 md:grid-cols-[1.15fr_1fr]">
       {/* Left: Visual Crash + Shield Switches */}
-      <div className="flex flex-col justify-between gap-2.5 rounded-2xl border-2 border-purple-200 bg-lavender-light/55 p-3.5">
+      <div className="flex flex-col justify-between gap-2.5 rounded-2xl border-2 border-orange-200 bg-orange-50/60 p-3.5">
         <div className="flex items-center justify-between gap-2 rounded-xl bg-white p-3 shadow-xs">
           <div className="flex items-center gap-1.5 text-2xl">
             <span>{shielded ? "🛡️🪁" : "🪁"}</span>
             <span className="text-xs font-black text-navy/40">
-              {isColliding ? "💥" : "···"}
+              {touching ? "💥" : "···"}
             </span>
             <span>🪨</span>
           </div>
@@ -329,85 +366,83 @@ function ConditionToy() {
         <div className="flex flex-wrap gap-1.5">
           <button
             type="button"
-            onClick={() => setIsColliding((v) => !v)}
-            className={`cursor-pointer rounded-xl px-2.5 py-1.5 font-mono text-[11px] font-black ${
-              isColliding ? "bg-rose-500 text-white" : "bg-white text-navy/70"
+            onClick={() => setTouching((v) => !v)}
+            className={`cursor-pointer rounded-xl px-2.5 py-1.5 text-[11px] font-black ${
+              touching ? "bg-rose-500 text-white" : "bg-white text-navy/70"
             }`}
           >
-            isColliding: {String(isColliding)}
+            Touching Rock: {touching ? "YES" : "NO"}
           </button>
           <button
             type="button"
             onClick={() => setShielded((v) => !v)}
-            className={`cursor-pointer rounded-xl px-2.5 py-1.5 font-mono text-[11px] font-black ${
+            className={`cursor-pointer rounded-xl px-2.5 py-1.5 text-[11px] font-black ${
               shielded ? "bg-turquoise text-navy" : "bg-white text-navy/70"
             }`}
           >
-            shielded: {String(shielded)}
+            Shield On: {shielded ? "YES" : "NO"}
           </button>
         </div>
 
         <div className="flex flex-wrap gap-1">
-          {(
-            [
-              { id: "buggy" as const, label: "!isColliding (Bug)" },
-              { id: "pro" as const, label: "isColliding && !shielded (Fix)" },
-            ]
-          ).map((r) => (
-            <button
-              key={r.id}
-              type="button"
-              onClick={() => setRule(r.id)}
-              className={`cursor-pointer rounded-lg px-2.5 py-1 font-mono text-[10px] font-black ${
-                rule === r.id
-                  ? r.id === "pro" ? "bg-emerald-500 text-white" : "bg-amber-400 text-navy"
-                  : "bg-white text-navy/60"
-              }`}
-            >
-              {r.label}
-            </button>
-          ))}
+          <button
+            type="button"
+            onClick={() => setRule("buggy")}
+            className={`cursor-pointer rounded-lg px-2.5 py-1 text-[10px] font-black ${
+              rule === "buggy" ? "bg-amber-400 text-navy" : "bg-white text-navy/60"
+            }`}
+          >
+            Buggy: !isColliding
+          </button>
+          <button
+            type="button"
+            onClick={() => setRule("pro")}
+            className={`cursor-pointer rounded-lg px-2.5 py-1 text-[10px] font-black ${
+              rule === "pro" ? "bg-emerald-500 text-white" : "bg-white text-navy/60"
+            }`}
+          >
+            Fixed: isColliding &amp;&amp; !shielded
+          </button>
         </div>
       </div>
 
-      {/* Right: Live Boolean Truth Gate */}
-      <div className="flex flex-col justify-between gap-2 rounded-2xl border border-navy/10 bg-[#121633] p-3.5 text-white">
+      {/* Right: Matching Block Preview + YES/NO Decision */}
+      <div className="flex flex-col justify-between gap-2.5 rounded-2xl border-2 border-orange-200/80 bg-[#FFF8F4] p-3.5">
         <div className="flex items-center justify-between">
-          <span className="text-[10px] font-extrabold uppercase tracking-wider text-turquoise">
-            Boolean Gate Evaluator
+          <span className="text-[10px] font-extrabold uppercase tracking-wider text-[#C85A25]">
+            How Your Block Decides
           </span>
-          <span className={`rounded-full px-2 py-0.5 text-[10px] font-black ${matchesGoal ? "bg-emerald-400/20 text-emerald-300" : "bg-rose-400/20 text-rose-300"}`}>
-            {matchesGoal ? "Matches Goal ✓" : "Wrong Result ✕"}
+          <span
+            className={`rounded-full px-2 py-0.5 text-[10px] font-black ${
+              matchesGoal ? "bg-emerald-100 text-emerald-800" : "bg-rose-100 text-rose-700"
+            }`}
+          >
+            {matchesGoal ? "Right Answer ✓" : "Backwards ✕"}
           </span>
         </div>
 
-        <div className="space-y-1 rounded-xl bg-white/5 p-2.5 font-mono text-[11px]">
+        <div>
+          <BlockChip color="#C85A25" active>
+            <span>lose a life if</span>
+            <SlotValue>{rule === "buggy" ? "!isColliding" : "isColliding && !shielded"}</SlotValue>
+          </BlockChip>
+        </div>
+
+        <div className="rounded-xl bg-white px-3 py-2 text-xs font-bold shadow-xs">
           {rule === "buggy" ? (
-            <>
-              <div className="text-amber-200">
-                !isColliding → !{String(isColliding)} = <strong>{String(!isColliding)}</strong>
-              </div>
-              <div className="text-rose-300">
-                The ! flips true → false!
-              </div>
-            </>
+            <span className="text-rose-700">
+              &ldquo;!&rdquo; flips YES ↔ NO — so crashing says NO and flying safely says YES!
+            </span>
           ) : (
-            <>
-              <div>
-                isColliding = <strong className={isColliding ? "text-emerald-300" : "text-white/50"}>{String(isColliding)}</strong>
-              </div>
-              <div>
-                !shielded = <strong className={!shielded ? "text-emerald-300" : "text-white/50"}>{String(!shielded)}</strong>
-              </div>
-              <div className="border-t border-white/10 pt-1 text-[#FFC93C]">
-                {String(isColliding)} && {String(!shielded)} → <strong>{String(result)}</strong>
-              </div>
-            </>
+            <span className="text-emerald-700">
+              Touching ({touching ? "YES" : "NO"}) AND Shield Off ({!shielded ? "YES" : "NO"}) →{" "}
+              <strong>{result ? "Lose Life" : "Stay Safe"}</strong>
+            </span>
           )}
         </div>
 
-        <p className="text-[11px] font-semibold leading-snug text-white/80">
-          <strong className="text-[#FFC93C]">Concept:</strong> <code className="text-turquoise">!</code> means NOT, and <code className="text-turquoise">&&</code> (AND) is only true when <strong>both</strong> sides are true!
+        <p className="text-[11px] font-semibold leading-snug text-navy/75">
+          <strong className="text-[#C85A25]">Remember:</strong> <strong>!</strong> means NOT, and <strong>&amp;&amp;</strong> (AND) needs <strong>both</strong> checks to be YES!
         </p>
       </div>
     </div>
@@ -415,43 +450,45 @@ function ConditionToy() {
 }
 
 /* ============================================================================
- * MISSION 4 — Loops & Counter Stepping (spawnWaveObstacles)
+ * MISSION 4 — Loops & Counter Stepping (Block color: #198563)
  * ========================================================================== */
 function LoopToy() {
   const [limit, setLimit] = useState<1 | 3 | 5>(1);
-  const [currentI, setCurrentI] = useState(0);
-  const [spawned, setSpawned] = useState<number[]>([0]);
+  const [currentStep, setCurrentStep] = useState(1);
+  const [spawned, setSpawned] = useState<number[]>([1]);
   const [autoRunning, setAutoRunning] = useState(false);
 
-  const stopped = currentI >= limit;
+  const done = currentStep >= limit;
 
   useEffect(() => {
     if (!autoRunning) return;
-    if (currentI >= limit) {
+    if (currentStep >= limit) {
       setAutoRunning(false);
       return;
     }
     const t = setTimeout(() => {
-      setSpawned((prev) => [...prev, currentI]);
-      setCurrentI((i) => i + 1);
+      const next = currentStep + 1;
+      setSpawned((prev) => [...prev, next]);
+      setCurrentStep(next);
     }, 260);
     return () => clearTimeout(t);
-  }, [autoRunning, currentI, limit]);
+  }, [autoRunning, currentStep, limit]);
 
   const startOver = (nextLimit: 1 | 3 | 5, auto: boolean) => {
     setLimit(nextLimit);
-    setCurrentI(0);
+    setCurrentStep(0);
     setSpawned([]);
     setAutoRunning(auto);
   };
 
   const stepOne = () => {
     setAutoRunning(false);
-    if (currentI < limit) {
-      setSpawned((prev) => [...prev, currentI]);
-      setCurrentI((i) => i + 1);
+    if (currentStep < limit) {
+      const next = currentStep + 1;
+      setSpawned((prev) => [...prev, next]);
+      setCurrentStep(next);
     } else {
-      setCurrentI(0);
+      setCurrentStep(0);
       setSpawned([]);
     }
   };
@@ -462,18 +499,20 @@ function LoopToy() {
       <div className="flex flex-col justify-between gap-2.5 rounded-2xl border-2 border-emerald-200 bg-gradient-to-r from-sky-50 to-emerald-50 p-3.5">
         <div className="flex min-h-[4.5rem] flex-wrap items-center gap-2">
           {spawned.length === 0 ? (
-            <span className="text-xs font-bold text-navy/45">Press ▶ Run or Step +1 to spawn obstacles…</span>
+            <span className="text-xs font-bold text-navy/45">
+              Tap ▶ Run or Step +1 to repeat spawning…
+            </span>
           ) : (
-            spawned.map((slot) => (
+            spawned.map((num) => (
               <motion.div
-                key={`${limit}-${slot}`}
+                key={`${limit}-${num}`}
                 initial={{ scale: 0, y: 10 }}
                 animate={{ scale: 1, y: 0 }}
                 transition={{ type: "spring", stiffness: 320, damping: 18 }}
                 className="flex h-11 w-11 flex-col items-center justify-center rounded-xl bg-white shadow-xs ring-2 ring-emerald-300"
               >
                 <span className="text-sm">🌩️</span>
-                <span className="font-mono text-[9px] font-black text-navy/70">i={slot}</span>
+                <span className="text-[9px] font-black text-navy/70">#{num}</span>
               </motion.div>
             ))
           )}
@@ -486,13 +525,13 @@ function LoopToy() {
                 key={n}
                 type="button"
                 onClick={() => startOver(n, true)}
-                className={`cursor-pointer rounded-lg px-2.5 py-1.5 font-mono text-[11px] font-black ${
+                className={`cursor-pointer rounded-lg px-2.5 py-1.5 text-[11px] font-black ${
                   limit === n
                     ? n === 5 ? "bg-emerald-500 text-white" : "bg-amber-400 text-navy"
                     : "bg-white text-navy/65"
                 }`}
               >
-                i &lt; {n}
+                {n}×
               </button>
             ))}
           </div>
@@ -503,7 +542,7 @@ function LoopToy() {
               onClick={stepOne}
               className="inline-flex cursor-pointer items-center gap-1 rounded-xl bg-white px-2.5 py-1.5 text-[11px] font-extrabold text-navy shadow-xs hover:bg-navy/5"
             >
-              <StepForward size={12} /> {stopped ? "Reset" : "Step +1"}
+              <StepForward size={12} /> {done ? "Reset" : "Step +1"}
             </button>
             <button
               type="button"
@@ -516,36 +555,40 @@ function LoopToy() {
         </div>
       </div>
 
-      {/* Right: 3-Part Loop Anatomy */}
-      <div className="flex flex-col justify-between gap-2 rounded-2xl border border-navy/10 bg-[#121633] p-3.5 text-white">
+      {/* Right: Matching Block Preview + Repeat Counter */}
+      <div className="flex flex-col justify-between gap-2.5 rounded-2xl border-2 border-emerald-200/80 bg-[#F2FBF7] p-3.5">
         <div className="flex items-center justify-between">
-          <span className="text-[10px] font-extrabold uppercase tracking-wider text-turquoise">
-            For-Loop Inspector
+          <span className="text-[10px] font-extrabold uppercase tracking-wider text-[#198563]">
+            How Your Loop Block Works
           </span>
-          <span className="font-mono text-[11px] font-black text-[#FFC93C]">
-            {spawned.length} / 5 spawned
+          <span className="text-xs font-black text-[#198563]">
+            {spawned.length} / 5 clouds
           </span>
         </div>
 
-        <div className="space-y-1 rounded-xl bg-white/5 p-2.5 font-mono text-[11px]">
-          <div>
-            <span className="text-white/50">Counter:</span>{" "}
-            <strong className="text-[#FFC93C]">i = {currentI}</strong>
-          </div>
-          <div>
-            <span className="text-white/50">Check:</span>{" "}
-            <strong className={stopped ? "text-rose-300" : "text-emerald-300"}>
-              {currentI} &lt; {limit} → {stopped ? "FALSE (STOP!)" : "TRUE (spawn!)"}
-            </strong>
-          </div>
-          <div>
-            <span className="text-white/50">Next:</span>{" "}
-            <span className="text-white/80">i++ adds 1 each loop</span>
-          </div>
+        <div>
+          <BlockChip color="#198563" active={autoRunning || spawned.length > 0}>
+            <span>repeat</span>
+            <SlotValue>{limit}</SlotValue>
+            <span>times to spawn obstacles</span>
+          </BlockChip>
         </div>
 
-        <p className="text-[11px] font-semibold leading-snug text-white/80">
-          <strong className="text-[#FFC93C]">Concept:</strong> <code className="text-turquoise">for (let i = 0; i &lt; 5; i++)</code> counts 0, 1, 2, 3, 4 — repeating <strong>5 times</strong>!
+        <div className="rounded-xl bg-white px-3 py-2 text-xs font-bold shadow-xs">
+          {done ? (
+            <span className={limit === 5 ? "text-emerald-700" : "text-amber-700"}>
+              Finished {limit} {limit === 1 ? "pass" : "passes"} — loop stopped!{" "}
+              {limit === 5 ? "Full wave ready ✓" : "Sky needs 5!"}
+            </span>
+          ) : (
+            <span className="text-primary">
+              Pass {currentStep + 1} of {limit} — spawning next obstacle…
+            </span>
+          )}
+        </div>
+
+        <p className="text-[11px] font-semibold leading-snug text-navy/75">
+          <strong className="text-[#198563]">Remember:</strong> A <strong>loop</strong> repeats the exact same block until the repeat count is reached!
         </p>
       </div>
     </div>
@@ -553,11 +596,11 @@ function LoopToy() {
 }
 
 /* ============================================================================
- * MISSION 5 — Functions, Parameters & Return Values (canBlockDamage)
+ * MISSION 5 — Functions & Return Values (Block color: #AB488A)
  * ========================================================================== */
 function FunctionToy() {
   const [shieldActive, setShieldActive] = useState(true);
-  const [retMode, setRetMode] = useState<"false" | "true" | "param">("false");
+  const [retMode, setRetMode] = useState<"false" | "true" | "shieldActive">("false");
 
   const evalFn = (active: boolean) => {
     if (retMode === "false") return false;
@@ -571,24 +614,24 @@ function FunctionToy() {
 
   return (
     <div className="grid gap-3 md:grid-cols-[1.15fr_1fr]">
-      {/* Left: Visual Function Machine */}
-      <div className="flex flex-col justify-between gap-2.5 rounded-2xl border-2 border-indigo-200 bg-indigo-50/70 p-3.5">
+      {/* Left: Visual Shield Machine */}
+      <div className="flex flex-col justify-between gap-2.5 rounded-2xl border-2 border-fuchsia-200 bg-fuchsia-50/55 p-3.5">
         <div className="flex items-center justify-between gap-2 rounded-xl bg-white p-3 shadow-xs">
           <div className="text-center">
-            <span className="block text-[9px] font-black uppercase text-navy/45">Input</span>
-            <span className="font-mono text-xs font-black text-primary">
-              {String(shieldActive)}
+            <span className="block text-[9px] font-black uppercase text-navy/45">Shield</span>
+            <span className="text-xs font-black text-primary">
+              {shieldActive ? "🛡️ ON" : "🪁 OFF"}
             </span>
           </div>
           <span className="text-xs font-black text-navy/35">→</span>
-          <div className="rounded-xl bg-[#1B1F47] px-2.5 py-1.5 text-center font-mono text-[10px] font-bold text-[#FFC93C]">
-            return {retMode === "param" ? "shieldActive" : retMode};
+          <div className="rounded-xl bg-[#AB488A] px-2.5 py-1.5 text-center text-[10px] font-extrabold text-white">
+            Answer: {retMode}
           </div>
           <span className="text-xs font-black text-navy/35">→</span>
           <div className="text-center">
-            <span className="block text-[9px] font-black uppercase text-navy/45">Output</span>
-            <span className={`font-mono text-xs font-black ${out ? "text-emerald-600" : "text-rose-600"}`}>
-              {out ? "🛡️ Block" : "💥 Hit"}
+            <span className="block text-[9px] font-black uppercase text-navy/45">Result</span>
+            <span className={`text-xs font-black ${out ? "text-emerald-600" : "text-rose-600"}`}>
+              {out ? "Blocked ✓" : "Crash 💥"}
             </span>
           </div>
         </div>
@@ -601,57 +644,58 @@ function FunctionToy() {
               shieldActive ? "bg-turquoise text-navy" : "bg-white text-navy/75"
             }`}
           >
-            <Shield size={12} /> shieldActive: {String(shieldActive)}
+            <Shield size={12} /> Shield: {shieldActive ? "ON" : "OFF"}
           </button>
 
           <div className="flex gap-1">
-            {(
-              [
-                { id: "false" as const, label: "false" },
-                { id: "true" as const, label: "true" },
-                { id: "param" as const, label: "shieldActive" },
-              ]
-            ).map((opt) => (
+            {(["false", "true", "shieldActive"] as const).map((opt) => (
               <button
-                key={opt.id}
+                key={opt}
                 type="button"
-                onClick={() => setRetMode(opt.id)}
+                onClick={() => setRetMode(opt)}
                 className={`cursor-pointer rounded-lg px-2 py-1 font-mono text-[10px] font-black ${
-                  retMode === opt.id
-                    ? opt.id === "param" ? "bg-emerald-500 text-white" : "bg-amber-400 text-navy"
+                  retMode === opt
+                    ? opt === "shieldActive" ? "bg-emerald-500 text-white" : "bg-amber-400 text-navy"
                     : "bg-white text-navy/65"
                 }`}
               >
-                {opt.label}
+                {opt}
               </button>
             ))}
           </div>
         </div>
       </div>
 
-      {/* Right: 2-Case Contract Table */}
-      <div className="flex flex-col justify-between gap-2 rounded-2xl border border-navy/10 bg-[#121633] p-3.5 text-white">
-        <span className="text-[10px] font-extrabold uppercase tracking-wider text-turquoise">
-          Function Return Contract
+      {/* Right: Matching Block Preview + Both Test Cases */}
+      <div className="flex flex-col justify-between gap-2.5 rounded-2xl border-2 border-fuchsia-200/80 bg-[#FDF5FA] p-3.5">
+        <span className="text-[10px] font-extrabold uppercase tracking-wider text-[#AB488A]">
+          How Your Function Block Answers
         </span>
 
-        <div className="space-y-1 rounded-xl bg-white/5 p-2.5 font-mono text-[11px]">
+        <div>
+          <BlockChip color="#AB488A" active>
+            <span>can shield block? return</span>
+            <SlotValue>{retMode}</SlotValue>
+          </BlockChip>
+        </div>
+
+        <div className="space-y-1 rounded-xl bg-white px-3 py-2 text-xs font-bold shadow-xs">
           <div className="flex items-center justify-between">
-            <span>canBlockDamage(true)</span>
-            <strong className={passOn ? "text-emerald-300" : "text-rose-300"}>
-              → {String(evalFn(true))} {passOn ? "✓" : "✕"}
+            <span>When Shield is ON:</span>
+            <strong className={passOn ? "text-emerald-700" : "text-rose-600"}>
+              {evalFn(true) ? "Blocks ✓" : "Fails ✕"}
             </strong>
           </div>
           <div className="flex items-center justify-between">
-            <span>canBlockDamage(false)</span>
-            <strong className={passOff ? "text-emerald-300" : "text-rose-300"}>
-              → {String(evalFn(false))} {passOff ? "✓" : "✕"}
+            <span>When Shield is OFF:</span>
+            <strong className={passOff ? "text-emerald-700" : "text-rose-600"}>
+              {evalFn(false) ? "Cheating ✕" : "Takes Hit ✓"}
             </strong>
           </div>
         </div>
 
-        <p className="text-[11px] font-semibold leading-snug text-white/80">
-          <strong className="text-[#FFC93C]">Concept:</strong> Returning the <strong>parameter</strong> (<code className="text-turquoise">shieldActive</code>) makes one function handle both ON and OFF!
+        <p className="text-[11px] font-semibold leading-snug text-navy/75">
+          <strong className="text-[#AB488A]">Remember:</strong> Answering with <strong>shieldActive</strong> lets one function handle both ON and OFF!
         </p>
       </div>
     </div>
