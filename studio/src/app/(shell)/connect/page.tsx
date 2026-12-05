@@ -1,7 +1,8 @@
 "use client";
 
 import Link from "next/link";
-import { useCallback, useEffect, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
+import { AnimatePresence, motion } from "framer-motion";
 import {
   ArrowRight,
   CheckCircle2,
@@ -16,6 +17,7 @@ import {
   Trophy,
   Unplug,
   Wifi,
+  X,
 } from "lucide-react";
 import { MissionWorkbench } from "./mission-workbench";
 import { notifyGoSessionChanged } from "@/lib/go-connection";
@@ -29,6 +31,12 @@ import {
 } from "./session";
 
 const CODE_LIFETIME_MS = 2 * 60_000;
+const NOTICE_DURATION_MS = 4500;
+
+type ToastNotice = {
+  id: number;
+  text: string;
+};
 
 type DeviceInfo = {
   deviceId: string;
@@ -46,7 +54,40 @@ export default function ConnectPage() {
   const [now, setNow] = useState(() => Date.now());
   const [expiresAt, setExpiresAt] = useState<number | null>(null);
   const [device, setDevice] = useState<DeviceInfo | null>(null);
-  const [notices, setNotices] = useState<string[]>([]);
+  const [notices, setNotices] = useState<ToastNotice[]>([]);
+  const noticeIdRef = useRef(0);
+  const noticeTimersRef = useRef<Map<number, ReturnType<typeof setTimeout>>>(new Map());
+
+  const dismissNotice = useCallback((id: number) => {
+    const timer = noticeTimersRef.current.get(id);
+    if (timer) {
+      clearTimeout(timer);
+      noticeTimersRef.current.delete(id);
+    }
+    setNotices((prev) => prev.filter((item) => item.id !== id));
+  }, []);
+
+  const pushNotice = useCallback((text: string) => {
+    const id = ++noticeIdRef.current;
+    setNotices((prev) => {
+      // Avoid stacking duplicate messages
+      const deduped = prev.filter((item) => item.text !== text);
+      return [...deduped.slice(-1), { id, text }];
+    });
+    const timer = setTimeout(() => {
+      noticeTimersRef.current.delete(id);
+      setNotices((prev) => prev.filter((item) => item.id !== id));
+    }, NOTICE_DURATION_MS);
+    noticeTimersRef.current.set(id, timer);
+  }, []);
+
+  useEffect(() => {
+    const timers = noticeTimersRef.current;
+    return () => {
+      timers.forEach((timer) => clearTimeout(timer));
+      timers.clear();
+    };
+  }, []);
 
   useEffect(() => {
     const stored = sessionStorage.getItem(storageKey);
@@ -95,10 +136,9 @@ export default function ConnectPage() {
           if (next.resetSignal) {
             resetAllProgress();
             clearLocalMissionDrafts();
-            setNotices((prev) => [
-              ...prev.slice(-2),
-              "Progress reset on ILMUplay Go — Studio is synced and ready from Mission 1!",
-            ]);
+            pushNotice(
+              "Progress reset on ILMUplay Go — Studio is synced and ready from Mission 1!"
+            );
           }
           setState(next);
           setError("");
@@ -145,7 +185,7 @@ export default function ConnectPage() {
       active = false;
       clearTimeout(timer);
     };
-  }, [pair, resetAllProgress, clearLocalMissionDrafts]);
+  }, [pair, resetAllProgress, clearLocalMissionDrafts, pushNotice]);
 
   // Countdown for the pairing code validity. It only matters while no
   // console has paired yet; once paired the mission poll drives the UI.
@@ -155,10 +195,6 @@ export default function ConnectPage() {
     const tick = setInterval(() => setNow(Date.now()), 1000);
     return () => clearInterval(tick);
   }, [waiting]);
-
-  const pushNotice = useCallback((text: string) => {
-    setNotices((prev) => [...prev.slice(-2), text]);
-  }, []);
 
   async function start() {
     setBusy(true);
@@ -393,15 +429,50 @@ export default function ConnectPage() {
           {error}
         </p>
       )}
-      {notices.map((text) => (
-        <p
-          key={text}
-          role="status"
-          className="rounded-2xl border-2 border-emerald-300 bg-emerald-50 p-4 text-sm font-semibold text-emerald-900 shadow-sm"
-        >
-          {text}
-        </p>
-      ))}
+
+      {/* Auto-dismissing floating toast notifications */}
+      <div
+        aria-live="polite"
+        className="pointer-events-none fixed right-4 top-20 z-50 flex w-[calc(100vw-2rem)] max-w-sm flex-col gap-2.5 sm:right-6"
+      >
+        <AnimatePresence initial={false}>
+          {notices.map((notice) => (
+            <motion.div
+              key={notice.id}
+              initial={{ opacity: 0, y: -16, scale: 0.96 }}
+              animate={{ opacity: 1, y: 0, scale: 1 }}
+              exit={{ opacity: 0, y: -12, scale: 0.96 }}
+              transition={{ duration: 0.22 }}
+              role="status"
+              className="pointer-events-auto relative overflow-hidden rounded-2xl border border-emerald-400/35 bg-[#161B3E]/95 px-4 py-3.5 text-white shadow-[0_16px_40px_rgba(11,14,36,0.42)] backdrop-blur-md"
+            >
+              <div className="flex items-start gap-3">
+                <span className="mt-0.5 flex h-6 w-6 shrink-0 items-center justify-center rounded-full bg-emerald-400/20 text-emerald-300">
+                  <CheckCircle2 size={15} aria-hidden="true" />
+                </span>
+                <p className="flex-1 text-xs font-bold leading-snug text-white/95 sm:text-sm">
+                  {notice.text}
+                </p>
+                <button
+                  type="button"
+                  onClick={() => dismissNotice(notice.id)}
+                  aria-label="Dismiss notification"
+                  className="flex h-6 w-6 shrink-0 cursor-pointer items-center justify-center rounded-full text-white/55 transition-colors hover:bg-white/10 hover:text-white"
+                >
+                  <X size={14} aria-hidden="true" />
+                </button>
+              </div>
+              <motion.div
+                aria-hidden="true"
+                initial={{ scaleX: 1 }}
+                animate={{ scaleX: 0 }}
+                transition={{ duration: NOTICE_DURATION_MS / 1000, ease: "linear" }}
+                className="absolute inset-x-0 bottom-0 h-1 origin-left bg-gradient-to-r from-emerald-400 to-turquoise"
+              />
+            </motion.div>
+          ))}
+        </AnimatePresence>
+      </div>
 
       {/* ===== State 1: Not Paired ===== */}
       {!pair && (
