@@ -474,12 +474,13 @@ export function PenangArt({ className = "" }: { className?: string }) {
   );
 }
 
-const avatarColors: Record<string, { bg: string; face: string }> = {
-  fox: { bg: "#FFB86B", face: "#191936" },
-  cat: { bg: "#A78BFA", face: "#191936" },
-  owl: { bg: "#22A06B", face: "#FFFFFF" },
-  panda: { bg: "#2B2B55", face: "#FFFFFF" },
-  rabbit: { bg: "#F1ECFF", face: "#191936" },
+export const AVATAR_META: Record<string, { label: string; bg: string; accent: string }> = {
+  fox: { label: "Fox", bg: "#FFE3BD", accent: "#F4711C" },
+  tiger: { label: "Harimau", bg: "#FFF0B8", accent: "#E07A12" },
+  cat: { label: "Astro Cat", bg: "#E9E0FF", accent: "#6D4AFF" },
+  owl: { label: "Tech Owl", bg: "#D4F5EC", accent: "#198563" },
+  panda: { label: "Panda", bg: "#DCEBFF", accent: "#2855E8" },
+  rabbit: { label: "Sky Bunny", bg: "#FFE2EC", accent: "#D9487B" },
 };
 
 export function StudentAvatar({
@@ -491,32 +492,171 @@ export function StudentAvatar({
   size?: number;
   ring?: boolean;
 }) {
-  const colors = avatarColors[avatar] ?? avatarColors.fox;
+  const key = AVATAR_META[avatar] ? avatar : "fox";
+  const meta = AVATAR_META[key];
+
   return (
     <svg
       width={size}
       height={size}
-      viewBox="0 0 48 48"
+      viewBox="0 0 64 64"
       role="img"
-      aria-label={`Student avatar: ${avatar}`}
-      className={ring ? "ring-2 ring-white/60 rounded-full" : ""}
+      aria-label={`Student avatar: ${meta.label}`}
+      className={`shrink-0 rounded-full ${ring ? "ring-2 ring-white/70" : ""}`}
     >
-      <circle cx="24" cy="24" r="24" fill={colors.bg} />
-      {/* Ears */}
-      <path d="M10 16 L14 6 L20 13 Z" fill={colors.bg} />
-      <path d="M38 16 L34 6 L28 13 Z" fill={colors.bg} />
-      {/* Eyes */}
-      <circle cx="18" cy="24" r="3" fill={colors.face} />
-      <circle cx="30" cy="24" r="3" fill={colors.face} />
-      {/* Snout */}
-      <path d="M24 28 L28 31 L24 34 L20 31 Z" fill="#FFFFFF" opacity="0.9" />
-      <circle cx="24" cy="31" r="1.4" fill="#191936" />
-      <path d="M19 37 Q24 40 29 37" stroke={colors.face} strokeWidth="1.6" strokeLinecap="round" fill="none" />
+      <circle cx="32" cy="32" r="32" fill={meta.bg} />
+
+      {key === "fox" && (
+        <g>
+          {/* Pointed ears */}
+          <path d="M12 26 L16 8 L28 18 Z" fill="#F4711C" />
+          <path d="M15 23 L17.5 12 L24 19 Z" fill="#FFF4E3" />
+          <path d="M52 26 L48 8 L36 18 Z" fill="#F4711C" />
+          <path d="M49 23 L46.5 12 L40 19 Z" fill="#FFF4E3" />
+          {/* Head */}
+          <ellipse cx="32" cy="36" rx="20" ry="18" fill="#F4711C" />
+          {/* Cream cheeks */}
+          <path d="M12 36 Q20 34 32 46 Q44 34 52 36 Q51 54 32 54 Q13 54 12 36 Z" fill="#FFF8EE" />
+          {/* Eyes + shine */}
+          <circle cx="24" cy="34" r="3.4" fill="#1B2440" />
+          <circle cx="40" cy="34" r="3.4" fill="#1B2440" />
+          <circle cx="25.1" cy="32.8" r="1.2" fill="#FFFFFF" />
+          <circle cx="41.1" cy="32.8" r="1.2" fill="#FFFFFF" />
+          {/* Blush */}
+          <ellipse cx="18.5" cy="39" rx="3" ry="1.8" fill="#FF9E80" opacity="0.65" />
+          <ellipse cx="45.5" cy="39" rx="3" ry="1.8" fill="#FF9E80" opacity="0.65" />
+          {/* Nose & smile */}
+          <path d="M29 40 Q32 38 35 40 L32 44 Z" fill="#1B2440" />
+          <path d="M27.5 46 Q32 49.5 36.5 46" stroke="#1B2440" strokeWidth="2" strokeLinecap="round" fill="none" />
+        </g>
+      )}
+
+      {key === "tiger" && (
+        <g>
+          {/* Round ears */}
+          <circle cx="16" cy="18" r="7.5" fill="#F59E0B" />
+          <circle cx="16" cy="18" r="4" fill="#FFF3D1" />
+          <circle cx="48" cy="18" r="7.5" fill="#F59E0B" />
+          <circle cx="48" cy="18" r="4" fill="#FFF3D1" />
+          {/* Head */}
+          <circle cx="32" cy="36" r="20" fill="#F59E0B" />
+          {/* Tiger stripes */}
+          <path d="M28 17 L30 23 M32 16 L32 23 M36 17 L34 23" stroke="#1B2440" strokeWidth="2.4" strokeLinecap="round" />
+          <path d="M13 33 L18 34 M13 38 L18 38 M51 33 L46 34 M51 38 L46 38" stroke="#1B2440" strokeWidth="2.2" strokeLinecap="round" />
+          {/* Cream muzzle */}
+          <ellipse cx="32" cy="44" rx="11" ry="8" fill="#FFF9EB" />
+          {/* Eyes */}
+          <circle cx="24" cy="33" r="3.4" fill="#1B2440" />
+          <circle cx="40" cy="33" r="3.4" fill="#1B2440" />
+          <circle cx="25.1" cy="31.8" r="1.2" fill="#FFFFFF" />
+          <circle cx="41.1" cy="31.8" r="1.2" fill="#FFFFFF" />
+          {/* Nose & happy grin */}
+          <path d="M29 40.5 Q32 39 35 40.5 L32 44 Z" fill="#C95510" />
+          <path d="M27 46 Q32 50 37 46" stroke="#1B2440" strokeWidth="2" strokeLinecap="round" fill="none" />
+        </g>
+      )}
+
+      {key === "cat" && (
+        <g>
+          {/* Tall cat ears */}
+          <path d="M13 27 L16 9 L28 19 Z" fill="#6D4AFF" />
+          <path d="M16 23 L18 13 L24.5 19.5 Z" fill="#F9A8D4" />
+          <path d="M51 27 L48 9 L36 19 Z" fill="#6D4AFF" />
+          <path d="M48 23 L46 13 L39.5 19.5 Z" fill="#F9A8D4" />
+          {/* Head */}
+          <ellipse cx="32" cy="37" rx="19.5" ry="17.5" fill="#7C5CFF" />
+          {/* Forehead star */}
+          <circle cx="32" cy="24" r="2.2" fill="#FFC93C" />
+          {/* Eyes */}
+          <circle cx="24" cy="35" r="3.6" fill="#1B2440" />
+          <circle cx="40" cy="35" r="3.6" fill="#1B2440" />
+          <circle cx="25.2" cy="33.7" r="1.3" fill="#FFFFFF" />
+          <circle cx="41.2" cy="33.7" r="1.3" fill="#FFFFFF" />
+          {/* Blush */}
+          <ellipse cx="18.5" cy="40" rx="3" ry="1.8" fill="#F9A8D4" opacity="0.75" />
+          <ellipse cx="45.5" cy="40" rx="3" ry="1.8" fill="#F9A8D4" opacity="0.75" />
+          {/* Whiskers */}
+          <path d="M10 38 L17 39 M11 43 L17 42 M54 38 L47 39 M53 43 L47 42" stroke="#EDE9FE" strokeWidth="1.6" strokeLinecap="round" />
+          {/* Cute cat mouth */}
+          <polygon points="30,40 34,40 32,42.5" fill="#F9A8D4" />
+          <path d="M27.5 44.5 Q30 47 32 44.5 Q34 47 36.5 44.5" stroke="#FFFFFF" strokeWidth="1.8" strokeLinecap="round" fill="none" />
+        </g>
+      )}
+
+      {key === "owl" && (
+        <g>
+          {/* Ear tufts */}
+          <path d="M14 22 L15 11 L24 18 Z" fill="#198563" />
+          <path d="M50 22 L49 11 L40 18 Z" fill="#198563" />
+          {/* Body/Head */}
+          <circle cx="32" cy="36" r="20" fill="#22A98F" />
+          {/* Belly scallops */}
+          <path d="M21 48 Q32 42 43 48 Q40 56 32 56 Q24 56 21 48 Z" fill="#D4F5EC" />
+          {/* Big owl glasses / eye rings */}
+          <circle cx="23.5" cy="33" r="8" fill="#FFFFFF" stroke="#1B2440" strokeWidth="2.4" />
+          <circle cx="40.5" cy="33" r="8" fill="#FFFFFF" stroke="#1B2440" strokeWidth="2.4" />
+          <line x1="31.5" y1="33" x2="32.5" y2="33" stroke="#1B2440" strokeWidth="2.4" />
+          {/* Pupils */}
+          <circle cx="24" cy="33" r="3.6" fill="#1B2440" />
+          <circle cx="40" cy="33" r="3.6" fill="#1B2440" />
+          <circle cx="25.2" cy="31.8" r="1.3" fill="#FFFFFF" />
+          <circle cx="41.2" cy="31.8" r="1.3" fill="#FFFFFF" />
+          {/* Golden beak */}
+          <path d="M28.5 39 L35.5 39 L32 45 Z" fill="#FFC93C" stroke="#C95510" strokeWidth="1.2" strokeLinejoin="round" />
+        </g>
+      )}
+
+      {key === "panda" && (
+        <g>
+          {/* Round dark ears */}
+          <circle cx="16" cy="18" r="7.5" fill="#1B2440" />
+          <circle cx="48" cy="18" r="7.5" fill="#1B2440" />
+          {/* White face */}
+          <circle cx="32" cy="36" r="20" fill="#FFFFFF" stroke="#1B2440" strokeWidth="1.5" />
+          {/* Tilted panda eye patches */}
+          <ellipse cx="23" cy="34" rx="6.2" ry="7.2" transform="rotate(-16 23 34)" fill="#1B2440" />
+          <ellipse cx="41" cy="34" rx="6.2" ry="7.2" transform="rotate(16 41 34)" fill="#1B2440" />
+          {/* Sparkling eyes */}
+          <circle cx="23.5" cy="33.5" r="2.6" fill="#FFFFFF" />
+          <circle cx="40.5" cy="33.5" r="2.6" fill="#FFFFFF" />
+          <circle cx="24" cy="33.8" r="1.3" fill="#1B2440" />
+          <circle cx="40" cy="33.8" r="1.3" fill="#1B2440" />
+          {/* Rosy cheeks */}
+          <ellipse cx="17.5" cy="41.5" rx="3" ry="1.8" fill="#FDA4AF" opacity="0.8" />
+          <ellipse cx="46.5" cy="41.5" rx="3" ry="1.8" fill="#FDA4AF" opacity="0.8" />
+          {/* Nose & smile */}
+          <ellipse cx="32" cy="41" rx="3.2" ry="2.2" fill="#1B2440" />
+          <path d="M27.5 45.5 Q32 49 36.5 45.5" stroke="#1B2440" strokeWidth="2" strokeLinecap="round" fill="none" />
+        </g>
+      )}
+
+      {key === "rabbit" && (
+        <g>
+          {/* Tall bunny ears */}
+          <ellipse cx="22" cy="16" rx="5.5" ry="13" transform="rotate(-8 22 16)" fill="#FFFFFF" stroke="#F472B6" strokeWidth="1.4" />
+          <ellipse cx="22" cy="17" rx="2.6" ry="8.5" transform="rotate(-8 22 17)" fill="#FBCFE8" />
+          <ellipse cx="42" cy="16" rx="5.5" ry="13" transform="rotate(8 42 16)" fill="#FFFFFF" stroke="#F472B6" strokeWidth="1.4" />
+          <ellipse cx="42" cy="17" rx="2.6" ry="8.5" transform="rotate(8 42 17)" fill="#FBCFE8" />
+          {/* Round white head */}
+          <circle cx="32" cy="39" r="18" fill="#FFFFFF" stroke="#F472B6" strokeWidth="1.4" />
+          {/* Eyes */}
+          <circle cx="24.5" cy="37" r="3.2" fill="#1B2440" />
+          <circle cx="39.5" cy="37" r="3.2" fill="#1B2440" />
+          <circle cx="25.5" cy="35.8" r="1.2" fill="#FFFFFF" />
+          <circle cx="40.5" cy="35.8" r="1.2" fill="#FFFFFF" />
+          {/* Rosy cheeks */}
+          <ellipse cx="19" cy="42" rx="3.2" ry="1.9" fill="#F9A8D4" opacity="0.75" />
+          <ellipse cx="45" cy="42" rx="3.2" ry="1.9" fill="#F9A8D4" opacity="0.75" />
+          {/* Pink nose & smile */}
+          <ellipse cx="32" cy="42.5" rx="2.4" ry="1.7" fill="#F472B6" />
+          <path d="M28 46 Q30 48.5 32 46 Q34 48.5 36 46" stroke="#1B2440" strokeWidth="1.8" strokeLinecap="round" fill="none" />
+        </g>
+      )}
     </svg>
   );
 }
 
-export const AVATAR_KEYS = Object.keys(avatarColors);
+export const AVATAR_KEYS = Object.keys(AVATAR_META);
 
 const achievementIcons: Record<string, ReactNode> = {
   bug: (
