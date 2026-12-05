@@ -16,7 +16,8 @@
  */
 
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
-import { ChevronDown, ChevronUp, Lightbulb, Loader2, RotateCcw, Send, Volume2, VolumeX } from "lucide-react";
+import { motion } from "framer-motion";
+import { ChevronDown, ChevronUp, Lightbulb, Loader2, RotateCcw, Send, Sparkles, Volume2, VolumeX } from "lucide-react";
 import { MentorAvatar, type MentorEmotion, type MentorGesture } from "@/components/mentor-avatar";
 import { MentorVoice, type Emotion as VoiceEmotion, type SpeakingStyle } from "@/lib/mentor-voice";
 import { useLearning } from "@/lib/learning-analytics";
@@ -104,7 +105,7 @@ export function MentorChatPanel({ bug, code, attempts, ageGroup = "9-11", sessio
   const [bubbles, setBubbles] = useState<Bubble[]>([]);
   const [question, setQuestion] = useState("");
   const [thinking, setThinking] = useState(false);
-  const [muted, setMuted] = useState(true);
+  const [muted, setMuted] = useState(false);
   const [speaking, setSpeaking] = useState(false);
   const [collapsed, setCollapsed] = useState(false);
   const [hintCount, setHintCount] = useState(0);
@@ -119,9 +120,8 @@ export function MentorChatPanel({ bug, code, attempts, ageGroup = "9-11", sessio
 
   useEffect(() => {
     voice.prime();
-    voice.setMuted(true);
+    voice.setMuted(false);
     return () => voice.destroy();
-    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [voice]);
 
   // Relay Run Code outcomes to the mentor's session-scoped hint context so
@@ -317,29 +317,50 @@ export function MentorChatPanel({ bug, code, attempts, ageGroup = "9-11", sessio
   // -- expanded panel ---------------------------------------------------------------
 
   return (
-    <aside
-      className="card mentor-companion flex max-h-[640px] flex-col overflow-hidden"
+    <motion.aside
+      initial={{ opacity: 0, y: 14 }}
+      animate={{ opacity: 1, y: 0 }}
+      transition={{ duration: 0.35, delay: 0.1 }}
+      className="flex max-h-[640px] flex-col overflow-hidden rounded-[1.75rem] border-2 border-navy/10 bg-white shadow-[0_14px_34px_rgba(27,36,64,0.08)]"
       aria-label="ILMU Mentor chat"
       data-testid="mentor-chat-panel"
     >
-      {/* header */}
-      <div className="flex items-center gap-2 border-b border-navy/5 px-4 py-2.5">
-        <MentorAvatar size={34} emotion={reaction.emotion} gesture={reaction.gesture} speaking={speaking} />
+      {/* Arcade Character Header */}
+      <div className="relative flex items-center gap-3 overflow-hidden bg-gradient-to-r from-[#1B1F47] via-[#282E6B] to-[#1B1F47] px-4 py-3 text-white">
+        <div className="relative flex h-12 w-12 shrink-0 items-center justify-center rounded-2xl border border-white/15 bg-white/10">
+          <MentorAvatar size={42} emotion={reaction.emotion} gesture={reaction.gesture} speaking={speaking} />
+        </div>
         <div className="min-w-0 flex-1">
-          <p className="font-display text-sm font-bold text-navy">ILMU Mentor</p>
-          <p className="text-[11px] leading-tight text-navy/55">
-            {thinking ? "Thinking…" : speaking ? "Speaking…" : "Your debugging buddy"}
+          <p className="flex items-center gap-1.5 font-display text-sm font-black text-white">
+            ILMU Mentor
+            <Sparkles size={12} className="text-[#FFC93C]" aria-hidden="true" />
+          </p>
+          <p className="flex items-center gap-1.5 text-[11px] font-semibold text-white/75">
+            <span className={`h-2 w-2 rounded-full ${speaking ? "animate-pulse bg-[#6EE7B7]" : thinking ? "animate-pulse bg-[#FFC93C]" : "bg-turquoise"}`} />
+            {thinking ? "Thinking of a clue…" : speaking ? "Speaking aloud…" : "Your coding buddy"}
           </p>
         </div>
-        <button type="button" className="btn-ghost !p-2" onClick={replayLast} aria-label="Replay last reply" title="Replay">
+        <button
+          type="button"
+          className="rounded-xl bg-white/10 p-2 text-white/80 transition-colors hover:bg-white/20 hover:text-white"
+          onClick={replayLast}
+          aria-label="Replay last reply"
+          title="Replay"
+        >
           <RotateCcw className="h-4 w-4" aria-hidden />
         </button>
-        <button type="button" className="btn-ghost !p-2" onClick={toggleMute} aria-label={muted ? "Unmute voice" : "Mute voice"} title={muted ? "Unmute" : "Mute"}>
+        <button
+          type="button"
+          className={`rounded-xl p-2 transition-colors ${muted ? "bg-white/10 text-white/60 hover:bg-white/20" : "bg-[#2BBFA3]/25 text-[#6EE7B7] hover:bg-[#2BBFA3]/35"}`}
+          onClick={toggleMute}
+          aria-label={muted ? "Unmute voice" : "Mute voice"}
+          title={muted ? "Voice Off" : "Voice On"}
+        >
           {muted ? <VolumeX className="h-4 w-4" aria-hidden /> : <Volume2 className="h-4 w-4" aria-hidden />}
         </button>
         <button
           type="button"
-          className="btn-ghost !p-2"
+          className="rounded-xl bg-white/10 p-2 text-white/80 transition-colors hover:bg-white/20 hover:text-white"
           onClick={() => {
             voice.stop();
             setSpeaking(false);
@@ -353,29 +374,34 @@ export function MentorChatPanel({ bug, code, attempts, ageGroup = "9-11", sessio
       </div>
 
       {/* messages */}
-      <div ref={listRef} className="flex-1 space-y-2.5 overflow-y-auto p-3.5" data-testid="mentor-chat-messages">
+      <div ref={listRef} className="flex-1 space-y-3 overflow-y-auto bg-gradient-to-b from-[#FAF8FF] to-white p-4" data-testid="mentor-chat-messages">
         {bubbles.length === 0 && (
-          <p className="rounded-2xl bg-lavender-light px-3.5 py-2.5 text-sm leading-relaxed text-navy" data-testid="mentor-chat-greeting">
-            Hi! I&apos;m ILMU Mentor. Ask me anything about this mission — I&apos;ll keep it short, and I won&apos;t give the answer away.
-          </p>
+          <div className="rounded-2xl border border-primary/15 bg-white p-3.5 text-sm font-medium leading-relaxed text-navy shadow-xs" data-testid="mentor-chat-greeting">
+            Hi! I&apos;m <strong className="text-primary">ILMU Mentor</strong>. Tap a question below or ask me anything — I&apos;ll give you clues without spoiling the answer!
+          </div>
         )}
         {bubbles.map((bubble) => (
-          <div
+          <motion.div
             key={bubble.id}
-            className={`mentor-chat-line max-w-[88%] rounded-2xl px-3.5 py-2.5 text-sm leading-relaxed ${
-              bubble.role === "student" ? "ml-auto bg-primary text-white" : "bg-lavender-light text-navy"
+            initial={{ opacity: 0, y: 8, scale: 0.97 }}
+            animate={{ opacity: 1, y: 0, scale: 1 }}
+            transition={{ duration: 0.22 }}
+            className={`mentor-chat-line max-w-[88%] rounded-2xl px-3.5 py-2.5 text-sm leading-relaxed shadow-xs ${
+              bubble.role === "student"
+                ? "ml-auto bg-primary font-semibold text-white"
+                : "border border-primary/10 bg-white font-medium text-navy"
             }`}
           >
             {bubble.hintLevel !== undefined && (
-              <p className="mb-1 text-[10px] font-bold uppercase tracking-wide text-primary/70">
-                Hint level {bubble.hintLevel}
+              <p className="mb-1 text-[10px] font-extrabold uppercase tracking-wider text-tangerine-deep">
+                Hint Level {bubble.hintLevel}
               </p>
             )}
             {bubble.text}
-          </div>
+          </motion.div>
         ))}
         {thinking && (
-          <div className="flex items-center gap-2 text-xs font-semibold text-navy/50" role="status">
+          <div className="flex items-center gap-2 text-xs font-bold text-primary/70" role="status">
             <Loader2 className="h-3.5 w-3.5 animate-spin" aria-hidden />
             Mentor is thinking…
           </div>
@@ -391,12 +417,12 @@ export function MentorChatPanel({ bug, code, attempts, ageGroup = "9-11", sessio
       </div>
 
       {/* quick questions + hint */}
-      <div className="flex flex-wrap gap-1.5 border-t border-navy/5 px-3 py-2">
+      <div className="flex flex-wrap gap-1.5 border-t border-navy/5 bg-white px-3.5 py-2.5">
         {QUICK_QUESTIONS.map((q) => (
           <button
             key={q}
             type="button"
-            className="rounded-full bg-lavender-light px-3 py-1.5 text-[11px] font-bold text-primary hover:bg-lavender/25 disabled:opacity-50"
+            className="rounded-full border border-primary/15 bg-lavender-light px-3 py-1.5 text-[11px] font-extrabold text-primary transition-colors hover:bg-primary/15 disabled:opacity-50"
             disabled={thinking}
             onClick={() => void send(q, "quick")}
           >
@@ -405,7 +431,7 @@ export function MentorChatPanel({ bug, code, attempts, ageGroup = "9-11", sessio
         ))}
         <button
           type="button"
-          className="ml-auto inline-flex items-center gap-1 rounded-full bg-orange-light px-3 py-1.5 text-[11px] font-bold text-orange hover:brightness-105 disabled:opacity-50"
+          className="ml-auto inline-flex items-center gap-1 rounded-full bg-tangerine/15 px-3 py-1.5 text-[11px] font-extrabold text-tangerine-deep transition-colors hover:bg-tangerine/25 disabled:opacity-50"
           disabled={thinking}
           onClick={() => void requestHint()}
           data-testid="mentor-chat-hint"
@@ -416,14 +442,14 @@ export function MentorChatPanel({ bug, code, attempts, ageGroup = "9-11", sessio
 
       {/* input */}
       <form
-        className="flex items-center gap-2 border-t border-navy/5 p-2.5"
+        className="flex items-center gap-2 border-t border-navy/5 bg-white p-3"
         onSubmit={(event) => {
           event.preventDefault();
           void send(question);
         }}
       >
         <input
-          className="input !py-2 !text-sm"
+          className="input !rounded-xl !py-2 !text-sm"
           value={question}
           onChange={(event) => setQuestion(event.target.value)}
           placeholder="Ask ILMU Mentor…"
@@ -432,10 +458,10 @@ export function MentorChatPanel({ bug, code, attempts, ageGroup = "9-11", sessio
           disabled={thinking}
           data-testid="mentor-chat-input"
         />
-        <button type="submit" className="btn-primary !px-3 !py-2" disabled={thinking || !question.trim()} aria-label="Send question">
+        <button type="submit" className="btn-primary !rounded-xl !px-3.5 !py-2.5" disabled={thinking || !question.trim()} aria-label="Send question">
           {thinking ? <Loader2 className="h-4 w-4 animate-spin" aria-hidden /> : <Send className="h-4 w-4" aria-hidden />}
         </button>
       </form>
-    </aside>
+    </motion.aside>
   );
 }

@@ -106,7 +106,7 @@ export function MentorLesson({ bug, ageGroup = "9-11", onStartDebugging }: Mento
   const [phase, setPhase] = useState<Phase>("loading");
   const [lesson, setLesson] = useState<Lesson | null>(null);
   const [index, setIndex] = useState(0);
-  const [muted, setMuted] = useState(true);
+  const [muted, setMuted] = useState(false);
   const [speaking, setSpeaking] = useState(false);
   const [typedChars, setTypedChars] = useState(0);
 
@@ -125,7 +125,7 @@ export function MentorLesson({ bug, ageGroup = "9-11", onStartDebugging }: Mento
   useEffect(() => {
     stopped.current = false;
     voice.prime();
-    voice.setMuted(true);
+    voice.setMuted(false);
     let cancelled = false;
     (async () => {
       try {
@@ -307,7 +307,7 @@ export function MentorLesson({ bug, ageGroup = "9-11", onStartDebugging }: Mento
       initial={{ opacity: 0, y: 18, scale: 0.98 }}
       animate={{ opacity: 1, y: 0, scale: 1 }}
       transition={{ duration: 0.45, ease: "easeOut" }}
-      className="mx-auto grid w-full max-w-4xl overflow-hidden rounded-[2rem] border-2 border-navy/10 bg-white shadow-[0_20px_50px_rgba(27,36,64,0.12)] sm:grid-cols-[240px_1fr]"
+      className="grid w-full overflow-hidden rounded-[2rem] border-2 border-navy/10 bg-white shadow-[0_20px_50px_rgba(27,36,64,0.12)] sm:grid-cols-[260px_1fr]"
       aria-label="ILMU Mentor lesson"
       data-testid="mentor-lesson"
     >
@@ -355,11 +355,18 @@ export function MentorLesson({ bug, ageGroup = "9-11", onStartDebugging }: Mento
           />
         </motion.div>
 
-        <div className="relative z-10 mt-1 flex items-center gap-2 rounded-full border border-white/15 bg-white/10 px-3 py-1 backdrop-blur">
+        <div className="relative z-10 mt-1 flex items-center gap-2 rounded-full border border-white/15 bg-white/10 px-3.5 py-1.5 backdrop-blur">
           <span className={`h-2 w-2 rounded-full ${avatarAnimating ? "animate-pulse bg-[#6EE7B7]" : "bg-[#FFC93C]"}`} />
           <span className="font-display text-xs font-extrabold tracking-wide text-white">
-            ILMU Mentor
+            {speaking ? "Speaking…" : "ILMU Mentor"}
           </span>
+          {speaking && (
+            <span className="flex items-end gap-0.5" aria-hidden="true">
+              <span className="h-2.5 w-0.5 animate-pulse rounded-full bg-[#6EE7B7]" />
+              <span className="h-3.5 w-0.5 animate-pulse rounded-full bg-[#FFC93C] [animation-delay:120ms]" />
+              <span className="h-2 w-0.5 animate-pulse rounded-full bg-[#6EE7B7] [animation-delay:240ms]" />
+            </span>
+          )}
         </div>
       </div>
 

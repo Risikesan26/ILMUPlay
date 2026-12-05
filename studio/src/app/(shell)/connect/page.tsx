@@ -216,73 +216,125 @@ export default function ConnectPage() {
   );
 
   const isConnected = Boolean(pair && state?.connected);
+  const hasActiveMission = Boolean(pair && state?.paired && state?.bug);
 
   return (
-    <main className="mx-auto max-w-6xl space-y-6 pb-6">
-      {/* ===== Hero Header ===== */}
-      <header className="animate-rise relative overflow-hidden rounded-[2rem] border-2 border-white/10 bg-adventure-navy p-6 text-white shadow-[var(--shadow-game)] sm:p-7">
-        <div
-          aria-hidden="true"
-          className="absolute inset-0 opacity-75"
-          style={{
-            background:
-              "radial-gradient(85% 85% at 95% -15%, rgba(43,191,163,0.35) 0%, transparent 55%), radial-gradient(75% 75% at 5% 110%, rgba(45,107,255,0.35) 0%, transparent 60%)",
-          }}
-        />
-        <div className="relative flex flex-wrap items-center justify-between gap-4">
-          <div>
-            <p className="inline-flex items-center gap-2 rounded-full bg-turquoise/20 px-3 py-1 text-[11px] font-extrabold uppercase tracking-[.22em] text-turquoise">
-              <Radio size={14} aria-hidden="true" />
-              Go + Studio Link
-            </p>
-            <h1 className="mt-2 font-display text-3xl text-white sm:text-4xl">
-              Connected Studio
-            </h1>
-            <p className="mt-1 text-sm font-semibold text-white/75">
-              Play on your phone console — catch bugs and beam real code fixes
-              from here.
-            </p>
+    <main className="mx-auto max-w-6xl space-y-5 pb-8">
+      {/* ===== Hero Header (compact HUD bar while debugging a mission) ===== */}
+      {hasActiveMission ? (
+        <header className="animate-rise relative flex flex-wrap items-center justify-between gap-3 overflow-hidden rounded-2xl border-2 border-white/10 bg-adventure-navy px-5 py-3 text-white shadow-[0_12px_28px_rgba(27,36,64,0.22)]">
+          <div
+            aria-hidden="true"
+            className="pointer-events-none absolute inset-0 opacity-70"
+            style={{
+              background:
+                "radial-gradient(65% 120% at 95% 0%, rgba(43,191,163,0.32) 0%, transparent 60%), radial-gradient(60% 120% at 5% 100%, rgba(109,74,255,0.3) 0%, transparent 60%)",
+            }}
+          />
+          <div className="relative flex items-center gap-3">
+            <span className="inline-flex h-8 w-8 items-center justify-center rounded-xl bg-turquoise/20 text-turquoise">
+              <Radio size={16} aria-hidden="true" />
+            </span>
+            <div>
+              <h1 className="font-display text-base font-black leading-tight text-white sm:text-lg">
+                Connected Studio
+              </h1>
+              <p className="text-[11px] font-semibold text-white/65">
+                Live link to ILMUplay Go · Fixes beam directly to your phone
+              </p>
+            </div>
           </div>
 
-          <div className="flex flex-wrap items-center gap-3">
+          <div className="relative flex flex-wrap items-center gap-2.5">
             <span
-              className={`inline-flex items-center gap-2 rounded-full border px-4 py-2 text-xs font-extrabold uppercase tracking-wider ${
+              className={`inline-flex items-center gap-2 rounded-full border px-3.5 py-1.5 text-[11px] font-extrabold uppercase tracking-wider ${
                 isConnected
                   ? "border-turquoise/40 bg-turquoise/20 text-turquoise"
-                  : waiting
-                    ? "border-sunshine/40 bg-sunshine/20 text-sunshine"
-                    : "border-white/15 bg-white/10 text-white/70"
+                  : "border-sunshine/40 bg-sunshine/20 text-sunshine"
               }`}
             >
               <span
-                className={`h-2.5 w-2.5 rounded-full ${
-                  isConnected
-                    ? "animate-pulse bg-turquoise"
-                    : waiting
-                      ? "animate-pulse bg-sunshine"
-                      : "bg-white/40"
+                className={`h-2 w-2 rounded-full ${
+                  isConnected ? "animate-pulse bg-turquoise" : "animate-pulse bg-sunshine"
                 }`}
               />
-              {isConnected
-                ? "Console Connected"
-                : waiting
-                  ? "Waiting for Console"
-                  : "Ready to Pair"}
+              {isConnected ? "Console Connected" : "Reconnecting…"}
             </span>
-
-            {isConnected && (
-              <button
-                className="inline-flex cursor-pointer items-center gap-2 rounded-full border border-white/20 bg-white/10 px-4 py-2 text-xs font-bold text-white transition-colors hover:bg-white/20 disabled:opacity-50"
-                disabled={busy}
-                onClick={disconnect}
-              >
-                <Unplug size={15} aria-hidden="true" />
-                Disconnect
-              </button>
-            )}
+            <button
+              className="inline-flex cursor-pointer items-center gap-1.5 rounded-full border border-white/20 bg-white/10 px-3.5 py-1.5 text-xs font-bold text-white transition-colors hover:bg-white/20 disabled:opacity-50"
+              disabled={busy}
+              onClick={disconnect}
+            >
+              <Unplug size={14} aria-hidden="true" />
+              Disconnect
+            </button>
           </div>
-        </div>
-      </header>
+        </header>
+      ) : (
+        <header className="animate-rise relative overflow-hidden rounded-[2rem] border-2 border-white/10 bg-adventure-navy p-6 text-white shadow-[var(--shadow-game)] sm:p-7">
+          <div
+            aria-hidden="true"
+            className="absolute inset-0 opacity-75"
+            style={{
+              background:
+                "radial-gradient(85% 85% at 95% -15%, rgba(43,191,163,0.35) 0%, transparent 55%), radial-gradient(75% 75% at 5% 110%, rgba(45,107,255,0.35) 0%, transparent 60%)",
+            }}
+          />
+          <div className="relative flex flex-wrap items-center justify-between gap-4">
+            <div>
+              <p className="inline-flex items-center gap-2 rounded-full bg-turquoise/20 px-3 py-1 text-[11px] font-extrabold uppercase tracking-[.22em] text-turquoise">
+                <Radio size={14} aria-hidden="true" />
+                Go + Studio Link
+              </p>
+              <h1 className="mt-2 font-display text-3xl text-white sm:text-4xl">
+                Connected Studio
+              </h1>
+              <p className="mt-1 text-sm font-semibold text-white/75">
+                Play on your phone console — catch bugs and beam real code fixes
+                from here.
+              </p>
+            </div>
+
+            <div className="flex flex-wrap items-center gap-3">
+              <span
+                className={`inline-flex items-center gap-2 rounded-full border px-4 py-2 text-xs font-extrabold uppercase tracking-wider ${
+                  isConnected
+                    ? "border-turquoise/40 bg-turquoise/20 text-turquoise"
+                    : waiting
+                      ? "border-sunshine/40 bg-sunshine/20 text-sunshine"
+                      : "border-white/15 bg-white/10 text-white/70"
+                }`}
+              >
+                <span
+                  className={`h-2.5 w-2.5 rounded-full ${
+                    isConnected
+                      ? "animate-pulse bg-turquoise"
+                      : waiting
+                        ? "animate-pulse bg-sunshine"
+                        : "bg-white/40"
+                  }`}
+                />
+                {isConnected
+                  ? "Console Connected"
+                  : waiting
+                    ? "Waiting for Console"
+                    : "Ready to Pair"}
+              </span>
+
+              {isConnected && (
+                <button
+                  className="inline-flex cursor-pointer items-center gap-2 rounded-full border border-white/20 bg-white/10 px-4 py-2 text-xs font-bold text-white transition-colors hover:bg-white/20 disabled:opacity-50"
+                  disabled={busy}
+                  onClick={disconnect}
+                >
+                  <Unplug size={15} aria-hidden="true" />
+                  Disconnect
+                </button>
+              )}
+            </div>
+          </div>
+        </header>
+      )}
 
       {error && (
         <p
