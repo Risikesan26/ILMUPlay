@@ -7,33 +7,35 @@ import {
   Check,
   Code2,
   Compass,
-  Link2,
   Lock,
   Play,
   Puzzle,
-  Settings,
   Sparkles,
-  Target,
   Trophy,
   Zap,
 } from "lucide-react";
 import { useProgress } from "@/lib/progress-store";
-import { achievements, conceptLabels, games, missions } from "@/lib/game-data";
-import {
-  AVATAR_META,
-  GameArt,
-  StudentAvatar,
-  WauHeroArt,
-  XpCoin,
-} from "@/components/artwork";
-import { MentorAvatar } from "@/components/mentor-avatar";
+import { conceptLabels, games, missions } from "@/lib/game-data";
+import { GameArt, WauHeroArt, XpCoin } from "@/components/artwork";
 
 // ---------------------------------------------------------------------------
-// MISSIONS HUB (/home) — compact, lively adventure dashboard for ages 9–15.
+// MISSIONS HUB (/home) — Simple, fun, game-menu layout for ages 9–15.
+// No redundant profile boxes or dead whitespace:
+//   1. Full-bleed Wau Adventure Hero Stage
+//   2. Colorful 5-Quest Adventure Trail (matching Concept Power Card colors)
+//   3. Compact "Coming Soon" Worlds teaser strip
 // ---------------------------------------------------------------------------
+
+const MISSION_THEMES = [
+  { badge: "bg-[#236B93]/15 text-[#1B5778]", ring: "from-[#38BDF8] to-[#236B93]", emoji: "🪁" },
+  { badge: "bg-[#6450D2]/15 text-[#513DB8]", ring: "from-[#A78BFA] to-[#6450D2]", emoji: "🪙" },
+  { badge: "bg-[#C85A25]/15 text-[#A54517]", ring: "from-[#FB923C] to-[#C85A25]", emoji: "⚡" },
+  { badge: "bg-[#198563]/15 text-[#126B4F]", ring: "from-[#2DD4BF] to-[#198563]", emoji: "🌪️" },
+  { badge: "bg-[#AB488A]/15 text-[#8D356F]", ring: "from-[#F472B6] to-[#AB488A]", emoji: "🛡️" },
+];
 
 export default function PlayPage() {
-  const { student, progress, levelInfo, unlockedAchievements } = useProgress();
+  const { progress } = useProgress();
 
   const wau = games.find((g) => g.id === "wau-adventure")!;
   const done = wau.missionIds.filter(
@@ -50,314 +52,203 @@ export default function PlayPage() {
   const missionPercent = Math.round((done / missions.length) * 100);
 
   return (
-    <div className="mx-auto max-w-6xl space-y-7 pb-8">
-      {/* ===== A. TOP COMMAND ROW: Featured World + Hero Pilot Card ===== */}
-      <section
-        aria-label="Current adventure and pilot profile"
-        className="grid gap-5 lg:grid-cols-[1.35fr_0.95fr]"
+    <div className="mx-auto max-w-6xl space-y-6 pb-8">
+      {/* ===== 1. FULL-BLEED WAU ADVENTURE HERO STAGE ===== */}
+      <motion.section
+        initial={{ opacity: 0, y: 12 }}
+        animate={{ opacity: 1, y: 0 }}
+        transition={{ duration: 0.35 }}
+        aria-label="Current adventure"
+        className="group relative overflow-hidden rounded-[2rem] border-2 border-navy/10 bg-[#161B3A] text-white shadow-[var(--shadow-game)]"
       >
-        {/* Featured World Spotlight */}
-        <motion.div
-          initial={{ opacity: 0, y: 14 }}
-          animate={{ opacity: 1, y: 0 }}
-          transition={{ duration: 0.35 }}
-          className="group relative flex flex-col justify-between overflow-hidden rounded-[2rem] border-2 border-navy/10 bg-adventure-navy text-white shadow-[var(--shadow-game)]"
-        >
-          <div className="relative h-52 overflow-hidden sm:h-56">
-            <WauHeroArt className="h-full w-full object-cover transition-transform duration-700 ease-out group-hover:scale-[1.04]" />
-            <div className="absolute inset-0 bg-gradient-to-t from-[#161B3A] via-[#161B3A]/40 to-transparent" />
+        <div className="relative h-56 overflow-hidden sm:h-64">
+          <WauHeroArt className="h-full w-full object-cover transition-transform duration-700 ease-out group-hover:scale-[1.03]" />
+          <div className="absolute inset-0 bg-gradient-to-t from-[#141838] via-[#141838]/45 to-[#141838]/20" />
 
-            <div className="absolute left-5 right-5 top-4 flex flex-wrap items-center justify-between gap-2">
-              <span className="inline-flex items-center gap-1.5 rounded-full border border-white/20 bg-adventure-navy/80 px-3.5 py-1 text-[11px] font-extrabold uppercase tracking-wider text-sunshine backdrop-blur-md">
+          {/* Top Floating Badges */}
+          <div className="absolute left-5 right-5 top-4 flex flex-wrap items-center justify-between gap-2">
+            <div className="flex flex-wrap items-center gap-2">
+              <span className="inline-flex items-center gap-1.5 rounded-full border border-[#FFC93C]/40 bg-[#141838]/85 px-3.5 py-1 text-[11px] font-black uppercase tracking-wider text-[#FFE58F] backdrop-blur-md">
                 <Zap size={12} fill="currentColor" aria-hidden="true" />
                 Chapter 1 · Playable Now
               </span>
-              <span className="rounded-full bg-emerald-400/20 px-3 py-1 text-xs font-extrabold text-emerald-300 backdrop-blur-md">
-                {done}/{missions.length} Missions
+              <span className="hidden items-center gap-1.5 rounded-full border border-white/15 bg-[#141838]/75 px-3 py-1 text-[11px] font-extrabold text-white/90 backdrop-blur-md sm:inline-flex">
+                <Puzzle size={12} className="text-[#7DD3FC]" aria-hidden="true" />
+                Blocks
+                <span className="text-white/35">·</span>
+                <Code2 size={12} className="text-[#FFC93C]" aria-hidden="true" />
+                JavaScript
               </span>
             </div>
 
-            <div className="absolute bottom-3 left-5 right-5">
-              <h1 className="font-display text-3xl font-black text-white sm:text-4xl">
+            <span className="inline-flex items-center gap-1.5 rounded-full border border-emerald-400/35 bg-emerald-500/20 px-3.5 py-1 text-xs font-black text-emerald-200 backdrop-blur-md">
+              <Trophy size={13} aria-hidden="true" />
+              {done}/{missions.length} Fixed
+            </span>
+          </div>
+
+          {/* Bottom Content Overlay — clean, punchy, zero wasted space */}
+          <div className="absolute inset-x-5 bottom-5 flex flex-col gap-4 sm:flex-row sm:items-end sm:justify-between">
+            <div className="max-w-xl">
+              <h1 className="font-display text-3xl font-black tracking-tight text-white drop-shadow-sm sm:text-4xl">
                 Wau Adventure
               </h1>
+              <p className="mt-1 text-sm font-semibold text-white/85">
+                {allCompleted ? (
+                  "All 5 bugs squashed! Replay anytime or check out the next worlds below."
+                ) : (
+                  <>
+                    Up Next:{" "}
+                    <span className="font-extrabold text-[#FFE58F]">
+                      Mission 0{current.order} · {current.title}
+                    </span>{" "}
+                    — {current.objective}
+                  </>
+                )}
+              </p>
+            </div>
+
+            <div className="flex shrink-0 flex-wrap items-center gap-2.5">
+              <Link
+                href="/connect"
+                className="btn-adventure px-6 py-3 text-sm font-black shadow-lg"
+              >
+                <Play size={16} fill="currentColor" aria-hidden="true" />
+                {allCompleted ? "Play or Redo on Go" : "Play on Go"}
+              </Link>
+              <Link
+                href="/games/wau-adventure"
+                className="inline-flex items-center gap-1 rounded-2xl border border-white/25 bg-[#141838]/75 px-4 py-3 text-xs font-extrabold text-white backdrop-blur transition-colors hover:bg-white/20"
+              >
+                Info
+                <ArrowRight size={14} aria-hidden="true" />
+              </Link>
             </div>
           </div>
+        </div>
+      </motion.section>
 
-          <div className="flex flex-1 flex-col justify-between gap-4 bg-[#161B3A] p-5 sm:p-6">
-            <p className="text-sm font-semibold leading-relaxed text-white/75">
-              {allCompleted
-                ? "Every bug in Wau Adventure is squashed! Fly free on Go, explore upcoming worlds, or redo all 5 missions from Mission 1."
-                : "Fly your wau bulan on ILMUplay Go, catch sneaky bugs in gameplay, and fix them with Block Coding or JavaScript in Studio."}
-            </p>
-
-            <div className="flex flex-wrap items-center justify-between gap-3">
-              <div className="flex flex-wrap items-center gap-2.5">
-                <Link
-                  href="/connect"
-                  className="btn-adventure px-6 py-3 text-sm font-extrabold"
-                >
-                  <Play size={16} fill="currentColor" aria-hidden="true" />
-                  {allCompleted ? "Play or Redo on Go" : "Connect Go & Play"}
-                </Link>
-                <Link
-                  href="/games/wau-adventure"
-                  className="inline-flex items-center gap-1.5 rounded-2xl border border-white/20 bg-white/10 px-4 py-3 text-xs font-extrabold text-white transition-colors hover:bg-white/20"
-                >
-                  Game Info
-                  <ArrowRight size={14} aria-hidden="true" />
-                </Link>
-              </div>
-
-              <span className="rounded-xl border border-sunshine/30 bg-sunshine/10 px-3 py-1.5 text-xs font-extrabold text-sunshine">
-                {allCompleted ? "All Quests Complete!" : `Next: ${current.title}`}
-              </span>
-            </div>
-          </div>
-        </motion.div>
-
-        {/* Hero Pilot Card */}
-        <motion.div
-          initial={{ opacity: 0, y: 14 }}
-          animate={{ opacity: 1, y: 0 }}
-          transition={{ duration: 0.35, delay: 0.06 }}
-          className="relative flex flex-col justify-between overflow-hidden rounded-[2rem] border-2 border-white/10 bg-gradient-to-br from-[#1B1F47] via-[#242A60] to-[#15183B] p-6 text-white shadow-[var(--shadow-game)]"
-        >
-          <div
-            aria-hidden="true"
-            className="pointer-events-none absolute inset-0 opacity-70"
-            style={{
-              background:
-                "radial-gradient(80% 80% at 100% 0%, rgba(109,74,255,0.35) 0%, transparent 60%), radial-gradient(65% 65% at 0% 100%, rgba(43,191,163,0.28) 0%, transparent 60%)",
-            }}
-          />
-
-          <div className="relative flex items-center gap-4">
-            <Link
-              href="/settings"
-              title="Change avatar in Settings"
-              className="group relative shrink-0"
-            >
-              <div className="rounded-full bg-gradient-to-br from-[#FFC93C] via-[#F4711C] to-[#6D4AFF] p-1 shadow-lg transition-transform group-hover:scale-105">
-                <div className="rounded-full bg-[#1B1F47] p-0.5">
-                  <StudentAvatar avatar={student.avatar} size={74} ring={false} />
-                </div>
-              </div>
-              <span className="absolute -bottom-1 -right-1 flex h-6 w-6 items-center justify-center rounded-full border-2 border-[#1B1F47] bg-white text-navy shadow">
-                <Settings size={11} aria-hidden="true" />
-              </span>
-            </Link>
-
-            <div className="min-w-0 flex-1">
-              <span className="inline-flex items-center gap-1 rounded-full bg-turquoise/20 px-2.5 py-0.5 text-[10px] font-extrabold uppercase tracking-widest text-turquoise">
-                <Sparkles size={11} aria-hidden="true" />
-                {levelInfo.current}
-              </span>
-              <h2 className="mt-1 truncate font-display text-2xl font-black text-white">
-                {student.name}
-              </h2>
-              <p className="text-xs font-semibold text-white/60">
-                Avatar: {AVATAR_META[student.avatar]?.label ?? "Hero"}
-              </p>
-            </div>
-          </div>
-
-          {/* XP Bar */}
-          <div className="relative mt-5">
-            <div className="flex items-center justify-between text-xs font-extrabold">
-              <span className="inline-flex items-center gap-1.5 text-sunshine">
-                <XpCoin size={15} /> {student.xp} XP
-              </span>
-              <span className="text-white/65">
-                {levelInfo.next ? `Next rank: ${levelInfo.next}` : "Max rank reached!"}
-              </span>
-            </div>
-            <div
-              role="progressbar"
-              aria-valuenow={levelInfo.percent}
-              aria-valuemin={0}
-              aria-valuemax={100}
-              aria-label="Progress to next rank"
-              className="mt-2 h-3.5 overflow-hidden rounded-full border border-white/10 bg-[#10132E] p-0.5"
-            >
-              <div
-                className="h-full rounded-full bg-gradient-to-r from-[#FFC93C] via-[#FFA43B] to-[#F4711C] transition-all duration-500"
-                style={{ width: `${Math.max(levelInfo.percent, 6)}%` }}
-              />
-            </div>
-          </div>
-
-          {/* 3 Compact Stat Tiles */}
-          <div className="relative mt-5 grid grid-cols-3 gap-2.5">
-            <div className="rounded-2xl border border-white/10 bg-white/10 p-3 text-center backdrop-blur-xs">
-              <Target size={15} className="mx-auto text-sunshine" aria-hidden="true" />
-              <p className="mt-1 font-display text-xl font-black text-white">
-                {done}/{missions.length}
-              </p>
-              <p className="text-[10px] font-bold uppercase tracking-wider text-white/55">
-                Quests
-              </p>
-            </div>
-
-            <div className="rounded-2xl border border-white/10 bg-white/10 p-3 text-center backdrop-blur-xs">
-              <XpCoin size={16} />
-              <p className="mt-1 font-display text-xl font-black text-sunshine">
-                {student.xp}
-              </p>
-              <p className="text-[10px] font-bold uppercase tracking-wider text-white/55">
-                XP Earned
-              </p>
-            </div>
-
-            <Link
-              href="/my-stuff"
-              className="rounded-2xl border border-white/10 bg-white/10 p-3 text-center backdrop-blur-xs transition-colors hover:bg-white/20"
-            >
-              <Trophy size={15} className="mx-auto text-turquoise" aria-hidden="true" />
-              <p className="mt-1 font-display text-xl font-black text-turquoise">
-                {unlockedAchievements.length}/{achievements.length}
-              </p>
-              <p className="text-[10px] font-bold uppercase tracking-wider text-white/55">
-                Trophies
-              </p>
-            </Link>
-          </div>
-        </motion.div>
-      </section>
-
-      {/* ===== B. QUEST TRAIL — 5 Missions Roadmap ===== */}
+      {/* ===== 2. COLORFUL 5-QUEST ADVENTURE TRAIL ===== */}
       <section
         aria-label="Quest trail"
-        className="rounded-[2rem] border-2 border-navy/10 bg-white p-5 shadow-[0_14px_34px_rgba(27,36,64,0.06)] sm:p-7"
+        className="rounded-[2rem] border-2 border-navy/10 bg-white p-5 shadow-[0_12px_30px_rgba(27,36,64,0.06)] sm:p-6"
       >
-        <div className="flex flex-wrap items-end justify-between gap-4">
-          <div>
-            <p className="flex items-center gap-2 text-[11px] font-extrabold uppercase tracking-[.26em] text-tangerine">
-              <span aria-hidden="true" className="h-[3px] w-6 rounded-full bg-tangerine" />
-              Wau Adventure Quest Map
-            </p>
-            <h2 className="mt-1 font-display text-2xl font-black text-navy sm:text-3xl">
-              Your 5 Debugging Missions
-            </h2>
-            <p className="mt-0.5 text-sm font-semibold text-navy/55">
-              Solve one bug at a time using{" "}
-              <span className="inline-flex items-center gap-1 font-extrabold text-primary">
-                <Puzzle size={13} aria-hidden="true" />
-                Block Coding
-              </span>{" "}
-              or{" "}
-              <span className="inline-flex items-center gap-1 font-extrabold text-navy">
-                <Code2 size={13} aria-hidden="true" />
-                JavaScript
-              </span>{" "}
-              to build a complete game on your phone.
-            </p>
+        <div className="flex flex-wrap items-center justify-between gap-3">
+          <div className="flex items-center gap-2.5">
+            <span className="flex h-9 w-9 items-center justify-center rounded-xl bg-tangerine/15 text-tangerine">
+              <Sparkles size={18} aria-hidden="true" />
+            </span>
+            <div>
+              <h2 className="font-display text-xl font-black text-navy sm:text-2xl">
+                5 Quests to Fix the Game
+              </h2>
+              <p className="text-xs font-semibold text-navy/55">
+                Solve each mission in Block Coding or JavaScript to unlock its Power Card.
+              </p>
+            </div>
           </div>
 
-          <div className="flex items-center gap-3">
-            <div className="w-36 overflow-hidden rounded-full bg-navy/10 p-0.5">
+          <div className="flex items-center gap-2.5 rounded-full bg-cream-paper px-3.5 py-1.5">
+            <div className="h-2.5 w-24 overflow-hidden rounded-full bg-navy/10">
               <div
-                className="h-2.5 rounded-full bg-gradient-to-r from-[#2BBFA3] to-[#2D6BFF] transition-all duration-500"
-                style={{ width: `${Math.max(missionPercent, 4)}%` }}
+                className="h-full rounded-full bg-gradient-to-r from-[#2BBFA3] to-[#2D6BFF] transition-all duration-500"
+                style={{ width: `${Math.max(missionPercent, 6)}%` }}
               />
             </div>
-            <span className="font-display text-sm font-black text-navy">
+            <span className="font-display text-xs font-black text-navy">
               {missionPercent}%
             </span>
           </div>
         </div>
 
-        <ol className="mt-6 grid gap-4 sm:grid-cols-2 lg:grid-cols-5">
+        {/* 5 Level Cards */}
+        <ol className="mt-5 grid gap-3.5 sm:grid-cols-2 lg:grid-cols-5">
           {missions.map((m, idx) => {
             const status = progress[m.id]?.status ?? "locked";
             const isCurrent = !allCompleted && current.id === m.id;
             const isCompleted = status === "completed";
             const isLocked = status === "locked";
+            const theme = MISSION_THEMES[idx] ?? MISSION_THEMES[0];
 
             return (
               <motion.li
                 key={m.id}
-                initial={{ opacity: 0, y: 12 }}
+                initial={{ opacity: 0, y: 10 }}
                 animate={{ opacity: 1, y: 0 }}
-                transition={{ duration: 0.3, delay: idx * 0.05 }}
+                transition={{ duration: 0.25, delay: idx * 0.04 }}
+                whileHover={!isLocked ? { y: -4 } : undefined}
                 aria-current={isCurrent ? "step" : undefined}
-                className={`relative flex h-full flex-col gap-3 rounded-3xl border-2 p-4 transition-all ${
+                className={`relative flex flex-col justify-between gap-3 rounded-3xl border-2 p-4 transition-all ${
                   isCurrent
-                    ? "border-tangerine bg-gradient-to-b from-[#FFF8F1] to-white shadow-[0_12px_26px_rgba(244,113,28,0.18)]"
+                    ? "border-tangerine bg-gradient-to-b from-[#FFF7EE] to-white shadow-[0_12px_26px_rgba(244,113,28,0.2)]"
                     : isCompleted
-                      ? "border-emerald-300 bg-emerald-50/50"
-                      : "border-navy/10 bg-cream-paper/45 opacity-80"
+                      ? "border-emerald-300 bg-emerald-50/45"
+                      : "border-navy/10 bg-cream-paper/50"
                 }`}
               >
-                {/* Top row: Mission node + XP pill */}
+                {/* Top: Level Badge + XP */}
                 <div className="flex items-center justify-between gap-2">
-                  <span
-                    className={`flex h-10 w-10 items-center justify-center rounded-2xl font-display text-sm font-black shadow-xs ${
+                  <div
+                    className={`flex h-11 w-11 items-center justify-center rounded-2xl font-display text-sm font-black shadow-xs ${
                       isCompleted
                         ? "bg-emerald-500 text-white"
                         : isCurrent
-                          ? "bg-tangerine text-white shadow-[0_4px_12px_rgba(244,113,28,0.4)]"
-                          : "bg-navy/10 text-navy/45"
+                          ? `bg-gradient-to-br ${theme.ring} text-white shadow-md`
+                          : "bg-navy/10 text-navy/40"
                     }`}
                   >
                     {isCompleted ? (
-                      <Check size={18} strokeWidth={3} aria-hidden="true" />
+                      <Check size={19} strokeWidth={3} aria-hidden="true" />
                     ) : isLocked ? (
                       <Lock size={15} aria-hidden="true" />
                     ) : (
                       `0${m.order}`
                     )}
-                  </span>
+                  </div>
 
                   <span className="inline-flex items-center gap-1 rounded-full bg-sunshine-soft px-2.5 py-1 text-[11px] font-extrabold text-tangerine-deep">
                     <XpCoin size={12} /> +{m.xpReward}
                   </span>
                 </div>
 
-                {/* Concept pill & title */}
+                {/* Middle: Concept Tag + Title */}
                 <div>
-                  <div className="flex flex-wrap items-center gap-1.5">
-                    <span className="rounded-full bg-lavender-light px-2.5 py-0.5 text-[10px] font-extrabold uppercase tracking-wider text-primary">
-                      {conceptLabels[m.programmingConcept] ?? m.programmingConcept}
-                    </span>
-                    {isCurrent && (
-                      <span className="rounded-full bg-tangerine/15 px-2 py-0.5 text-[10px] font-black uppercase tracking-wider text-tangerine-deep">
-                        Up Next
-                      </span>
-                    )}
-                  </div>
+                  <span
+                    className={`inline-flex items-center gap-1 rounded-full px-2.5 py-0.5 text-[10px] font-black uppercase tracking-wider ${
+                      isLocked ? "bg-navy/5 text-navy/40" : theme.badge
+                    }`}
+                  >
+                    <span aria-hidden="true">{theme.emoji}</span>
+                    {conceptLabels[m.programmingConcept] ?? m.programmingConcept}
+                  </span>
                   <h3
                     className={`mt-2 font-display text-base font-black leading-snug ${
-                      isLocked ? "text-navy/50" : "text-navy"
+                      isLocked ? "text-navy/45" : "text-navy"
                     }`}
                   >
                     {m.title}
                   </h3>
                 </div>
 
-                <p className="text-xs font-medium leading-relaxed text-navy/65">
-                  {m.objective}
-                </p>
-
-                {/* Bottom CTA / Status */}
-                <div className="mt-auto pt-2">
+                {/* Bottom Action / Status */}
+                <div className="pt-1">
                   {isCompleted ? (
-                    <span className="inline-flex w-full items-center justify-center gap-1.5 rounded-xl bg-emerald-100 py-2 text-xs font-extrabold text-emerald-800">
+                    <span className="inline-flex w-full items-center justify-center gap-1 rounded-xl bg-emerald-100 py-2 text-xs font-black text-emerald-800">
                       <Check size={13} strokeWidth={3} aria-hidden="true" />
-                      Completed
+                      Fixed!
                     </span>
                   ) : isCurrent ? (
                     <Link
                       href="/connect"
                       className="inline-flex w-full items-center justify-center gap-1.5 rounded-xl bg-tangerine px-3 py-2.5 text-xs font-black text-white shadow-[0_4px_14px_rgba(244,113,28,0.35)] transition-transform hover:scale-[1.02]"
                     >
-                      <Link2 size={13} aria-hidden="true" />
-                      Play on Go
+                      <Play size={12} fill="currentColor" aria-hidden="true" />
+                      Start Quest
                     </Link>
                   ) : (
-                    <span className="inline-flex w-full items-center justify-center gap-1 rounded-xl bg-navy/5 py-2 text-[11px] font-bold text-navy/45">
+                    <span className="inline-flex w-full items-center justify-center gap-1 rounded-xl bg-navy/5 py-2 text-[11px] font-bold text-navy/40">
                       <Lock size={11} aria-hidden="true" />
-                      Complete Quest {m.order - 1}
+                      Quest 0{m.order}
                     </span>
                   )}
                 </div>
@@ -367,55 +258,51 @@ export default function PlayPage() {
         </ol>
       </section>
 
-      {/* ===== C. UPCOMING WORLDS + ILMU MENTOR STRIP ===== */}
-      <section aria-label="Explore worlds" className="space-y-4">
-        <div className="flex flex-wrap items-end justify-between gap-2">
-          <div>
-            <p className="flex items-center gap-2 text-[11px] font-extrabold uppercase tracking-[.26em] text-primary">
-              <span aria-hidden="true" className="h-[3px] w-6 rounded-full bg-primary" />
-              Next Worlds
-            </p>
-            <h2 className="mt-1 font-display text-2xl font-black text-navy">
-              More Malaysian Adventures Coming Soon
-            </h2>
-          </div>
+      {/* ===== 3. COMPACT UPCOMING WORLDS STRIP ===== */}
+      <section aria-label="Upcoming worlds" className="space-y-3">
+        <div className="flex items-center justify-between gap-2 px-1">
+          <h2 className="flex items-center gap-2 font-display text-base font-black text-navy sm:text-lg">
+            <Compass size={17} className="text-primary" aria-hidden="true" />
+            Coming Soon Worlds
+          </h2>
           <Link
             href="/games"
             className="inline-flex items-center gap-1 text-xs font-extrabold text-primary hover:underline"
           >
-            View all worlds <ArrowRight size={14} aria-hidden="true" />
+            All Games <ArrowRight size={13} aria-hidden="true" />
           </Link>
         </div>
 
-        <div className="grid gap-5 md:grid-cols-2">
+        <div className="grid gap-3.5 sm:grid-cols-2">
           {upcoming.map((world) => (
             <div
               key={world.id}
               aria-disabled="true"
-              className="group relative overflow-hidden rounded-[1.75rem] border-2 border-navy/10 bg-[#1B1F47] shadow-[var(--shadow-soft)]"
+              className="flex items-center gap-4 overflow-hidden rounded-3xl border-2 border-navy/10 bg-[#1B1F47] p-3 text-white shadow-sm"
             >
-              <div className="relative h-52 overflow-hidden">
+              <div className="relative h-20 w-28 shrink-0 overflow-hidden rounded-2xl">
                 <GameArt
                   thumbnail={world.thumbnail}
-                  className="h-full w-full object-cover opacity-85 transition-transform duration-500 group-hover:scale-[1.03]"
+                  className="h-full w-full object-cover opacity-90"
                 />
-                <div className="absolute inset-0 bg-gradient-to-t from-[#161B3A] via-[#161B3A]/45 to-transparent" />
-                <span className="absolute right-4 top-4 inline-flex items-center gap-1.5 rounded-full border border-[#FFC93C]/40 bg-[#121636]/90 px-3.5 py-1 text-[11px] font-black uppercase tracking-widest text-[#FFC93C] backdrop-blur">
-                  <Compass size={12} aria-hidden="true" /> Coming Soon
-                </span>
               </div>
-              <div className="p-5 text-white">
-                <h3 className="font-display text-xl font-black text-white">
-                  {world.title}
-                </h3>
-                <p className="mt-1 text-sm font-semibold text-white/70">
+              <div className="min-w-0 flex-1 pr-2">
+                <div className="flex items-center justify-between gap-2">
+                  <h3 className="truncate font-display text-base font-black text-white">
+                    {world.title}
+                  </h3>
+                  <span className="shrink-0 rounded-full border border-[#FFC93C]/35 bg-[#FFC93C]/15 px-2.5 py-0.5 text-[10px] font-black uppercase tracking-wider text-[#FFE58F]">
+                    Soon
+                  </span>
+                </div>
+                <p className="mt-0.5 line-clamp-1 text-xs font-semibold text-white/65">
                   {world.tagline}
                 </p>
-                <div className="mt-3 flex flex-wrap gap-2">
+                <div className="mt-2 flex flex-wrap gap-1.5">
                   {world.concepts.map((c) => (
                     <span
                       key={c}
-                      className="rounded-full border border-white/15 bg-white/10 px-2.5 py-0.5 text-[11px] font-bold text-[#C4B5FD]"
+                      className="rounded-full bg-white/10 px-2 py-0.5 text-[10px] font-bold text-[#C4B5FD]"
                     >
                       {conceptLabels[c] ?? c}
                     </span>
@@ -426,30 +313,6 @@ export default function PlayPage() {
           ))}
         </div>
       </section>
-
-      {/* ===== D. ILMU MENTOR CALLOUT ===== */}
-      <div className="flex flex-col items-center justify-between gap-4 rounded-[1.75rem] border-2 border-navy/10 bg-white px-6 py-4 shadow-xs sm:flex-row">
-        <div className="flex items-center gap-4">
-          <div className="flex h-14 w-14 shrink-0 items-center justify-center rounded-2xl bg-[#1B1F47]">
-            <MentorAvatar size={48} emotion="happy" gesture="greeting" />
-          </div>
-          <div>
-            <p className="font-display text-base font-black text-navy">
-              Need a hand with a tricky bug?
-            </p>
-            <p className="text-xs font-semibold text-navy/60">
-              ILMU Mentor is built into every mission with voice narration and step-by-step clues!
-            </p>
-          </div>
-        </div>
-        <Link
-          href="/connect"
-          className="btn-primary shrink-0 px-5 py-2.5 text-xs font-extrabold"
-        >
-          Open Connected Studio
-          <ArrowRight size={14} aria-hidden="true" />
-        </Link>
-      </div>
     </div>
   );
 }
