@@ -14,6 +14,7 @@ import {
   Wifi,
 } from "lucide-react";
 import { MissionWorkbench } from "./mission-workbench";
+import { notifyGoSessionChanged } from "@/lib/go-connection";
 import {
   exchange,
   draftKey,
@@ -71,6 +72,7 @@ export default function ConnectPage() {
           consecutive401s = 0;
           setState(next);
           setError("");
+          notifyGoSessionChanged(next.connected ? "connected" : "connecting");
           if (typeof next.codeExpiresIn === "number") {
             setExpiresAt(Date.now() + next.codeExpiresIn);
           }
@@ -89,9 +91,11 @@ export default function ConnectPage() {
               sessionStorage.removeItem(storageKey);
               setPair(null);
               setState(null);
+              notifyGoSessionChanged("disconnected");
               return;
             }
             setError("Reconnecting to Studio session…");
+            notifyGoSessionChanged("connecting");
           } else {
             consecutive401s = 0;
             setError(
@@ -99,6 +103,7 @@ export default function ConnectPage() {
                 ? err.message
                 : "Studio lost the connection. Retrying…"
             );
+            notifyGoSessionChanged("connecting");
           }
         }
       }
@@ -141,6 +146,7 @@ export default function ConnectPage() {
       setNow(Date.now());
       setExpiresAt(nextExpiresAt);
       setPair(storedPair);
+      notifyGoSessionChanged("connecting");
     } catch {
       setError("Couldn’t make a connection code. Try again.");
     } finally {
@@ -158,6 +164,7 @@ export default function ConnectPage() {
       setPair(null);
       setState(null);
       setError("");
+      notifyGoSessionChanged("disconnected");
       pushNotice(
         "Console disconnected. Your pairing is saved — the console can reconnect on its own."
       );
@@ -183,6 +190,7 @@ export default function ConnectPage() {
       setPair(null);
       setState(null);
       setDevice(null);
+      notifyGoSessionChanged("disconnected");
       pushNotice(
         "Console unpaired. It will need a new code to connect again."
       );
