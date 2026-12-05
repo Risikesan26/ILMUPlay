@@ -43,9 +43,10 @@ type TrustedDevice = {
 
 
 const STUDIO_STORAGE_KEY = 'ilmuplay-go-studio';
+const DEFAULT_HOSTED_STUDIO_URL = 'https://ilmuplay.vercel.app';
 const env = (import.meta as ImportMeta & { env?: { VITE_STUDIO_URL?: string } }).env;
 export const studioDefault = env?.VITE_STUDIO_URL
-  ?? (Capacitor.isNativePlatform() ? '' : `${location.protocol}//${location.hostname}:3100`);
+  ?? (Capacitor.isNativePlatform() ? DEFAULT_HOSTED_STUDIO_URL : `${location.protocol}//${location.hostname}:3100`);
 
 export class StudioConnectionError extends Error {
   constructor(message: string, readonly status: number) { super(message); }
@@ -324,10 +325,14 @@ export async function discoverStudio(onProgress?: (searched: number, total: numb
  * browser the Studio usually runs on the same host (port 3100).
  */
 function studioCandidates(): string[] {
-  const manual = studioDefault ? [studioOrigin(studioDefault)] : [];
-  if (!Capacitor.isNativePlatform()) return manual;
-  const ips = candidateIps();
-  return [...manual, ...ips.map((ip) => `http://${ip}:3100`)];
+  const candidates = new Set<string>();
+  if (studioDefault) candidates.add(studioOrigin(studioDefault));
+  candidates.add(studioOrigin(DEFAULT_HOSTED_STUDIO_URL));
+  if (!Capacitor.isNativePlatform()) return [...candidates];
+  for (const ip of candidateIps()) {
+    candidates.add(`http://${ip}:3100`);
+  }
+  return [...candidates];
 }
 
 /**
