@@ -1,19 +1,72 @@
 # ILMUplay
 
-**Play. Debug. Learn. Repeat.** Fly a Malaysian wau bulan over Kelantan, discover intentional bugs in the game, and repair the game code yourself. Go runs the mission tests and applies passing fixes to the playable game.
+**Play. Debug. Learn. Repeat.**
 
-The game runs **only on ILMUplay Go on a phone**. The laptop Studio is the coding workspace: it never plays the game — it edits the code and sends it to the connected phone. Learning is contextual, not a course: when a bug appears, a small interactive tip sits beside the editor (change a number, watch the score update; toggle a condition, watch the decision flip), with one optional quick question and — after the fix — a single mini-challenge on the same idea, graded on the phone.
+ILMUplay is an interactive Malaysian-themed coding and debugging platform where learners discover real bugs inside a playable game and fix the underlying code themselves.
 
-| Component | Source | Local URL |
-| --- | --- | --- |
-| ILMUplay Go · Wau Adventure game (phone console, touch controls) | `src/`, `public/`, `ios/`, `android/` | `http://localhost:5173` |
-| Connected Studio · laptop coding environment (Blocks/Text, Mentor) | `studio/` | `http://localhost:3100/connect` |
-| ILMU Mentor · contextual hints | `studio/ilmu-mentor/` | `http://127.0.0.1:8008/api/health` |
+Instead of passive coding tutorials, **ILMUplay** splits the experience across two connected screens:
+1. **ILMUplay Go** (Mobile Console / Web) — Students fly a traditional *wau bulan* over Kelantan in **Wau Adventure**, hit intentional bugs in gameplay (reversed controls, missing score, broken collisions, missing obstacles, broken shield), and test fixes live. Each bug solved unlocks only that mechanic, letting students build a working game piece by piece.
+2. **Connected Studio** (Laptop / Web at [ilmuplay.vercel.app](https://ilmuplay.vercel.app)) — A Blockly + JavaScript coding workspace paired to the phone via a 6-digit code, complete with **ILMU Mentor** for contextual hints.
 
-## Set up on a teammate’s laptop
+---
 
-Install Git, Node.js 24 LTS with npm, and Python 3.12. The browser setup works on macOS, Windows, and Linux. If GitHub asks you to sign in, use an account with access to this repository.
+## Who Can Use It
 
+- **Young Coders (Ages 9–15):** Beginners transitioning from visual blocks to real JavaScript through hands-on debugging.
+- **Students & Classrooms:** Self-paced or guided STEM/CS sessions covering core programming concepts in order:
+  1. **Operators & Movement** (*The Confused Kite*)
+  2. **Variables & Assignment** (*The Missing Score*)
+  3. **Conditionals & Boolean Logic** (*The Invisible Collision*)
+  4. **Loops** (*The Lonely Obstacle*)
+  5. **Functions & Return Values** (*The Broken Shield*)
+- **Educators, Mentors & Parents:** Track progress, mission completion, and hint usage in Connected Studio.
+
+---
+
+## Tools & Technologies
+
+### ILMUplay Go (Game & Mobile App)
+- **TypeScript & Vite** — Application core and build tooling
+- **Phaser 3** — 2D game rendering and gameplay loop
+- **Custom Bounded JS Runtime** (`src/runtime/`) — Safe lexer, recursive-descent parser, AST serializer, and sandboxed interpreter for student code
+- **Capacitor 9** — Native Android & iOS packaging
+- **Vitest & jsdom** — Unit, runtime, and regression testing
+
+### Connected Studio & Landing Page (`studio/`)
+- **Next.js 15 (App Router) & React 19** — Web app, landing page, and `/api/go-session` relay
+- **Tailwind CSS v4** — Responsive styling and design tokens
+- **Blockly & Monaco Editor** — Dual guided-blocks and text-code editing
+- **Framer Motion & Lucide Icons** — UI motion and iconography
+
+### Backend, Pairing & Deployment
+- **Vercel** — Hosting for Connected Studio & landing page (`studio/`)
+- **Supabase Postgres** (optional via `SUPABASE_URL` & `SUPABASE_SERVICE_KEY`) — Shared pairing session persistence across serverless instances
+- **ILMU Mentor** (`studio/ilmu-mentor/`) — Python FastAPI service with bundled knowledge-base retrieval for contextual hints
+
+### Development & Design Tools
+- **ILMUCode** — Used to develop the core game engine, runtime, application pages, and basic UI.
+- **Antigravity** — Used to design and refine complex UI screens, interactive layouts, and visual polish.
+
+---
+
+## Project Structure
+
+```text
+.
+├── src/            # ILMUplay Go: game engine, custom JS runtime, missions, validation, mobile shell
+├── studio/         # Connected Studio: Next.js landing page, Blockly/Monaco workbench, API routes
+├── android/        # Capacitor Android project
+├── ios/            # Capacitor iOS project
+├── tests/          # Vitest test suites (engine, runtime, validation, regression)
+├── docs/           # Architecture notes, integration contracts, deployment & test reports
+└── README.md
+```
+
+---
+
+## Quick Start
+
+### 1. Install Dependencies
 ```sh
 git clone https://github.com/Risikesan26/ILMUPlay.git
 cd ILMUPlay
@@ -21,89 +74,31 @@ npm ci
 npm --prefix studio ci
 ```
 
-Keep three terminals open. Start each command from the cloned repository root.
+### 2. Run Locally
+- **Connected Studio** (port `3100`):
+  ```sh
+  npm --prefix studio run dev -- --hostname 0.0.0.0 --port 3100
+  ```
+- **ILMUplay Go** (port `5173`):
+  ```sh
+  npm run dev -- --host 0.0.0.0 --port 5173 --strictPort
+  ```
+- **ILMU Mentor** (optional, port `8008` — see [docs/studio/ilmu-mentor/README.md](docs/studio/ilmu-mentor/README.md)):
+  ```sh
+  cd studio/ilmu-mentor
+  python -m uvicorn app.main:app --host 127.0.0.1 --port 8008
+  ```
 
-### Terminal 1 · ILMU Mentor
-
-macOS or Linux:
-
+### 3. Build & Verify
 ```sh
-cd studio/ilmu-mentor
-python3.12 -m venv .venv
-.venv/bin/python -m pip install -r requirements.txt
-.venv/bin/python -m uvicorn app.main:app --host 127.0.0.1 --port 8008
-```
-
-Windows PowerShell:
-
-```powershell
-cd studio/ilmu-mentor
-py -3.12 -m venv .venv
-.\.venv\Scripts\python.exe -m pip install -r requirements.txt
-.\.venv\Scripts\python.exe -m uvicorn app.main:app --host 127.0.0.1 --port 8008
-```
-
-Mentor can retrieve hints from its bundled knowledge base without an API key. See [Mentor configuration](docs/studio/ilmu-mentor/README.md) for optional model-generated hints.
-
-### Terminal 2 · Connected Studio
-
-macOS or Linux:
-
-```sh
-ILMU_MENTOR_URL=http://127.0.0.1:8008 npm --prefix studio run dev -- --hostname 0.0.0.0 --port 3100
-```
-
-Windows PowerShell:
-
-```powershell
-$env:ILMU_MENTOR_URL = 'http://127.0.0.1:8008'
-npm --prefix studio run dev -- --hostname 0.0.0.0 --port 3100
-```
-
-Open [Connected Studio](http://localhost:3100/connect). For a production-mode local run, run `npm --prefix studio run build` and use `start` in place of `dev` above.
-
-### Terminal 3 · Go on the phone
-
-```sh
-npm run dev -- --host 0.0.0.0 --port 5173 --strictPort
-```
-
-ILMUplay Go is the phone console — the game is played with its touch controls. For quick testing, open [ILMUplay Go](http://localhost:5173) in a desktop browser set to a mobile viewport; for real play, open it on a phone via `http://<laptop-ip>:5173` while connected to the same Wi-Fi network. Gameplay is touch-driven (joystick + A/B); there are no keyboard gameplay controls. Find the laptop’s IPv4 address in its Wi-Fi network details. The phone can enter `http://<laptop-ip>:3100` in Go’s **Connect Studio** dialog. If the site is unreachable, check that the firewall allows Node on the private network and that the Wi-Fi permits devices to talk to each other.
-
-### Pair and play
-
-1. In Studio, select **Create connection code**.
-2. In Go, open **Connect Studio** and enter the code. If it asks for a Studio address, use `http://localhost:3100` for the browser on the laptop or `http://<laptop-ip>:3100` for a physical phone.
-3. Start **Wau Adventure** on the phone. When a bug stops the flight, its mission opens in Studio: the code editor with a small interactive concept playground beside it. Tap the toy (collect coins, fly the kite, open the gate), then follow the "this line is in your code →" link, fix the code, and select **Run Code** — Go executes the updated logic, runs the mission tests, and applies passing fixes.
-
-A code works once and expires after ten minutes. Restarting Studio ends the active pairing. Completed missions and accepted fixes are stored on Go.
-
-## Android app
-
-For a quick install, open a completed [Android Actions run](https://github.com/Risikesan26/ILMUPlay/actions/workflows/android.yml) and download the `ilmuplay-go-debug` artifact. Extract `app-debug.apk` and install it on your Android phone. GitHub requires sign-in to download Actions artifacts. Start Studio on your laptop using the steps above.
-
-Use Android Studio with JDK 21 and Android SDK Platform 37.0, as required by the Capacitor 9 Android project. Enable USB debugging to run on a real phone, or create an emulator in Android Studio. The app supports Android 8.0 or newer with an up-to-date Android System WebView and runs in landscape.
-
-```sh
-npm run android:sync
-npm run android:open
-```
-
-In Android Studio, let Gradle sync, select a device, and press **Run**. To build a debug APK from the repository root on macOS or Linux, run `cd android && ./gradlew assembleDebug`. On Windows PowerShell, run `cd android` followed by `./gradlew.bat assembleDebug`. The APK is written to `android/app/build/outputs/apk/debug/app-debug.apk`.
-
-For the Android emulator, enter `http://10.0.2.2:3100` as the Studio address. For a USB-connected physical phone on Wi-Fi, use `http://<laptop-ip>:3100`. The debug build supports local HTTP for the demo. Use an HTTPS Studio address for a release build.
-
-## iPhone app
-
-Use Xcode on a Mac. Run `npm run cap:sync` and `npm run cap:open` from the repository root. Select your development team under **Signing & Capabilities**, pick your iPhone, and press **Run**. Use a distinct bundle identifier if signing requires it. On the iPhone, allow local network access when prompted. Enter the laptop’s address in **Connect Studio**. See [iOS deployment notes](docs/IOS_DEPLOYMENT.md) for Xcode and device setup details.
-
-## Verification commands
-
-```sh
-npm run lint
 npm test
 npm run build
-npm --prefix studio run build
+npm --prefix studio run lint
 ```
 
-[Connected Studio notes](docs/studio/CONNECTED_STUDIO.md) explain the pairing protocol and local Mentor integration. [Studio integration contracts](docs/studio/INTEGRATION_CONTRACTS.md) describe the web adapters. Additional architecture, mission authoring, and test reports live in `docs/`.
+### 4. Android APK Build
+```sh
+npm run android:sync
+cd android && ./gradlew assembleDebug
+```
+The debug APK is generated at `android/app/build/outputs/apk/debug/app-debug.apk`.
