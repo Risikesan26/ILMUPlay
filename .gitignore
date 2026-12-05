@@ -13,3 +13,6 @@ studio/.data/
 
 # local only â€” not pushed (superseded by Studio landing page)
 ilmuplay/
+
+# mentor backend local secrets (API keys)
+studio/ilmu-mentor/.env
