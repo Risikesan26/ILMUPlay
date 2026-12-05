@@ -1,4 +1,4 @@
-const actions = new Set(["requestHint", "sendMessage"]);
+const actions = new Set(["requestHint", "sendMessage", "lessonIntro", "mentorChat"]);
 
 export async function POST(request: Request, context: { params: Promise<{ action: string }> }) {
   const { action } = await context.params;

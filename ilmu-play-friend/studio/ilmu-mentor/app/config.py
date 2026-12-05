@@ -51,7 +51,13 @@ class Settings(BaseSettings):
     # --- Misc -----------------------------------------------------------------
     max_code_chars: int = 8000
     max_question_chars: int = 2000
-    allowed_origins: str = "http://localhost:3000,http://127.0.0.1:3000"
+    # Includes the ILMUplay Go dev server (5173) and the Studio dev server
+    # (3100) so both can reach the mentor during local development.
+    allowed_origins: str = (
+        "http://localhost:3000,http://127.0.0.1:3000,"
+        "http://localhost:5173,http://127.0.0.1:5173,"
+        "http://localhost:3100,http://127.0.0.1:3100"
+    )
 
 
 settings = Settings()

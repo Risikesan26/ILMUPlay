@@ -19,49 +19,63 @@ from fastapi import APIRouter, HTTPException
 from pydantic import BaseModel, Field
 
 from ..rag.retriever import get_retriever
-from ..schemas import MentorResponse
-from ..tutor import TutorContext, analyze as tutor_analyze, chat as tutor_chat, hint as tutor_hint
+from ..schemas import (
+    LessonIntro,
+    LessonIntroRequest,
+    MentorChatRequest,
+    MentorChatResponse,
+    MentorResponse,
+)
+from ..tutor import (
+    TutorContext,
+    analyze as tutor_analyze,
+    chat as tutor_chat,
+    chat_conversational as tutor_chat_conversational,
+    hint as tutor_hint,
+    lesson_intro as tutor_lesson_intro,
+)
 
 logger = logging.getLogger("ilmu.mentor.contract")
 
 router = APIRouter(tags=["ilmuplay-contract"])
 
 # Wau Adventure missions: how the game describes each mission for tutoring.
+# Matches the updated game's mission order (m1 = movement, m2 = variables, …).
 WAU_MISSIONS = {
     "mission-01": {
-        "title": "The Missing Point",
-        "concept": "variables",
-        "mission": "Collect coins and grow your score",
-        "expected": "Collecting a coin increases the score",
-        "actual": "Coins are collected but the score stays at 0",
-    },
-    "mission-02": {
-        "title": "Wrong Direction",
+        "title": "The Confused Kite",
         "concept": "operators",
         "mission": "Steer the wau through the course",
-        "expected": "Steering right moves the wau to the right",
-        "actual": "The wau moves the opposite way to the steering",
+        "expected": "UP moves the kite toward the top of the screen",
+        "actual": "The kite moves the opposite way to the direction you press",
+    },
+    "mission-02": {
+        "title": "The Missing Score",
+        "concept": "variables",
+        "mission": "Collect coins and grow your score",
+        "expected": "Collecting a coin adds 1 to the score",
+        "actual": "Coins are collected but the score stays the same",
     },
     "mission-03": {
-        "title": "The Invisible Barrier",
+        "title": "The Invisible Collision",
         "concept": "conditions",
         "mission": "Dodge the obstacles",
-        "expected": "The wau reacts when it touches an obstacle",
-        "actual": "The wau crashes even though the collision check exists",
+        "expected": "Touching an obstacle while unprotected costs one life",
+        "actual": "You hit an obstacle, but your lives did not change",
     },
     "mission-04": {
-        "title": "Missing Obstacles",
+        "title": "The Lonely Obstacle",
         "concept": "loops",
         "mission": "Spawn the obstacle field",
-        "expected": "Many obstacles appear along the flight path",
+        "expected": "Exactly five obstacles appear in the opening wave",
         "actual": "Only one obstacle ever appears",
     },
     "mission-05": {
-        "title": "Broken Special Power",
+        "title": "The Broken Shield",
         "concept": "functions",
-        "mission": "Use the Wind Boost power",
-        "expected": "Using the power makes the wau faster",
-        "actual": "Nothing happens when the power is used",
+        "mission": "Block damage with the shield",
+        "expected": "An active shield prevents collision damage",
+        "actual": "The shield glows, but collisions still cost lives",
     },
 }
 
@@ -174,3 +188,72 @@ def _to_contract(resp: MentorResponse, hint_level: int) -> ContractMentorRespons
         isAnswerRevealed=bool(resp.hint_level == 3),
         generatedBy=resp.generated_by,
     )
+
+
+@router.post("/mentor/lessonIntro", response_model=LessonIntro)
+async def contract_lesson_intro(req: LessonIntroRequest) -> LessonIntro:
+    """Pre-mission lesson introduction: the spoken lesson the virtual mentor
+    narrates before a debugging mission starts. Content is grounded in the
+    mission brief supplied by the game (title, concept, objective,
+    expected/observed behaviour) plus the RAG knowledge base, and cached per
+    (mission, language, age group) so revisits repeat the lesson."""
+    concept = (req.programmingConcept or "").strip()
+    if not concept:
+        info = WAU_MISSIONS.get(req.missionId)
+        concept = info["concept"] if info else "Programming"
+    try:
+        ctx = TutorContext(
+            game_name=_game_title(req.gameId),
+            mission=req.missionTitle or req.missionId,
+            programming_concept=CONCEPT_MAP.get(concept, concept.title()),
+            code=None,
+            expected_behaviour=req.expected,
+            actual_behaviour=req.observed or req.bugDescription,
+            previous_hints=[],
+            age_group=req.ageGroup,
+            language=req.language,
+            question=None,
+            conversation_history=None,
+            connected_go=True,
+        )
+        return tutor_lesson_intro(ctx)
+    except Exception as exc:  # noqa: BLE001
+        logger.exception("contract lessonIntro failed")
+        raise HTTPException(status_code=500, detail=f"mentor failed: {exc}") from exc
+
+
+@router.post("/mentor/mentorChat", response_model=MentorChatResponse)
+async def contract_mentor_chat(req: MentorChatRequest) -> MentorChatResponse:
+    """Conversational mentor chat for the interactive debugging stage.
+
+    Intent-aware and context-aware: the reply is grounded in the mission
+    brief, the student's current code, the recent conversation history and
+    the retrieved knowledge base, follows short-response rules by default,
+    and carries structured character behaviour (emotion, animation,
+    speaking style, response type) for the frontend's virtual mentor."""
+    concept = (req.programmingConcept or "").strip()
+    if not concept:
+        concept = "Programming"
+    history = [
+        (turn.role, turn.content[:600])
+        for turn in req.conversationHistory[-10:]
+    ]
+    try:
+        ctx = TutorContext(
+            game_name=_game_title(req.gameId),
+            mission=f"{req.missionTitle} — {req.objective}" if req.objective else (req.missionTitle or req.missionId),
+            programming_concept=CONCEPT_MAP.get(concept, concept.title()),
+            code=req.currentCode or None,
+            expected_behaviour=req.expected,
+            actual_behaviour=req.observed,
+            previous_hints=[],
+            age_group=req.ageGroup,
+            language=req.language,
+            question=req.studentQuestion,
+            conversation_history=history or None,
+            connected_go=bool(req.missionTitle and req.expected and req.observed),
+        )
+        return tutor_chat_conversational(ctx)
+    except Exception as exc:  # noqa: BLE001
+        logger.exception("contract mentorChat failed")
+        raise HTTPException(status_code=500, detail=f"mentor failed: {exc}") from exc

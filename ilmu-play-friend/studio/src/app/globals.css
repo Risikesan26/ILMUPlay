@@ -158,7 +158,15 @@ h4,
   .animate-float,
   .animate-rise,
   .animate-shine,
-  .animate-celebrate {
+  .animate-celebrate,
+  .imx-root, .imx-torso, .imx-head, .imx-lid, .imx-antenna, .imx-antenna-tip,
+  .imx-arm-l, .imx-glow, .imx-thruster, .imx-chart, .imx-chart-bar,
+  .imx-speaking .imx-mouth-open, .imx-speaking .imx-head, .imx-speaking .imx-brows,
+  .imx-g-greeting .imx-arm-r, .imx-g-greeting .imx-head,
+  .imx-g-presenting .imx-arm-l, .imx-g-pointing .imx-arm-r, .imx-g-pointing .imx-hand-r,
+  .imx-g-cheer .imx-arm-r, .imx-g-cheer .imx-arm-l,
+  .imx-g-nod .imx-head, .imx-g-think .imx-arm-r, .imx-g-think .imx-head,
+  .mentor-wave.active span, .mentor-companion, .mentor-subtitle, .mentor-chat-line {
     animation: none;
   }
 }
@@ -271,4 +279,290 @@ h4,
   0% { transform: scale(0) rotate(-12deg); opacity: 0; }
   70% { transform: scale(1.2) rotate(4deg); opacity: 1; }
   100% { transform: scale(1) rotate(0deg); opacity: 1; }
+}
+
+/* ---------------------------------------------------------------------------
+ * ILMU Mentor companion — animated character + lesson panel
+ * ------------------------------------------------------------------------- */
+
+.mentor-avatar {
+  display: block;
+  margin: 0 auto;
+}
+
+/* --- idle life --------------------------------------------------------- */
+
+.imx-root {
+  animation: imx-float 5.6s ease-in-out infinite;
+  transform-origin: 110px 230px;
+}
+@keyframes imx-float {
+  0%, 100% { transform: translateY(0); }
+  50% { transform: translateY(-6px); }
+}
+
+.imx-torso {
+  animation: imx-breathe 4.8s ease-in-out infinite;
+  transform-origin: 110px 220px;
+}
+@keyframes imx-breathe {
+  0%, 100% { transform: scale(1, 1); }
+  50% { transform: scale(1.012, 1.02); }
+}
+
+.imx-head {
+  animation: imx-head-tilt 7.2s ease-in-out infinite;
+  transform-origin: 110px 112px;
+}
+@keyframes imx-head-tilt {
+  0%, 100% { transform: rotate(0deg); }
+  30% { transform: rotate(-2.4deg); }
+  70% { transform: rotate(1.8deg); }
+}
+
+/* lids blink; random phase variant avoids lockstep */
+.imx-lid {
+  transform: translateY(-26px);
+  animation: imx-blink 4.4s infinite;
+}
+.blink-p1 .imx-lid { animation-delay: 1.7s; animation-duration: 3.9s; }
+@keyframes imx-blink {
+  0%, 92%, 100% { transform: translateY(-26px); }
+  94%, 96% { transform: translateY(0); }
+}
+
+.imx-antenna {
+  animation: imx-antenna 3.8s ease-in-out infinite;
+  transform-origin: 110px 30px;
+}
+@keyframes imx-antenna {
+  0%, 100% { transform: rotate(0deg); }
+  50% { transform: rotate(5deg); }
+}
+.imx-antenna-tip { animation: imx-tip 2.4s ease-in-out infinite; }
+@keyframes imx-tip {
+  0%, 100% { opacity: 0.6; }
+  50% { opacity: 1; }
+}
+
+.imx-arm-l {
+  animation: imx-arm-sway 6.4s ease-in-out infinite;
+  transform-origin: 164px 128px;
+}
+@keyframes imx-arm-sway {
+  0%, 100% { transform: rotate(0deg); }
+  50% { transform: rotate(-2.5deg); }
+}
+
+.imx-glow { animation: imx-glow 5.6s ease-in-out infinite; }
+@keyframes imx-glow {
+  0%, 100% { opacity: 0.45; }
+  50% { opacity: 0.9; }
+}
+.imx-thruster { animation: imx-thruster 0.55s ease-in-out infinite alternate; }
+@keyframes imx-thruster {
+  from { opacity: 0.55; }
+  to { opacity: 0.95; }
+}
+
+/* idle variants: subtle loop offsets so mounts don't look synchronised */
+.imx-idle-v1 .imx-head { animation-duration: 8.1s; }
+.imx-idle-v2 .imx-head { animation-duration: 6.3s; animation-delay: 1.2s; }
+.imx-idle-v1 .imx-torso { animation-duration: 5.4s; }
+.imx-idle-v2 .imx-arm-l { animation-duration: 7.4s; }
+
+/* --- expressions -------------------------------------------------------- */
+
+.imx-eye .imx-lid { transition: transform 0.12s ease; }
+
+.imx-eye-soft .imx-pupil { transform: scale(0.86); }
+.imx-eye-wide .imx-eye-l, .imx-eye-wide .imx-eye-r { transform: scale(1.08); }
+.imx-eye-open .imx-eye-l, .imx-eye-open .imx-eye-r { transform: scale(1); }
+
+.imx-brows { transition: transform 0.3s ease; }
+.imx-brow { transition: transform 0.3s ease; }
+.imx-brows-raised .imx-brow { transform: translateY(-3px); }
+.imx-brows-furrowed .imx-brow-l { transform: translateY(2px) rotate(9deg); }
+.imx-brows-furrowed .imx-brow-r { transform: translateY(2px) rotate(-9deg); }
+
+/* mouths: one shape visible per expression */
+.imx-mouth-smile, .imx-mouth-open, .imx-mouth-curious, .imx-mouth-small { opacity: 0; transition: opacity 0.25s ease; }
+.imx-mouth-smile .imx-mouth-smile { opacity: 1; }
+.imx-mouth-open-smile .imx-mouth-open { opacity: 1; }
+.imx-mouth-curious .imx-mouth-curious { opacity: 1; }
+.imx-mouth-small-smile .imx-mouth-small { opacity: 1; }
+
+.imx-cheeks circle { transition: opacity 0.4s ease; opacity: 0; }
+.imx-cheeks-on circle { opacity: 0.55; }
+
+/* --- speaking ------------------------------------------------------------ */
+
+.imx-speaking .imx-mouth-open {
+  animation: imx-mouth-cycle 0.32s ease-in-out infinite;
+  transform-origin: 110px 88px;
+}
+@keyframes imx-mouth-cycle {
+  0%, 100% { transform: scaleY(1); opacity: 1; }
+  50% { transform: scaleY(0.45); }
+}
+.imx-speaking .imx-head {
+  animation: imx-head-talk 2.2s ease-in-out infinite;
+  transform-origin: 110px 112px;
+}
+@keyframes imx-head-talk {
+  0%, 100% { transform: rotate(0deg); }
+  25% { transform: rotate(-2.8deg); }
+  60% { transform: rotate(2.2deg); }
+}
+.imx-speaking .imx-brows { animation: imx-brows-punctuate 1.9s ease-in-out infinite; }
+@keyframes imx-brows-punctuate {
+  0%, 70%, 100% { transform: translateY(0); }
+  78% { transform: translateY(-2.5px); }
+}
+
+/* --- gestures ------------------------------------------------------------ */
+
+/* greeting: right arm waves twice */
+.imx-g-greeting .imx-arm-r {
+  animation: imx-wave 1.5s ease-in-out 2;
+  transform-origin: 56px 128px;
+}
+@keyframes imx-wave {
+  0%, 100% { transform: rotate(0deg); }
+  50% { transform: rotate(18deg); }
+}
+.imx-g-greeting .imx-head {
+  animation: imx-nod 1.5s ease-in-out 2;
+}
+
+/* presenting: left arm+tablet lifts toward the student */
+.imx-g-presenting .imx-arm-l {
+  animation: imx-present 3.2s ease-in-out infinite;
+  transform-origin: 164px 128px;
+}
+@keyframes imx-present {
+  0%, 100% { transform: rotate(0deg); }
+  50% { transform: rotate(-9deg); }
+}
+
+/* pointing: right arm gestures outward, finger emphasis */
+.imx-g-pointing .imx-arm-r {
+  animation: imx-point 2.4s ease-in-out infinite;
+  transform-origin: 56px 128px;
+}
+@keyframes imx-point {
+  0%, 100% { transform: rotate(0deg); }
+  40%, 60% { transform: rotate(-14deg); }
+}
+.imx-g-pointing .imx-hand-r { animation: imx-point-tap 2.4s ease-in-out infinite; }
+@keyframes imx-point-tap {
+  0%, 100% { transform: scale(1); }
+  50% { transform: scale(1.14); }
+}
+
+/* cheer: both arms up, bounce faster */
+.imx-g-cheer .imx-arm-r {
+  animation: imx-wave 0.9s ease-in-out 3;
+  transform-origin: 56px 128px;
+}
+.imx-g-cheer .imx-arm-l {
+  animation: imx-cheer-lift 1.1s ease-in-out infinite;
+  transform-origin: 164px 128px;
+}
+@keyframes imx-cheer-lift {
+  0%, 100% { transform: rotate(0deg); }
+  50% { transform: rotate(-16deg); }
+}
+.imx-g-cheer .imx-root { animation-duration: 2.6s; }
+.imx-g-cheer .imx-antenna-tip { animation-duration: 0.8s; }
+
+/* nod: slow affirmative head motion (calm reassurance) */
+.imx-g-nod .imx-head {
+  animation: imx-nod 1.8s ease-in-out 3;
+  transform-origin: 110px 112px;
+}
+@keyframes imx-nod {
+  0%, 100% { transform: rotate(0deg); }
+  50% { transform: rotate(4deg); }
+}
+
+/* think: hand taps the chin area, head tilts (analytical pose) */
+.imx-g-think .imx-arm-r {
+  animation: imx-think 3s ease-in-out infinite;
+  transform-origin: 56px 128px;
+}
+@keyframes imx-think {
+  0%, 100% { transform: rotate(8deg); }
+  50% { transform: rotate(14deg); }
+}
+.imx-g-think .imx-head {
+  animation: imx-think-tilt 3s ease-in-out infinite;
+  transform-origin: 110px 112px;
+}
+@keyframes imx-think-tilt {
+  0%, 100% { transform: rotate(-3deg); }
+  50% { transform: rotate(-6deg); }
+}
+
+/* chart lines draw continuously while teaching */
+.imx-chart {
+  stroke-dasharray: 46;
+  stroke-dashoffset: 46;
+  animation: imx-chart-draw 3.8s ease-in-out infinite;
+}
+@keyframes imx-chart-draw {
+  0% { stroke-dashoffset: 46; }
+  55%, 100% { stroke-dashoffset: 0; }
+}
+.imx-chart-bar { animation: imx-bar-grow 3.8s ease-in-out infinite; }
+.imx-bar2 { animation-delay: 0.25s; }
+.imx-bar3 { animation-delay: 0.5s; }
+@keyframes imx-bar-grow {
+  0% { transform: scaleY(0.4); }
+  55%, 100% { transform: scaleY(1); }
+}
+
+/* --- companion panels ------------------------------------------------------ */
+
+.mentor-companion {
+  animation: companion-in 0.45s cubic-bezier(0.22, 1.2, 0.4, 1) both;
+}
+@keyframes companion-in {
+  from { transform: translateY(14px) scale(0.97); opacity: 0; }
+  to { transform: translateY(0) scale(1); opacity: 1; }
+}
+
+.mentor-subtitle {
+  animation: subtitle-in 0.4s ease both;
+}
+@keyframes subtitle-in {
+  from { opacity: 0; transform: translateY(6px); }
+  to { opacity: 1; transform: translateY(0); }
+}
+
+.mentor-chat-line {
+  animation: subtitle-in 0.35s ease both;
+}
+
+.mentor-wave span {
+  display: inline-block;
+  width: 3.5px;
+  height: 5px;
+  border-radius: 2px;
+  background: var(--color-lavender, #A78BFA);
+  transition: height 0.18s ease, background 0.3s ease;
+}
+.mentor-wave.active span {
+  animation: mentor-bar 0.9s ease-in-out infinite;
+  background: var(--color-primary, #2855E8);
+}
+.mentor-wave span:nth-child(2) { animation-delay: 0.09s; }
+.mentor-wave span:nth-child(3) { animation-delay: 0.18s; }
+.mentor-wave span:nth-child(4) { animation-delay: 0.27s; }
+.mentor-wave span:nth-child(5) { animation-delay: 0.36s; }
+.mentor-wave span:nth-child(6) { animation-delay: 0.45s; }
+.mentor-wave span:nth-child(7) { animation-delay: 0.54s; }
+@keyframes mentor-bar {
+  0%, 100% { height: 5px; }
+  50% { height: 18px; }
 }

@@ -1,8 +1,10 @@
 "use client";
 
 import { useCallback, useEffect, useRef, useState } from "react";
-import { Bug, Check, Lightbulb, Send } from "lucide-react";
+import { Bug, Check, Send } from "lucide-react";
 import MissionBlocks, { blockValues } from "./mission-blocks";
+import { MentorLesson } from "./mentor-lesson";
+import { MentorChatPanel } from "./mentor-chat-panel";
 import { exchange, draftKey, type Pair, type SessionState, type BugBrief } from "./session";
 import { getMission } from "@/lib/game-data";
 import { useProgress } from "@/lib/progress-store";
@@ -12,14 +14,23 @@ import { useLearning } from "@/lib/learning-analytics";
 // MissionWorkbench — the bug-fixing view.
 //
 //   ┌ mission header (what happened / what should happen)
-//   └ editor (blocks/text + Run Code)
+//   ├ ILMU Mentor lesson stage (first visit only, skippable)
+//   └ editor (blocks/text + Run Code) + ILMU Mentor chat panel
 //
 // The connection protocol is unchanged: Run Code goes through the paired
 // relay; the phone validates behaviour and applies fixes.
 // ---------------------------------------------------------------------------
 
+const lessonDoneKey = (bugId: string) => `ilmuplay-studio-session:lesson:${bugId}`;
+
 export function MissionWorkbench({ pair, state, bug }: { pair: Pair; state: SessionState; bug: BugBrief }) {
   const learning = useLearning();
+  // The lesson stage shows once per bug; a completed/skipped lesson is
+  // remembered per bug id so refreshes return straight to the workbench.
+  const [lessonStage, setLessonStage] = useState(() => {
+    if (typeof window === "undefined") return false;
+    return !sessionStorage.getItem(lessonDoneKey(bug.id)) && !state.result?.passed;
+  });
 
   const reportLearning = useCallback(
     (event: { type: string; mission: string; correct?: boolean; detail?: string }) => {
@@ -33,17 +44,48 @@ export function MissionWorkbench({ pair, state, bug }: { pair: Pair; state: Sess
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [bug.mission]);
 
+  const startDebugging = useCallback(() => {
+    try {
+      sessionStorage.setItem(lessonDoneKey(bug.id), "1");
+    } catch {
+      // sessionStorage can throw in private mode; the lesson just re-shows
+    }
+    setLessonStage(false);
+  }, [bug.id]);
+
+  // The editor state lives here so the mentor chat panel can reference the
+  // current code and attempt count without prop-drilling through DebugStage.
+  const [code, setCode] = useState(() => sessionStorage.getItem(draftKey(bug.id)) ?? bug.starter);
+  const [attempts, setAttempts] = useState(0);
+  const updateCode = useCallback((source: string) => {
+    setCode(source);
+    sessionStorage.setItem(draftKey(bug.id), source);
+  }, [bug.id]);
+
+  const missionBrief = (
+    <section className="card p-5 sm:p-7">
+      <p className="flex items-center gap-2 text-xs font-bold uppercase tracking-widest text-primary"><Bug size={16} /> Wau Adventure · Mission {bug.mission.slice(1)}</p>
+      <h2 className="mt-2 text-2xl">{bug.title}</h2>
+      <p className="mt-1 text-navy/70">{bug.objective}</p>
+      <div className="mt-4 grid gap-3 sm:grid-cols-2">
+        <p className="rounded-xl bg-amber-50 p-3 text-sm"><strong className="block">What happened</strong>{bug.observed}</p>
+        <p className="rounded-xl bg-emerald-50 p-3 text-sm"><strong className="block">What should happen</strong>{bug.expected}</p>
+      </div>
+    </section>
+  );
+
+  if (lessonStage) {
+    return (
+      <>
+        {missionBrief}
+        <MentorLesson bug={bug} ageGroup="9-11" onStartDebugging={startDebugging} />
+      </>
+    );
+  }
+
   return (
     <>
-      <section className="card p-5 sm:p-7">
-        <p className="flex items-center gap-2 text-xs font-bold uppercase tracking-widest text-primary"><Bug size={16} /> Wau Adventure · Mission {bug.mission.slice(1)}</p>
-        <h2 className="mt-2 text-2xl">{bug.title}</h2>
-        <p className="mt-1 text-navy/70">{bug.objective}</p>
-        <div className="mt-4 grid gap-3 sm:grid-cols-2">
-          <p className="rounded-xl bg-amber-50 p-3 text-sm"><strong className="block">What happened</strong>{bug.observed}</p>
-          <p className="rounded-xl bg-emerald-50 p-3 text-sm"><strong className="block">What should happen</strong>{bug.expected}</p>
-        </div>
-      </section>
+      {missionBrief}
 
       <div className="grid gap-5 lg:grid-cols-[1.6fr_1fr]">
         <DebugStage
@@ -52,7 +94,11 @@ export function MissionWorkbench({ pair, state, bug }: { pair: Pair; state: Sess
           bug={bug}
           learning={learning}
           reportLearning={reportLearning}
+          code={code}
+          updateCode={updateCode}
+          onAttempt={() => setAttempts((n) => n + 1)}
         />
+        <MentorChatPanel bug={bug} code={code} attempts={attempts} ageGroup="9-11" />
       </div>
     </>
   );
@@ -60,35 +106,28 @@ export function MissionWorkbench({ pair, state, bug }: { pair: Pair; state: Sess
 
 // ---------------------------------------------------------------------------
 // Debug stage — the original bug-fixing editor, always available.
+// The mentor chat (hint + questions) lives in the MentorChatPanel beside it.
 // ---------------------------------------------------------------------------
 
 function DebugStage({
-  pair, state, bug, learning, reportLearning,
+  pair, state, bug, learning, reportLearning, code, updateCode, onAttempt,
 }: {
   pair: Pair;
   state: SessionState;
   bug: BugBrief;
   learning: ReturnType<typeof useLearning>;
   reportLearning: (event: { type: string; mission: string; correct?: boolean; detail?: string }) => void;
+  code: string;
+  updateCode: (source: string) => void;
+  onAttempt: () => void;
 }) {
-  const [code, setCode] = useState(() => sessionStorage.getItem(draftKey(bug.id)) ?? bug.starter);
   const currentBlocks = blockValues(bug.mission, bug.starter, code);
   const [mode, setMode] = useState(currentBlocks ? "blocks" : "text");
   const [blockVersion, setBlockVersion] = useState(0);
   const [sending, setSending] = useState(false);
   const [previousResultId, setPreviousResultId] = useState<string | undefined>();
   const [error, setError] = useState("");
-  const [attempts, setAttempts] = useState(0);
-  const [mentor, setMentor] = useState<{ message: string; generatedBy?: string } | null>(null);
-  const [hintCount, setHintCount] = useState(0);
-  const [question, setQuestion] = useState("");
-  const [thinking, setThinking] = useState(false);
-  const [mentorError, setMentorError] = useState("");
-  const [age, setAge] = useState("9-11");
-  const update = useCallback((source: string) => {
-    setCode(source);
-    sessionStorage.setItem(draftKey(bug.id), source);
-  }, [bug.id]);
+  const update = updateCode;
 
   useEffect(() => {
     if (state.pending || (state.result && state.result.draftId !== previousResultId)) {
@@ -128,40 +167,13 @@ function DebugStage({
     setError("");
     try {
       await exchange({ action: "submit", token: pair.token, bugId: bug.id, source: code });
-      setAttempts((n) => n + 1);
+      onAttempt();
       learning.recordDebugAttempt(bug.mission);
       reportLearning({ type: "debugAttempt", mission: bug.mission, correct: false });
     } catch (err) {
       setError(err instanceof Error ? err.message : "Couldn’t send the edit.");
       setSending(false);
     }
-  }
-
-  async function ask(action: "requestHint" | "sendMessage") {
-    setThinking(true);
-    setMentorError("");
-    try {
-      const concept = ["operators", "variables", "conditions", "loops", "functions"][Number(bug.mission[1]) - 1];
-      const response = await fetch(`/api/go-mentor/${action}`, {
-        method: "POST", headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({
-          studentId: "go-player", gameId: "wau-adventure", missionId: `mission-0${bug.mission[1]}`,
-          programmingConcept: concept, currentCode: code, attemptCount: Math.min(999, attempts),
-          hintsRequested: Math.min(2, hintCount), ageGroup: age,
-          missionTitle: bug.title, objective: bug.objective, expected: bug.expected, observed: bug.observed,
-          studentQuestion: action === "sendMessage" ? question.trim() : undefined,
-        }),
-      });
-      if (!response.ok) throw new Error();
-      setMentor(await response.json());
-      if (action === "requestHint") {
-        setHintCount((n) => n + 1);
-        learning.recordHintUsed(bug.mission);
-        reportLearning({ type: "hintUsed", mission: bug.mission });
-      } else setQuestion("");
-    } catch {
-      setMentorError("Mentor is unavailable. You can still test your fix on Go.");
-    } finally { setThinking(false); }
   }
 
   const waiting = sending || state.pending;
@@ -221,32 +233,9 @@ function DebugStage({
         </div>
       )}
 
-      {/* Optional hints — the mentor stays available but never required. */}
-      <details className="rounded-xl bg-navy/3 p-3">
-        <summary className="cursor-pointer text-sm font-bold text-navy/70">
-          <Lightbulb size={14} className="mr-1 inline text-primary" /> Need a hint? Ask ILMU Mentor
-        </summary>
-        <div className="mt-3 space-y-2">
-          <label className="block text-sm">Age group
-            <select className="ml-2 rounded-lg border p-1" value={age} onChange={(event) => setAge(event.target.value)}>
-              <option>9-11</option><option>12-15</option>
-            </select>
-          </label>
-          <div className="flex flex-wrap gap-2">
-            <button className="btn-ghost px-3 py-1.5 text-sm" disabled={thinking} onClick={() => ask("requestHint")}>{thinking ? "Thinking…" : "Get a hint"}</button>
-          </div>
-          <form className="flex gap-2" onSubmit={(event) => { event.preventDefault(); void ask("sendMessage"); }}>
-            <input aria-label="Ask ILMU Mentor" placeholder="Ask a question" maxLength={800}
-              className="min-w-0 flex-1 rounded-xl border border-navy/15 px-3 py-2" value={question} onChange={(event) => setQuestion(event.target.value)} />
-            <button className="btn-ghost px-3" aria-label="Send question" disabled={thinking || !question.trim()}><Send size={16} /></button>
-          </form>
-          {mentorError && <p role="alert" className="text-sm text-red-700">{mentorError}</p>}
-          {mentor && <div className="whitespace-pre-line rounded-xl bg-primary/5 p-3 text-sm" role="status">
-            {mentor.generatedBy === "retrieval_fallback" && <strong className="mb-1 block">Knowledge base hint</strong>}
-            {mentor.message}
-          </div>}
-        </div>
-      </details>
+      <p className="text-center text-[10px] font-semibold text-navy/40">
+        Stuck? Ask ILMU Mentor on the right — a hint never blocks your code.
+      </p>
     </section>
   );
 }
