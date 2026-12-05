@@ -84,6 +84,7 @@ export default function ConnectPage() {
     let timer: ReturnType<typeof setTimeout>;
     let consecutive401s = 0;
     const poll = async () => {
+      let nextDelay = 900;
       try {
         const next = await exchange<SessionState>({
           action: "state",
@@ -106,6 +107,7 @@ export default function ConnectPage() {
             setExpiresAt(Date.now() + next.codeExpiresIn);
           }
           if (next.device) setDevice(next.device);
+          nextDelay = next.pending ? 350 : next.bug ? 550 : 1100;
         }
       } catch (err) {
         if (active) {
@@ -136,7 +138,7 @@ export default function ConnectPage() {
           }
         }
       }
-      if (active) timer = setTimeout(poll, 900);
+      if (active) timer = setTimeout(poll, nextDelay);
     };
     void poll();
     return () => {

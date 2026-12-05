@@ -4,9 +4,9 @@
 
 ILMUplay is an interactive Malaysian-themed coding and debugging platform where learners discover real bugs inside a playable game and fix the underlying code themselves.
 
-Instead of passive coding tutorials, **ILMUplay** splits the experience across two connected screens:
-1. **ILMUplay Go** (Mobile Console / Web) — Students fly a traditional *wau bulan* over Kelantan in **Wau Adventure**, hit intentional bugs in gameplay (reversed controls, missing score, broken collisions, missing obstacles, broken shield), and test fixes live. Each bug solved unlocks only that mechanic, letting students build a working game piece by piece.
-2. **Connected Studio** (Laptop / Web at [ilmuplay.vercel.app](https://ilmuplay.vercel.app)) — A Blockly + JavaScript coding workspace paired to the phone via a 6-digit code, complete with **ILMU Mentor** for contextual hints.
+Instead of passive coding tutorials, **ILMUplay** splits the experience across two connected devices:
+1. **ILMUplay Go** (Dedicated Pocket Handheld Console — currently running as an Android phone POC) — Students fly a traditional *wau bulan* over Kelantan in **Wau Adventure**, hit intentional bugs in gameplay (reversed controls, missing score, broken collisions, missing obstacles, broken shield), and receive wireless live hot-patches. Each bug solved unlocks only that mechanic, letting students assemble a working game piece by piece.
+2. **Connected Studio** (Laptop / Web at [ilmuplay.vercel.app](https://ilmuplay.vercel.app)) — A Blockly + JavaScript coding workspace paired to the console via a 6-digit code, featuring a **0ms Console X-Ray Trace** (live visual circuit debugger + auto-generated JavaScript X-Ray), a **1-Tap Detective Proof** conceptual check, and an animated voice-enabled **ILMU Mentor**.
 
 ---
 

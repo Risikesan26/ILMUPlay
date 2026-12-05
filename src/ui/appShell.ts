@@ -954,7 +954,7 @@ export class AppShell {
           status.textContent = 'Studio connection interrupted. Retrying…';
         }
       }
-      if (active()) this.bugPoll = setTimeout(() => { void poll(); }, 800);
+      if (active()) this.bugPoll = setTimeout(() => { void poll(); }, 350);
     };
     void poll();
   }

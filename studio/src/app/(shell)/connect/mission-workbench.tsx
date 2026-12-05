@@ -17,6 +17,7 @@ import {
   Trophy,
 } from "lucide-react";
 import MissionBlocks, { blockValues } from "./mission-blocks";
+import { ForensicTrace } from "./forensic-trace";
 import { MentorLesson } from "./mentor-lesson";
 import { MentorChatPanel } from "./mentor-chat-panel";
 import { exchange, draftKey, type Pair, type SessionState, type BugBrief } from "./session";
@@ -284,6 +285,8 @@ function DebugStage({
   const [sending, setSending] = useState(false);
   const [previousResultId, setPreviousResultId] = useState<string | undefined>();
   const [error, setError] = useState("");
+  const [detectivePassed, setDetectivePassed] = useState(Boolean(state.result?.passed));
+  const [highlightDetective, setHighlightDetective] = useState(false);
   const update = updateCode;
 
   useEffect(() => {
@@ -337,6 +340,12 @@ function DebugStage({
   }, [state.result, bug.mission, previousResultId, reportLearning]);
 
   async function submit() {
+    if (!detectivePassed) {
+      setHighlightDetective(true);
+      setError("Quick Detective Proof first — tap why this works above, then beam your fix to the console!");
+      setTimeout(() => setHighlightDetective(false), 700);
+      return;
+    }
     setPreviousResultId(state.result?.draftId);
     setSending(true);
     setError("");
@@ -433,6 +442,20 @@ function DebugStage({
           />
         )}
 
+        {/* Live 0ms Console X-Ray Trace + X-Ray JS + Detective Proof */}
+        <ForensicTrace
+          mission={bug.mission}
+          code={code}
+          solved={Boolean(solved)}
+          detectivePassed={detectivePassed}
+          highlightDetective={highlightDetective}
+          onDetectivePassed={() => {
+            setDetectivePassed(true);
+            setError("");
+            reportLearning({ type: "conceptCheck", mission: bug.mission, correct: true });
+          }}
+        />
+
         {/* Action Buttons */}
         <div className="flex flex-wrap items-center justify-between gap-3">
           <div className="flex flex-wrap items-center gap-2.5">
@@ -440,12 +463,14 @@ function DebugStage({
               className="btn-adventure px-6 py-3 text-sm font-extrabold"
               disabled={waiting || solved || !code.trim() || !state.connected}
               onClick={submit}
-              title={!state.connected ? "Go is not responding — reconnect your phone to run code" : undefined}
+              title={!state.connected ? "Go is not responding — reconnect your console to run code" : undefined}
             >
               <Play size={16} fill="currentColor" aria-hidden="true" />
               {waiting
-                ? state.connected ? "Running on Go…" : "Waiting for Go…"
-                : state.connected ? "Run Code on Go" : "Go not connected"}
+                ? state.connected ? "Beaming Fix to Console…" : "Waiting for Console…"
+                : state.connected
+                  ? detectivePassed ? "Beam Fix to Console" : "Verify Proof & Beam Fix"
+                  : "Console not connected"}
             </button>
             <button
               type="button"
