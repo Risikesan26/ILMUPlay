@@ -90,7 +90,7 @@ export default function MyStuffPage() {
             <Sparkles size={20} className="text-tangerine" aria-hidden="true" />
           </h2>
           <p className="mt-0.5 text-sm font-semibold text-navy/55">
-            {unlockedCardCount} of {CONCEPT_CARDS.length} collected — tap any unlocked card to flip between Blocks and real JavaScript.
+            {unlockedCardCount} of {CONCEPT_CARDS.length} collected — tap any unlocked card to flip between Block Coding and JavaScript.
           </p>
         </div>
 

@@ -25,11 +25,11 @@ export interface MentorLessonProps {
 const TYPEWRITER_MS = 22;
 
 const SHORT_INTROS: Record<string, string> = {
-  m1: "Whoa — pressing UP makes the kite fly DOWN! Play with the mini sky below to see why minus moves UP, then let's fix the real console!",
-  m2: "Your coins aren't adding to the score! Tap Grab Coin below to see how variables update, then fix the real code!",
-  m3: "Your kite flies straight through obstacles! Test the crash gate below to spot the backwards condition, then fix it!",
+  m1: "Whoa — pressing UP makes the kite fly DOWN! Play with the mini sky below to see why minus moves UP, then fix it in Code Lab!",
+  m2: "Your coins aren't adding to the score! Tap Grab Coin below to see how variables update, then fix it with Blocks or JavaScript!",
+  m3: "Your kite flies straight through obstacles! Test the crash gate below to spot the backwards condition, then fix it in Code Lab!",
   m4: "Only 1 obstacle is spawning! Try switching the loop from 1× to 5× below, then beam the fix to your console!",
-  m5: "Your shield glows, but crashes still hurt! Test what the shield function returns below, then fix it!",
+  m5: "Your shield glows, but crashes still hurt! Test what the shield function returns below, then fix it in Code Lab!",
 };
 
 export function MentorLesson({ bug, onStartDebugging }: MentorLessonProps) {
@@ -188,7 +188,7 @@ export function MentorLesson({ bug, onStartDebugging }: MentorLessonProps) {
             onClick={finish}
             data-testid="mentor-lesson-skip"
           >
-            Skip to Code
+            Skip to Code Lab
           </button>
           <button
             type="button"
@@ -197,7 +197,7 @@ export function MentorLesson({ bug, onStartDebugging }: MentorLessonProps) {
             data-testid="mentor-lesson-start"
           >
             <Rocket className="h-4 w-4" aria-hidden />
-            Now Fix the Real Code!
+            Fix It in Code Lab!
           </button>
         </div>
       </div>

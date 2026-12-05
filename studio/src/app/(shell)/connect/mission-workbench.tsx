@@ -17,7 +17,7 @@ import {
   Target,
   Trophy,
 } from "lucide-react";
-import MissionBlocks, { blockValues } from "./mission-blocks";
+import MissionBlocks, { MissionBlocksPreview, blockValues } from "./mission-blocks";
 import { MentorLesson } from "./mentor-lesson";
 import { MentorChatPanel } from "./mentor-chat-panel";
 import { ConceptPowerCard, getConceptCard } from "@/components/concept-power-cards";
@@ -250,9 +250,12 @@ function DebugStage({
   updateCode: (source: string) => void;
   onAttempt: (passed: boolean) => void;
 }) {
+  const { settings, updateSettings, completeMission: recordCompletion } = useProgress();
   const currentBlocks = blockValues(bug.mission, bug.starter, code);
-  const [mode, setMode] = useState(currentBlocks ? "blocks" : "text");
-  const [peekJs, setPeekJs] = useState(false);
+  const [mode, setMode] = useState<"blocks" | "text">(() =>
+    settings.preferredEditor === "text" || !currentBlocks ? "text" : "blocks"
+  );
+  const [peekPartner, setPeekPartner] = useState(false);
   const [blockVersion, setBlockVersion] = useState(0);
   const [sending, setSending] = useState(false);
   const [previousResultId, setPreviousResultId] = useState<string | undefined>();
@@ -275,7 +278,6 @@ function DebugStage({
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [state.result, previousResultId]);
 
-  const recordCompletion = useProgress().completeMission;
   const recordedFixedFor = useRef<string | undefined>(undefined);
   useEffect(() => {
     const result = state.result;
@@ -327,36 +329,45 @@ function DebugStage({
 
   return (
     <section className="overflow-hidden rounded-[1.75rem] border-2 border-navy/10 bg-white shadow-[0_12px_28px_rgba(27,36,64,0.08)]">
-      {/* Clean Code Lab Header */}
+      {/* Clean Code Lab Header — equal priority for Block Coding & JavaScript */}
       <div className="flex flex-wrap items-center justify-between gap-2 border-b border-navy/10 bg-[#1B1F47] px-5 py-3 text-white">
         <div className="flex items-center gap-2.5">
           <span className="flex h-7 w-7 items-center justify-center rounded-lg bg-white/15 text-[#FFC93C]" aria-hidden="true">
-            <Code2 size={15} />
+            {mode === "blocks" ? <Puzzle size={15} /> : <Code2 size={15} />}
           </span>
           <h2 className="font-display text-sm font-black tracking-wide text-white sm:text-base">
-            {solved ? "Your Working Fix" : "Code Lab"}
+            {solved
+              ? mode === "blocks"
+                ? "Your Working Blocks"
+                : "Your Working JavaScript"
+              : "Code Lab"}
           </h2>
         </div>
 
-        <div className="flex items-center rounded-full border border-white/15 bg-white/10 p-0.5">
+        <div
+          role="group"
+          aria-label="Coding mode"
+          className="flex items-center rounded-full border border-white/15 bg-white/10 p-0.5"
+        >
           <button
             type="button"
             className={`inline-flex cursor-pointer items-center gap-1.5 rounded-full px-3 py-1 text-xs font-extrabold transition-all ${
               mode === "blocks" ? "bg-white text-[#1B1F47] shadow-sm" : "text-white/75 hover:text-white"
             }`}
             aria-pressed={mode === "blocks"}
-            disabled={solved}
             onClick={() => {
               if (!currentBlocks) {
-                setError("This draft contains code outside the guided blocks. Keep editing in JavaScript, or reset to start over in Blocks.");
+                setError("This draft has custom JavaScript outside the visual blocks. Keep editing in JavaScript, or click Reset to switch back to Block Coding.");
               } else {
                 setError("");
+                setPeekPartner(false);
                 setMode("blocks");
+                updateSettings({ preferredEditor: "blocks" });
               }
             }}
           >
             <Puzzle size={12} aria-hidden="true" />
-            Blocks
+            Block Coding
           </button>
           <button
             type="button"
@@ -366,7 +377,9 @@ function DebugStage({
             aria-pressed={mode === "text"}
             onClick={() => {
               setError("");
+              setPeekPartner(false);
               setMode("text");
+              updateSettings({ preferredEditor: "text" });
             }}
           >
             <Code2 size={12} aria-hidden="true" />
@@ -375,28 +388,43 @@ function DebugStage({
         </div>
       </div>
 
-      {/* Editor Surface */}
+      {/* Editor Surface — preserves student's chosen mode (Blocks OR JS) even when solved */}
       <div className="space-y-3.5 p-4 sm:p-5">
-        {mode === "blocks" && currentBlocks && !solved ? (
+        {mode === "blocks" && currentBlocks ? (
+          solved ? (
+            <MissionBlocksPreview mission={bug.mission} values={currentBlocks} solved />
+          ) : (
+            <>
+              <MissionBlocks key={blockVersion} mission={bug.mission} starter={bug.starter} values={currentBlocks} onChange={update} />
+              {peekPartner && (
+                <div className="space-y-1">
+                  <p className="flex items-center gap-1.5 px-1 text-[11px] font-extrabold uppercase tracking-wider text-primary">
+                    <Code2 size={12} aria-hidden="true" />
+                    Matching JavaScript
+                  </p>
+                  <pre className="max-h-36 overflow-auto rounded-xl bg-[#121633] p-3 font-mono text-xs leading-5 text-emerald-200">
+                    {code}
+                  </pre>
+                </div>
+              )}
+            </>
+          )
+        ) : (
           <>
-            <MissionBlocks key={blockVersion} mission={bug.mission} starter={bug.starter} values={currentBlocks} onChange={update} />
-            {peekJs && (
-              <pre className="max-h-36 overflow-auto rounded-xl bg-[#121633] p-3 font-mono text-xs leading-5 text-emerald-200">
-                {code}
-              </pre>
+            <textarea
+              id="ipg-code-editor"
+              aria-label="JavaScript game code"
+              spellCheck={false}
+              maxLength={8000}
+              readOnly={solved}
+              value={code}
+              onChange={(event) => update(event.target.value)}
+              className="min-h-56 w-full rounded-2xl border-2 border-navy/10 bg-[#121633] p-4 font-mono text-sm leading-6 text-[#E2E8F0] focus:border-primary focus:outline-none"
+            />
+            {!solved && peekPartner && currentBlocks && (
+              <MissionBlocksPreview mission={bug.mission} values={currentBlocks} />
             )}
           </>
-        ) : (
-          <textarea
-            id="ipg-code-editor"
-            aria-label="Game code"
-            spellCheck={false}
-            maxLength={8000}
-            readOnly={solved}
-            value={code}
-            onChange={(event) => update(event.target.value)}
-            className="min-h-56 w-full rounded-2xl border-2 border-navy/10 bg-[#121633] p-4 font-mono text-sm leading-6 text-[#E2E8F0] focus:border-primary focus:outline-none"
-          />
         )}
 
         {/* Action Row — always visible above the fold */}
@@ -428,14 +456,16 @@ function DebugStage({
             </button>
           </div>
 
-          {mode === "blocks" && !solved && (
+          {!solved && (mode === "blocks" || currentBlocks) && (
             <button
               type="button"
-              onClick={() => setPeekJs((v) => !v)}
+              onClick={() => setPeekPartner((v) => !v)}
               className="inline-flex cursor-pointer items-center gap-1 rounded-full bg-lavender-light px-3 py-1.5 text-[11px] font-extrabold text-primary hover:bg-primary/15"
             >
               <Eye size={12} aria-hidden="true" />
-              {peekJs ? "Hide JS" : "Peek JS"}
+              {mode === "blocks"
+                ? peekPartner ? "Hide JS" : "Peek JS"
+                : peekPartner ? "Hide Blocks" : "Peek Blocks"}
             </button>
           )}
         </div>

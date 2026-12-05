@@ -2,7 +2,7 @@
 
 import Link from "next/link";
 import { useState } from "react";
-import { Play, BookOpen } from "lucide-react";
+import { Play, BookOpen, Puzzle, Code2 } from "lucide-react";
 import { games, conceptLabels, difficultyLabels } from "@/lib/game-data";
 import { useProgress } from "@/lib/progress-store";
 import { GameArt } from "@/components/artwork";
@@ -23,8 +23,8 @@ export default function GameLibraryPage() {
       <header>
         <h1 className="text-2xl sm:text-3xl">Explore Games</h1>
         <p className="mt-1 text-sm text-navy/60">
-          Every game hides programming bugs. Find them, fix them, become a
-          debugging hero.
+          Every game hides programming bugs. Fix them using Block Coding or
+          JavaScript and become a debugging hero.
         </p>
       </header>
 
@@ -119,10 +119,16 @@ export default function GameLibraryPage() {
                       </span>
                     ))}
                   </div>
-                  <div className="flex items-center justify-between text-xs font-bold text-navy/50">
+                  <div className="flex items-center justify-between gap-2 text-xs font-bold text-navy/50">
                     <span className="inline-flex items-center gap-1.5">
                       <BookOpen size={14} aria-hidden="true" />
                       {completed}/{game.missionIds.length} missions
+                    </span>
+                    <span className="inline-flex items-center gap-1.5 rounded-full bg-cream-paper px-2.5 py-0.5 text-[11px] font-extrabold text-navy/70">
+                      <Puzzle size={12} className="text-primary" aria-hidden="true" />
+                      Blocks +
+                      <Code2 size={12} className="text-tangerine-deep" aria-hidden="true" />
+                      JS
                     </span>
                   </div>
                   <ProgressBar percent={percent} color="success" label="Completion" />
