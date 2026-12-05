@@ -1,3 +1,15 @@
+﻿node_modules/
+dist/
+.DS_Store
+*.log
+ios/App/App/public/
+ios/App/Pods/
+ios/App/output/
+ios/DerivedData/
 
-# local only — not pushed (superseded by Studio landing page)
+# local pairing device credentials
+studio/.data/
+
+
+# local only â€” not pushed (superseded by Studio landing page)
 ilmuplay/
