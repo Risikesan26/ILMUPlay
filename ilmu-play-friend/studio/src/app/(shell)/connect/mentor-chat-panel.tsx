@@ -27,6 +27,10 @@ export interface MentorChatPanelProps {
   code: string;
   attempts: number;
   ageGroup?: "9-11" | "12-15";
+  /** Pairing session token — keys the mentor's session-scoped hint context. */
+  sessionKey?: string;
+  /** Outcome of the latest Run Code submission, for adaptive hints. */
+  attemptEvent?: "failed" | "solved" | null;
 }
 
 interface ChatReply {
@@ -95,7 +99,7 @@ const QUICK_QUESTIONS = [
   "Can you explain more?",
 ];
 
-export function MentorChatPanel({ bug, code, attempts, ageGroup = "9-11" }: MentorChatPanelProps) {
+export function MentorChatPanel({ bug, code, attempts, ageGroup = "9-11", sessionKey, attemptEvent }: MentorChatPanelProps) {
   const learning = useLearning();
   const [bubbles, setBubbles] = useState<Bubble[]>([]);
   const [question, setQuestion] = useState("");
@@ -118,6 +122,40 @@ export function MentorChatPanel({ bug, code, attempts, ageGroup = "9-11" }: Ment
     return () => voice.destroy();
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [voice]);
+
+  // Relay Run Code outcomes to the mentor's session-scoped hint context so
+  // the next hint/chat adapts to the attempt result. Fire-and-forget: the
+  // chat works even if this call fails.
+  const lastRelayed = useRef<string | null>(null);
+  useEffect(() => {
+    if (!sessionKey || !attemptEvent) return;
+    const stamp = `${attemptEvent}-${attempts}`;
+    if (lastRelayed.current === stamp) return;
+    lastRelayed.current = stamp;
+    void fetch("/api/go-mentor/mentorChat", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({
+        studentId: "studio-student",
+        gameId: "wau-adventure",
+        missionId: `mission-0${bug.mission[1]}`,
+        programmingConcept: canonicalConcept(bug),
+        currentCode: code,
+        attemptCount: Math.min(999, attempts),
+        studentQuestion: attemptEvent === "solved" ? "I ran my code and the mission passed!" : "I ran my code and it still fails.",
+        missionTitle: bug.title,
+        objective: bug.objective,
+        expected: bug.expected,
+        observed: bug.observed,
+        ageGroup,
+        language: "en",
+        sessionKey,
+        attemptEvent,
+        conversationHistory: [],
+      }),
+    }).catch(() => undefined);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [attemptEvent, attempts, sessionKey]);
 
   // keep the latest messages scrolled into view
   useEffect(() => {
@@ -170,6 +208,7 @@ export function MentorChatPanel({ bug, code, attempts, ageGroup = "9-11" }: Ment
           observed: bug.observed,
           ageGroup,
           language: "en",
+          ...(sessionKey ? { sessionKey } : {}),
           conversationHistory: historyRef.current.slice(0, -1), // everything except the turn we're sending
         }),
       });
@@ -215,6 +254,7 @@ export function MentorChatPanel({ bug, code, attempts, ageGroup = "9-11" }: Ment
           objective: bug.objective,
           expected: bug.expected,
           observed: bug.observed,
+          ...(sessionKey ? { sessionKey } : {}),
         }),
       });
       if (!response.ok) throw new Error("mentor unavailable");

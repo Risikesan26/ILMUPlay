@@ -103,6 +103,20 @@ class ErrorResponse(BaseModel):
     detail: str
 
 
+# Session-scoped adaptive-hint extensions shared by the hint/chat contracts:
+# the pairing session token keys a temporary learning context that expires
+# with the session (no student accounts, no persistent profiles).
+SESSION_KEY_FIELD = Field(default=None, max_length=128)
+ATTEMPT_EVENT_FIELD = Field(default=None)
+
+
+class AdaptiveHintMixin(BaseModel):
+    """Optional session-scoped hint-context fields on the mentor contracts."""
+
+    sessionKey: Optional[str] = SESSION_KEY_FIELD
+    attemptEvent: Optional[Literal["failed", "solved"]] = ATTEMPT_EVENT_FIELD
+
+
 # --- Pre-mission lesson introduction (virtual mentor spoken lesson) ----------
 
 LessonEmotion = Literal[
@@ -171,6 +185,11 @@ class MentorChatRequest(BaseModel):
     observed: Optional[str] = Field(default=None, max_length=500)
     ageGroup: AgeGroup = "12-15"
     language: Language = "en"
+    # session-scoped adaptive-hint context: the pairing session token. The
+    # learning context keyed by it lives only as long as the session.
+    sessionKey: Optional[str] = Field(default=None, max_length=128)
+    # optional learning event markers fed to the session context
+    attemptEvent: Optional[Literal["failed", "solved"]] = Field(default=None)
     conversationHistory: List[ConversationTurn] = Field(
         default_factory=list,
         max_length=20,

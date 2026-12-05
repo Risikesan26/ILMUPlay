@@ -32,6 +32,7 @@ from .schemas import (
     RetrievedChunk,
     RetrievalInfo,
 )
+from .session_context import SessionContext
 
 logger = logging.getLogger("ilmu.mentor.tutor")
 
@@ -265,7 +266,7 @@ def chat(ctx: TutorContext) -> MentorResponse:
     )
 
 
-def hint(ctx: TutorContext, level: int) -> MentorResponse:
+def hint(ctx: TutorContext, level: int, session_ctx: SessionContext | None = None) -> MentorResponse:
     result = _retrieval_for(ctx)
     system = build_system_prompt(ctx.age_group, ctx.language, hint_level=level)
     user = HINT_USER_TEMPLATE.format(
@@ -280,6 +281,7 @@ def hint(ctx: TutorContext, level: int) -> MentorResponse:
             previous_hints=ctx.previous_hints,
             question=None,
         ),
+        session_context=_session_context_block(session_ctx),
         hint_level=level,
     )
     data = llm_client.generate_json(system, user)
@@ -572,13 +574,14 @@ _CHAT_TYPES = {
 }
 
 
-def chat_conversational(ctx: TutorContext) -> MentorChatResponse:
+def chat_conversational(ctx: TutorContext, session_ctx: "SessionContext | None" = None) -> MentorChatResponse:
     """Intent-aware conversational reply with structured character behaviour.
 
-    LLM path: grounded in retrieved KB chunks, conversation history and the
-    student's code, with strict short-response rules. Fallback path: a light
-    intent classifier composes a concise, KB-grounded reply with an
-    appropriate emotion — varied, never a single fixed template.
+    LLM path: grounded in retrieved KB chunks, conversation history, the
+    student's code and (when present) the session's adaptive-hint context,
+    with strict short-response rules. Fallback path: a light intent
+    classifier composes a concise, KB-grounded reply with an appropriate
+    emotion — varied, never a single fixed template.
     """
     # If the student's message clearly discusses a DIFFERENT concept than the
     # mission's (e.g. "what is a loop?" during the variables mission), drop
@@ -604,6 +607,7 @@ def chat_conversational(ctx: TutorContext) -> MentorChatResponse:
                 question=None,  # the student message is quoted in the template
                 conversation_history=ctx.conversation_history,
             ),
+            session_context=_session_context_block(session_ctx),
             question=ctx.question or "",
         )
         data = llm_client.generate_json(system, user)
@@ -613,6 +617,32 @@ def chat_conversational(ctx: TutorContext) -> MentorChatResponse:
             return reply
     logger.info("LLM unavailable or invalid; using intent-aware fallback for chat")
     return _fallback_chat_conversational(ctx, result)
+
+
+def _session_context_block(session_ctx: "SessionContext | None") -> str:
+    """Render the session-scoped adaptive-hint context for the prompts."""
+    if session_ctx is None:
+        return "SESSION LEARNING CONTEXT: first contact in this session — no attempts or hints yet."
+    lines = ["SESSION LEARNING CONTEXT (this student, this session only):"]
+    lines.append(f"- Attempts so far: {session_ctx.total_attempts} "
+                 f"({session_ctx.failed_attempts} did not pass)")
+    if session_ctx.repeated_mistake():
+        lines.append("- The student has submitted the SAME wrong code more than once.")
+    if session_ctx.solved:
+        outcome = "after receiving hints" if session_ctx.solved_after_hint else "independently, without hints"
+        lines.append(f"- Mission SOLVED in this session ({outcome}).")
+    if session_ctx.hints:
+        lines.append(f"- Hints already given in this session ({len(session_ctx.hints)}):")
+        for h in session_ctx.hints[-4:]:
+            lines.append(f"    level {h.level}: {h.text}")
+        improved = session_ctx.improved_after_hint()
+        if improved is True:
+            lines.append("- The student's code changed after the last hint (progress).")
+        elif improved is False:
+            lines.append("- The last hint did NOT change the student's code.")
+    else:
+        lines.append("- No hints given yet in this session.")
+    return "\n".join(lines)
 
 
 def _chat_from_llm(data: dict) -> MentorChatResponse | None:

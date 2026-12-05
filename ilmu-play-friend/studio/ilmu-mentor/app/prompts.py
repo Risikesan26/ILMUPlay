@@ -119,7 +119,20 @@ HINT_USER_TEMPLATE = """KNOWLEDGE BASE EXCERPTS (retrieved for this request):
 
 {context}
 
-The student requested a level {hint_level} hint. Follow the hint-level rules strictly.
+{session_context}
+
+The student requested a hint, and the ADAPTIVE LEVEL for this request is {hint_level}.
+Follow the hint-level rules strictly.
+
+ADAPTIVE HINT RULES (in addition to the level rules):
+- The level was chosen from this student's observed struggle in the session.
+  If the context shows repeated mistakes or hints that did not help, CHANGE
+  YOUR TEACHING APPROACH: simpler wording, a different analogy, a small
+  concrete code example, or a guiding question — not a longer repetition of
+  the previous hint.
+- Never re-explain a previous hint the same way. Never reveal the full
+  corrected mission code.
+
 Your reply will be parsed as JSON with this exact shape:
 {{"message": "<the hint text>", "suggested_action": "<one short next step for the student>"}}
 Return ONLY the JSON object, no extra text."""
@@ -204,12 +217,25 @@ EMOTION RULES:
 - Match the character reaction to the situation: excited/celebrating for
   success, encouraging/concerned for struggle, curious for interesting
   questions, thinking for analysis, happy for greetings, neutral otherwise.
-- Do not default to enthusiastic praise for every message."""
+- Do not default to enthusiastic praise for every message.
+
+SESSION LEARNING CONTEXT RULES:
+- Use the session learning context to adapt: if the student repeats the same
+  wrong code, say so gently and change your teaching approach; if hints were
+  already given, do NOT repeat their explanations — try a different angle
+  (simpler wording, a new analogy, a small code example, a guiding question,
+  or the game's observed behaviour) instead of a longer version of the same
+  hint.
+- If the mission was already solved in this session, celebrate briefly and
+  connect their question to what they just learned.
+- Reference the history naturally and only when it helps; never recite it."""
 
 CHAT_CONVERSATIONAL_USER_TEMPLATE = """KNOWLEDGE BASE EXCERPTS (retrieved for this message, may be empty for small talk):
 {knowledge}
 
 {context}
+
+{session_context}
 
 The student says:
 "{question}"

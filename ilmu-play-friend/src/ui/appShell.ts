@@ -9,7 +9,7 @@
 import { ILMUplayGameEngine } from '../integrations/gameEngine';
 import { ProgressStore } from '../storage/progress';
 import {
-  StudioConnection, StudioConnectionError, StudioLink, discoverStudio,
+  StudioConnection, StudioConnectionError, StudioLink, discoverStudio, studioDefault,
   type ConnectionPhase, type StudioBug, type StudioResult, type StudioLearningEvent,
 } from '../integrations/studioConnection';
 import { MISSIONS } from '../missions/missions';
@@ -726,6 +726,23 @@ export class AppShell {
     status.setAttribute('role', 'status');
     card.appendChild(status);
 
+    // Optional Studio address: lets a student reach a deployed Studio (e.g.
+    // https://ilmuplay.vercel.app) instead of only the LAN-discovered laptop.
+    // Pre-filled from the trusted pairing or the build-time default.
+    const addressForm = document.createElement('form');
+    const addressLabel = this.el('label', 'ipg-studio-label', 'Studio address');
+    const addressInput = document.createElement('input');
+    addressInput.className = 'ipg-studio-input';
+    addressInput.autocapitalize = 'off';
+    addressInput.autocomplete = 'off';
+    addressInput.spellcheck = false;
+    addressInput.placeholder = 'auto-discover on this Wi-Fi';
+    addressInput.value = StudioConnection.restoreTrusted()?.baseUrl ?? studioDefault ?? '';
+    addressLabel.appendChild(addressInput);
+    addressForm.appendChild(addressLabel);
+    addressForm.addEventListener('submit', (event) => event.preventDefault());
+    card.appendChild(addressForm);
+
     const entered: string[] = [];
     const submit = this.el('button', 'ipg-btn accent', 'Connect') as HTMLButtonElement;
     submit.setAttribute('disabled', '');
@@ -776,14 +793,17 @@ export class AppShell {
       submit.disabled = true;
       keypad.setAttribute('inert', '');
       status.textContent = 'Connecting…';
+      const typed = addressInput.value.trim();
       const trustedBase = StudioConnection.restoreTrusted()?.baseUrl;
-      const findStudio = trustedBase
-        ? Promise.resolve(trustedBase)
-        : discoverStudio((searched, total) => {
-          status.textContent = `Looking for Studio on this Wi-Fi… (${searched}/${total})`;
-        }).catch(() => null);
+      const findStudio = typed
+        ? Promise.resolve(typed)
+        : trustedBase
+          ? Promise.resolve(trustedBase)
+          : discoverStudio((searched, total) => {
+            status.textContent = `Looking for Studio on this Wi-Fi… (${searched}/${total})`;
+          }).catch(() => null);
       void Promise.resolve(findStudio).then((origin) => {
-        if (!origin) throw new StudioConnectionError('Can’t find Studio on this Wi-Fi. Make sure Connected Studio is open on your laptop.', 0);
+        if (!origin) throw new StudioConnectionError('Can’t find Studio on this Wi-Fi. Enter the Studio address (e.g. https://ilmuplay.vercel.app) or make sure Connected Studio is open on your laptop.', 0);
         status.textContent = 'Connecting…';
         return StudioConnection.pair(origin, entered.join(''));
       }).then((connection) => {

@@ -1,91 +1,36 @@
-import { randomBytes, randomInt, randomUUID } from "node:crypto";
-import { mkdirSync, readFileSync, writeFileSync } from "node:fs";
-import { join } from "node:path";
-
 export const runtime = "nodejs";
+
+import { randomUUID } from "node:crypto";
 
 // ---------------------------------------------------------------------------
 // ILMUplay device relay.
 //
-// Studio (the student's laptop) hosts this endpoint; ILMUplay Go (the console)
-// talks to it over HTTP polling. Pairing is a six-digit code shown in Studio,
-// entered on Go. After pairing, Go keeps a trusted device credential and
-// reconnects automatically — the six-digit code is only for first-time
-// association, never for day-to-day reconnection.
+// Studio hosts this endpoint; ILMUplay Go (the console) talks to it over HTTP
+// polling. Pairing is a six-digit code shown in Studio, entered on Go. After
+// pairing, Go keeps a trusted device credential and reconnects
+// automatically — the six-digit code is only for first-time association.
+//
+// Pairing state lives in a shared SessionStore (see src/lib/session-store.ts):
+// in-memory for local development, Supabase Postgres when SUPABASE_URL +
+// SUPABASE_SERVICE_KEY are configured. The database-backed store is what lets
+// a serverless deployment (e.g. Vercel) validate codes against the same
+// source that generated them, no matter which instance handles the request.
 // ---------------------------------------------------------------------------
 
-type Bug = {
-  id: string;
-  mission: string;
-  title: string;
-  concept: string;
-  objective: string;
-  observed: string;
-  expected: string;
-  starter: string;
-};
-type Result = { draftId: string; passed: boolean; passedTests: number; totalTests: number; feedback: string };
-type LearningEvent = { type: string; mission: string; correct?: boolean; detail?: string };
+import {
+  getSessionStore, rateLimited,
+  issueToken, newDigits, newSession, publicDevice,
+  MAX_DEVICES, MAX_SESSIONS, PHONE_SEEN_TOLERANCE, SESSION_LIFETIME,
+  type Bug, type Device, type LearningEvent, type Result, type Session,
+} from "@/lib/session-store";
 
-/** A trusted console known to this Studio. Survives Studio restarts on disk. */
-type Device = {
-  deviceId: string;
-  token: string;
-  name: string;
-  createdAt: number;
-  lastSeenAt: number;
-  revokedAt: number | null;
-};
+type Headers = Record<string, string>;
 
-type Session = {
-  code: string;
-  digits: string;
-  studio: string;
-  phone: string | null;
-  /** The phone token replaced by the latest reconnect, valid briefly. */
-  phonePrior: string | null;
-  phonePriorExpires: number;
-  deviceId: string | null;
-  deviceName: string;
-  codeExpires: number;
-  expires: number;
-  phoneLastSeen: number | null;
-  bug: Bug | null;
-  draft: { id: string; source: string } | null;
-  result: Result | null;
-  /** Learning analytics events reported by Studio, drained by Go's polls. */
-  learningEvents: LearningEvent[];
-};
+const allowedOrigin = process.env.ALLOWED_ORIGIN ?? "*";
 
-const registry = globalThis as typeof globalThis & {
-  ilmuGoSessions?: Map<string, Session>;
-  ilmuGoDevices?: Map<string, Device>;
-  ilmuGoRate?: Map<string, number[]>;
-  ilmuGoLoaded?: boolean;
-};
-const sessions = (registry.ilmuGoSessions ??= new Map());
-const devices = (registry.ilmuGoDevices ??= new Map());
-const attempts = (registry.ilmuGoRate ??= new Map());
-
-/** Sessions live in memory; trusted devices persist so laptops restart freely. */
-const DATA_DIR = join(process.cwd(), ".data");
-const DEVICE_STORE = join(DATA_DIR, "paired-devices.json");
-const DEVICE_STORE_MAX = 8;
-
-const DIGITS = 6;
-/** First-time pairing codes are short-lived; reconnecting never needs one. */
-const CODE_LIFETIME = 2 * 60_000;
-const SESSION_LIFETIME = 2 * 60 * 60_000;
-/** A phone counts as connected only while it keeps polling the session. */
-const PHONE_SEEN_TOLERANCE = 20_000;
-/** Redeem attempts per IP inside the sliding window. */
-const ATTEMPT_WINDOW = 10 * 60_000;
-const ATTEMPT_LIMIT = 10;
-const MAX_DEVICES = 24;
-
-const headers = {
+const headers: Headers = {
   "Cache-Control": "no-store",
-  "Access-Control-Allow-Origin": "*",
+  "Access-Control-Allow-Origin": allowedOrigin,
   "Access-Control-Allow-Methods": "POST, OPTIONS",
   "Access-Control-Allow-Headers": "Content-Type",
 };
@@ -109,67 +54,6 @@ function pickResult(input: Record<string, unknown>) {
     totalTests: Number(input.totalTests),
     feedback: String(input.feedback),
   };
-}
-
-function issueToken() {
-  return randomBytes(32).toString("base64url");
-}
-
-// -- device persistence -------------------------------------------------------
-
-/** Loaded once per server process; the file is only the cold-start source. */
-function loadDevices(): void {
-  if (registry.ilmuGoLoaded) return;
-  registry.ilmuGoLoaded = true;
-  try {
-    const raw: unknown = JSON.parse(readFileSync(DEVICE_STORE, "utf8"));
-    const list = Array.isArray(raw) ? raw : [];
-    for (const entry of list) {
-      const d = entry as Partial<Device>;
-      if (typeof d.deviceId === "string" && typeof d.token === "string" && typeof d.name === "string") {
-        devices.set(d.deviceId, {
-          deviceId: d.deviceId,
-          token: d.token,
-          name: d.name,
-          createdAt: Number(d.createdAt) || Date.now(),
-          lastSeenAt: Number(d.lastSeenAt) || Date.now(),
-          revokedAt: typeof d.revokedAt === "number" ? d.revokedAt : null,
-        });
-      }
-    }
-  } catch { /* First run, or a missing store, just means nothing is paired yet. */ }
-}
-
-function saveDevices(): void {
-  try {
-    mkdirSync(DATA_DIR, { recursive: true });
-    const list = [...devices.values()].slice(-DEVICE_STORE_MAX);
-    writeFileSync(DEVICE_STORE, JSON.stringify(list), { encoding: "utf8", mode: 0o600 });
-  } catch { /* A read-only studio install can still pair for the current run. */ }
-}
-
-// -- rate limiting -------------------------------------------------------------
-
-function rateLimited(ip: string, now: number): boolean {
-  const recent = (attempts.get(ip) ?? []).filter((t: number) => now - t < ATTEMPT_WINDOW);
-  recent.push(now);
-  attempts.set(ip, recent);
-  return recent.length > ATTEMPT_LIMIT;
-}
-
-// -- token lookup ----------------------------------------------------------------
-
-function sessionForToken(token: string, now = Date.now()): { session: Session; isStudio: boolean } | undefined {
-  for (const session of sessions.values()) {
-    if (session.studio === token) return { session, isStudio: true };
-    if (session.phone === token) return { session, isStudio: false };
-    // The just-rotated prior phone token stays valid for a grace window so
-    // in-flight Go requests survive a reconnect.
-    if (session.phonePrior === token && now < session.phonePriorExpires) {
-      return { session, isStudio: false };
-    }
-  }
-  return undefined;
 }
 
 function parseBug(value: unknown): Bug | null {
@@ -217,15 +101,6 @@ function validDigits(value: unknown): value is string {
   return typeof value === "string" && /^\d{6}$/.test(value);
 }
 
-function publicDevice(device: Device) {
-  return {
-    deviceId: device.deviceId,
-    name: device.name,
-    lastConnectedAt: device.lastSeenAt,
-    revoked: device.revokedAt !== null,
-  };
-}
-
 export async function POST(request: Request) {
   let input: Record<string, unknown>;
   try {
@@ -238,34 +113,28 @@ export async function POST(request: Request) {
     return fail("This request could not be read.", 400);
   }
 
+  const store = getSessionStore();
   const now = Date.now();
-  // Keep expired, unpaired codes for a short grace period so Go can tell the
-  // student "this code expired" instead of just "wrong code".
-  for (const [key, session] of sessions) {
-    if (session.expires <= now || (!session.phone && session.codeExpires <= now - 60_000)) sessions.delete(key);
-  }
+  try {
+    await store.sweep(now);
+  } catch { /* store unreachable — actions below will surface errors */ }
 
   const action = typeof input.action === "string" ? input.action : "";
   const ip = request.headers.get("x-forwarded-for")?.split(",")[0]?.trim()
     || request.headers.get("x-real-ip") || "local";
+  const attempts = (globalThis as typeof globalThis & { ilmuGoRate?: Map<string, number[]> }).ilmuGoRate ??= new Map();
 
   // -- create: Studio shows a six-digit code ------------------------------------
   if (action === "create") {
     // A returning console may already hold a live device session (it
     // reconnects the moment the app opens). Reuse it so Studio and Go meet
-    // in the SAME session instead of talking past each other — otherwise
-    // Studio waits on an empty session and the console never receives fixes.
-    loadDevices();
-    const activeDevice = [...devices.values()].find(
-      (d) => d.revokedAt === null && [...sessions.values()].some(
-        (entry) => entry.deviceId === d.deviceId && entry.expires > now,
-      ),
-    );
-    if (activeDevice) {
-      const existing = [...sessions.values()].find((entry) => entry.deviceId === activeDevice.deviceId);
+    // in the SAME session instead of talking past each other.
+    try {
+      const existing = await store.findActiveDeviceSession(now);
       if (existing) {
         existing.expires = now + SESSION_LIFETIME;
-        const device = devices.get(existing.deviceId ?? "");
+        await store.putSession(existing);
+        const device = existing.deviceId ? await store.findDeviceById(existing.deviceId) : undefined;
         return reply({
           token: existing.studio,
           code: existing.code,
@@ -274,51 +143,53 @@ export async function POST(request: Request) {
           ...(device ? { device: publicDevice(device) } : {}),
         });
       }
+    } catch {
+      return fail("Pairing storage is unreachable. Please try again.", 503);
     }
-    if (sessions.size >= 300) return fail("Studio is busy. Try again shortly.", 503);
+    if (await store.countSessions() >= MAX_SESSIONS) {
+      return fail("Studio is busy. Try again shortly.", 503);
+    }
     let digits: string;
     do {
-      digits = Array.from({ length: DIGITS }, () => String(randomInt(10))).join("");
-    } while (sessions.has(digits));
-    const studio = issueToken();
-    const session: Session = {
-      code: digits, digits, studio, phone: null, phonePrior: null, phonePriorExpires: 0,
-      deviceId: null, deviceName: "",
-      codeExpires: now + CODE_LIFETIME, expires: now + SESSION_LIFETIME,
-      phoneLastSeen: null, bug: null, draft: null, result: null, learningEvents: [],
-    };
-    sessions.set(digits, session);
-    return reply({ token: studio, code: digits, expiresIn: CODE_LIFETIME });
+      digits = newDigits();
+    } while (await store.hasCode(digits));
+    const session = newSession(now, { code: digits, digits });
+    await store.putSession(session);
+    return reply({ token: session.studio, code: digits, expiresIn: session.codeExpires - now });
   }
 
   // -- pair: Go redeems a six-digit code ----------------------------------------
   if (action === "pair") {
-    if (rateLimited(ip, now)) {
+    if (rateLimited(ip, now, attempts)) {
       return fail("Too many tries. Wait a few minutes, then ask for a new code in Studio.", 429);
     }
     if (!validDigits(input.code)) return fail("That code is incorrect. Try again.", 400);
     const digits = input.code;
-    const session = sessions.get(digits);
+    let session: Session | undefined;
+    try {
+      session = await store.findByCode(digits);
+    } catch {
+      return fail("Pairing storage is unreachable. Please try again in a moment.", 503);
+    }
     if (!session || session.phone) {
       return fail("That code is incorrect or already used. Get a new code from Studio.", 404);
     }
     if (session.codeExpires <= now) return fail("This code has expired. Get a new code from Studio.", 410);
 
-    loadDevices();
-    if ([...devices.values()].filter((d) => d.revokedAt === null).length >= MAX_DEVICES) {
+    if (await store.countActiveDevices() >= MAX_DEVICES) {
       return fail("This Studio already has too many consoles paired. Unpair one first.", 507);
     }
     const deviceId = randomUUID();
     const device: Device = {
       deviceId, token: issueToken(), name: "", createdAt: now, lastSeenAt: now, revokedAt: null,
     };
-    devices.set(deviceId, device);
-    saveDevices();
+    await store.putDevice(device);
 
     session.phone = issueToken();
     session.deviceId = deviceId;
     session.deviceName = device.name;
     session.phoneLastSeen = now;
+    await store.putSession(session);
     return reply({
       sessionToken: session.phone,
       deviceId,
@@ -330,34 +201,38 @@ export async function POST(request: Request) {
 
   // -- reconnect: Go answers with its saved device credential -------------------
   if (action === "reconnect") {
-    loadDevices();
-    if (rateLimited(ip, now)) {
+    if (rateLimited(ip, now, attempts)) {
       return fail("Too many tries. Wait a few minutes and try again.", 429);
     }
     const deviceToken = typeof input.deviceToken === "string" ? input.deviceToken : "";
     if (!deviceToken || deviceToken.length !== 43) return fail("That code is incorrect. Try again.", 401);
-    const device = [...devices.values()].find((d) => d.token === deviceToken);
+    let device: Device | undefined;
+    try {
+      device = await store.findDeviceByToken(deviceToken);
+    } catch {
+      return fail("Pairing storage is unreachable. Please try again in a moment.", 503);
+    }
     if (!device || device.revokedAt !== null) {
       return fail("This console needs to be paired again. Get a new code from Studio.", 403);
     }
     device.lastSeenAt = now;
-    saveDevices();
+    await store.putDevice(device);
     // A device token can resume an existing session it already belongs to,
     // or start a fresh one — reconnecting never needs a six-digit code.
-    let session = [...sessions.values()].find((entry) => entry.deviceId === device.deviceId);
+    let session = await store.findById(device.deviceId);
     if (!session) {
-      if (sessions.size >= 300) return fail("Studio is busy. Try again shortly.", 503);
+      if (await store.countSessions() >= MAX_SESSIONS) {
+        return fail("Studio is busy. Try again shortly.", 503);
+      }
       let digits: string;
       do {
-        digits = Array.from({ length: DIGITS }, () => String(randomInt(10))).join("");
-      } while (sessions.has(digits));
-      session = {
-        code: digits, digits, studio: issueToken(), phone: null, phonePrior: null,
-        phonePriorExpires: 0, deviceId: device.deviceId,
-        deviceName: device.name, codeExpires: now, expires: now + SESSION_LIFETIME,
-        phoneLastSeen: null, bug: null, draft: null, result: null, learningEvents: [],
-      };
-      sessions.set(device.deviceId, session);
+        digits = newDigits();
+      } while (await store.hasCode(digits));
+      session = newSession(now, {
+        code: digits, digits, deviceId: device.deviceId, deviceName: device.name,
+        codeExpires: now,
+      });
+      await store.putSession(session);
     }
     // Keep the outgoing phone token valid briefly: an in-flight Go request
     // with the old token must not 401 just because reconnect rotated it.
@@ -366,6 +241,7 @@ export async function POST(request: Request) {
     session.phone = issueToken();
     session.phoneLastSeen = now;
     session.deviceName = device.name;
+    await store.putSession(session);
     return reply({ token: session.phone, deviceName: device.name });
   }
 
@@ -376,23 +252,31 @@ export async function POST(request: Request) {
 
   // -- authenticated actions ------------------------------------------------------
   const token = typeof input.token === "string" ? input.token : "";
-  loadDevices();
 
   // Device-token path: Go reconnecting with its trusted credential.
   if (token.length === 43) {
-    const deviceByToken = [...devices.values()].find((d) => d.token === token);
+    let deviceByToken: Device | undefined;
+    try {
+      deviceByToken = await store.findDeviceByToken(token);
+    } catch {
+      return fail("Pairing storage is unreachable. Please try again in a moment.", 503);
+    }
     if (deviceByToken && deviceByToken.revokedAt === null) {
-      return handleDeviceAction(deviceByToken, input, now, ip);
+      return handleDeviceAction(store, deviceByToken, input, now);
     }
     if (deviceByToken) {
       return fail("This console needs to be paired again. Get a new code from Studio.", 403);
     }
   }
 
-  const found = sessionForToken(token, now);
+  let found: { session: Session; isStudio: boolean } | undefined;
+  try {
+    found = await store.findSessionByToken(token, now);
+  } catch {
+    return fail("Pairing storage is unreachable. Please try again in a moment.", 503);
+  }
   if (!found) return fail("This session ended. Create a new connection code in Studio.", 401);
-  const { session, isStudio } = found;
-  const isStudioToken = isStudio;
+  const { session, isStudio: isStudioToken } = found;
 
   switch (input.action) {
     case "state": {
@@ -402,7 +286,8 @@ export async function POST(request: Request) {
       // Learning events flow Studio -> Go: each phone poll drains the queue
       // so Go can mirror them into its learning analytics.
       const events = isStudioToken ? [] : session.learningEvents.splice(0, session.learningEvents.length);
-      const device = session.deviceId ? devices.get(session.deviceId) : undefined;
+      if (!isStudioToken) await store.putSession(session);
+      const device = session.deviceId ? await store.findDeviceById(session.deviceId) : undefined;
       return reply({
         connected: phoneAlive,
         paired: Boolean(session.phone),
@@ -422,6 +307,7 @@ export async function POST(request: Request) {
         session.bug = bug;
         session.draft = null;
         session.result = null;
+        await store.putSession(session);
       }
       return reply({ ok: true });
     }
@@ -429,13 +315,11 @@ export async function POST(request: Request) {
     // -- learning events ---------------------------------------------------------
 
     case "learning": {
-      // Studio reports a learning event (hint used, debug attempt) so Go
-      // can keep its learning analytics aligned with what actually
-      // happened in Studio.
       const event = parseLearningEvent(input.event);
       if (!event) return fail("This learning event could not be read.", 400);
       if (session.learningEvents.length >= 500) session.learningEvents.shift();
       session.learningEvents.push(event);
+      await store.putSession(session);
       return reply({ ok: true });
     }
     case "submit": {
@@ -448,6 +332,7 @@ export async function POST(request: Request) {
       }
       session.draft = { id: randomUUID(), source: input.source };
       session.result = null;
+      await store.putSession(session);
       return reply({ ok: true });
     }
     case "result": {
@@ -455,8 +340,9 @@ export async function POST(request: Request) {
         return fail("This edit is no longer waiting for a result.", 409);
       }
       if (!validResult(input)) return fail("The game sent an invalid result.", 400);
-      session.result = { draftId: session.draft.id, ...pickResult(input) };
+      session.result = { draftId: session.draft.id, ...pickResult(input) } as Result;
       session.draft = null;
+      await store.putSession(session);
       return reply({ ok: true });
     }
     case "unpairDevice": {
@@ -464,31 +350,36 @@ export async function POST(request: Request) {
       // and a new six-digit code is required to pair again.
       if (!isStudioToken) return fail("Only Studio can unpair a console.", 403);
       const deviceId = typeof input.deviceId === "string" ? input.deviceId : "";
-      const device = deviceId ? devices.get(deviceId) : undefined;
+      const device = deviceId ? await store.findDeviceById(deviceId) : undefined;
       if (!device) return fail("That console is not paired with this Studio.", 404);
       device.revokedAt = now;
       device.token = issueToken();
-      saveDevices();
-      sessions.delete(session.code);
+      await store.putDevice(device);
+      await store.deleteSession(session);
       return reply({ ok: true });
     }
     case "disconnect":
       // Disconnect is temporary: the trusted pairing stays, the console can
       // reconnect with its saved credential. Unpair is the permanent action.
-      sessions.delete(session.code);
-      sessions.delete(session.deviceId ?? "");
+      await store.deleteSession(session);
       return reply({ ok: true });
     default:
       return fail("Unknown pairing action.", 400);
   }
 }
 
-function handleDeviceAction(device: Device, input: Record<string, unknown>, now: number, _ip: string): Response {
+async function handleDeviceAction(
+  store: ReturnType<typeof getSessionStore>,
+  device: Device,
+  input: Record<string, unknown>,
+  now: number,
+): Promise<Response> {
   // Unpair is a Studio-side decision only; a console credential can never
   // revoke itself or another device.
   if (input.action === "unpairDevice") return fail("Only Studio can unpair a console.", 403);
   if (input.action === "state") {
     device.lastSeenAt = now;
+    void store.putDevice(device).catch(() => undefined);
     return reply({
       connected: true,
       paired: true,

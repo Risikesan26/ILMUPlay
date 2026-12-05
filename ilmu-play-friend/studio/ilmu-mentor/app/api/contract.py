@@ -20,12 +20,14 @@ from pydantic import BaseModel, Field
 
 from ..rag.retriever import get_retriever
 from ..schemas import (
+    AdaptiveHintMixin,
     LessonIntro,
     LessonIntroRequest,
     MentorChatRequest,
     MentorChatResponse,
     MentorResponse,
 )
+from ..session_context import get_session_context_store, select_hint_level
 from ..tutor import (
     TutorContext,
     analyze as tutor_analyze,
@@ -88,8 +90,9 @@ CONCEPT_MAP = {
 }
 
 
-class ContractMentorRequest(BaseModel):
-    """Exact request shape from ILMUplay's MentorAdapter (INTEGRATION_CONTRACTS.md)."""
+class ContractMentorRequest(AdaptiveHintMixin):
+    """Exact request shape from ILMUplay's MentorAdapter (INTEGRATION_CONTRACTS.md),
+    extended with the session-scoped adaptive-hint fields (optional)."""
 
     studentId: str = Field(min_length=1, max_length=64)
     gameId: str = Field(min_length=1, max_length=64)
@@ -122,7 +125,7 @@ def _game_title(game_id: str) -> str:
     return "Wau Adventure" if game_id == "wau-adventure" else game_id.replace("-", " ").title()
 
 
-def _mission_context(req: ContractMentorRequest) -> TutorContext:
+def _mission_context(req: ContractMentorRequest, previous_hints: Optional[List[str]] = None) -> TutorContext:
     info = WAU_MISSIONS.get(req.missionId)
     if info is None:
         # unknown mission (future games): still tutor, using generic context
@@ -144,7 +147,7 @@ def _mission_context(req: ContractMentorRequest) -> TutorContext:
         code=req.currentCode or None,
         expected_behaviour=req.expected or info["expected"] or None,
         actual_behaviour=req.observed or info["actual"] or None,
-        previous_hints=[],
+        previous_hints=previous_hints or [],
         age_group=req.ageGroup,
         language=req.language,
         question=req.studentQuestion,
@@ -168,13 +171,46 @@ async def contract_send_message(req: ContractMentorRequest) -> ContractMentorRes
 
 @router.post("/mentor/requestHint", response_model=ContractMentorResponse)
 async def contract_request_hint(req: ContractMentorRequest) -> ContractMentorResponse:
-    """ILMUplay-contract progressive hint: level is derived from hintsRequested
-    (1-3, clamped) unless the client passes an explicit hintLevel extension."""
-    level = getattr(req, "hintLevel", None)
-    if level not in (1, 2, 3):
-        level = min(max(req.hintsRequested + 1, 1), 3) if req.hintsRequested else 1
+    """Adaptive progressive hint.
+
+    The level is selected from the session's observed learning behaviour
+    (failed attempts, repeated mistakes, hints already given and whether
+    they helped) when a sessionKey is provided — not blindly 1->2->3.
+    Without a session (older clients), falls back to the hintsRequested
+    derivation. An explicit hintLevel still wins (manual override).
+    """
+    store = get_session_context_store()
     try:
-        resp = tutor_hint(_mission_context(req), level)
+        ctx_record = store.get(req.sessionKey)
+        if req.attemptEvent:
+            store.note_attempt(
+                req.sessionKey,
+                mission=req.missionId,
+                concept=req.programmingConcept,
+                code=req.currentCode or None,
+                passed=(req.attemptEvent == "solved") or None,
+            )
+            ctx_record = store.get(req.sessionKey)
+        if req.sessionKey:
+            # seed the context from the client's counters on first contact
+            if ctx_record is None and (req.attemptCount or req.hintsRequested):
+                ctx_record = store.ensure(req.sessionKey)
+                ctx_record.failed_attempts = max(ctx_record.failed_attempts, req.attemptCount)
+        level = getattr(req, "hintLevel", None)
+        if level not in (1, 2, 3):
+            if ctx_record is not None:
+                level = select_hint_level(ctx_record)
+            else:
+                level = min(max(req.hintsRequested + 1, 1), 3) if req.hintsRequested else 1
+        resp = tutor_hint(
+            _mission_context(req, previous_hints=[h.text for h in ctx_record.hints] if ctx_record else []),
+            level,
+            session_ctx=ctx_record,
+        )
+        if req.sessionKey:
+            store.note_hint(req.sessionKey, level, resp.message, req.missionId)
+    except HTTPException:
+        raise
     except Exception as exc:  # noqa: BLE001
         logger.exception("contract requestHint failed")
         raise HTTPException(status_code=500, detail=f"mentor failed: {exc}") from exc
@@ -227,10 +263,11 @@ async def contract_mentor_chat(req: MentorChatRequest) -> MentorChatResponse:
     """Conversational mentor chat for the interactive debugging stage.
 
     Intent-aware and context-aware: the reply is grounded in the mission
-    brief, the student's current code, the recent conversation history and
-    the retrieved knowledge base, follows short-response rules by default,
-    and carries structured character behaviour (emotion, animation,
-    speaking style, response type) for the frontend's virtual mentor."""
+    brief, the student's current code, the recent conversation history, the
+    session's adaptive-hint context (attempts, hints given, whether they
+    helped) and the retrieved knowledge base, follows short-response rules
+    by default, and carries structured character behaviour (emotion,
+    animation, speaking style, response type) for the frontend's mentor."""
     concept = (req.programmingConcept or "").strip()
     if not concept:
         concept = "Programming"
@@ -238,6 +275,19 @@ async def contract_mentor_chat(req: MentorChatRequest) -> MentorChatResponse:
         (turn.role, turn.content[:600])
         for turn in req.conversationHistory[-10:]
     ]
+    # session-scoped hint context: record attempt outcomes so follow-up
+    # questions and future hints know how the attempt went
+    session_store = get_session_context_store()
+    if req.attemptEvent:
+        session_store.note_attempt(
+            req.sessionKey,
+            mission=req.missionId,
+            concept=concept,
+            code=req.currentCode or None,
+            passed=(req.attemptEvent == "solved") or None,
+        )
+    session_ctx = session_store.get(req.sessionKey)
+    previous_hints = [h.text for h in session_ctx.hints] if session_ctx else []
     try:
         ctx = TutorContext(
             game_name=_game_title(req.gameId),
@@ -246,14 +296,14 @@ async def contract_mentor_chat(req: MentorChatRequest) -> MentorChatResponse:
             code=req.currentCode or None,
             expected_behaviour=req.expected,
             actual_behaviour=req.observed,
-            previous_hints=[],
+            previous_hints=previous_hints,
             age_group=req.ageGroup,
             language=req.language,
             question=req.studentQuestion,
             conversation_history=history or None,
             connected_go=bool(req.missionTitle and req.expected and req.observed),
         )
-        return tutor_chat_conversational(ctx)
+        return tutor_chat_conversational(ctx, session_ctx=session_ctx)
     except Exception as exc:  # noqa: BLE001
         logger.exception("contract mentorChat failed")
         raise HTTPException(status_code=500, detail=f"mentor failed: {exc}") from exc

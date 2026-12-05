@@ -57,6 +57,8 @@ export function MissionWorkbench({ pair, state, bug }: { pair: Pair; state: Sess
   // current code and attempt count without prop-drilling through DebugStage.
   const [code, setCode] = useState(() => sessionStorage.getItem(draftKey(bug.id)) ?? bug.starter);
   const [attempts, setAttempts] = useState(0);
+  // latest Run Code outcome, relayed to the mentor's adaptive-hint context
+  const [attemptEvent, setAttemptEvent] = useState<"failed" | "solved" | null>(null);
   const updateCode = useCallback((source: string) => {
     setCode(source);
     sessionStorage.setItem(draftKey(bug.id), source);
@@ -96,9 +98,19 @@ export function MissionWorkbench({ pair, state, bug }: { pair: Pair; state: Sess
           reportLearning={reportLearning}
           code={code}
           updateCode={updateCode}
-          onAttempt={() => setAttempts((n) => n + 1)}
+          onAttempt={(passed) => {
+            setAttempts((n) => n + 1);
+            setAttemptEvent(passed ? "solved" : "failed");
+          }}
         />
-        <MentorChatPanel bug={bug} code={code} attempts={attempts} ageGroup="9-11" />
+        <MentorChatPanel
+          bug={bug}
+          code={code}
+          attempts={attempts}
+          ageGroup="9-11"
+          sessionKey={pair.token}
+          attemptEvent={attemptEvent}
+        />
       </div>
     </>
   );
@@ -119,7 +131,8 @@ function DebugStage({
   reportLearning: (event: { type: string; mission: string; correct?: boolean; detail?: string }) => void;
   code: string;
   updateCode: (source: string) => void;
-  onAttempt: () => void;
+  /** Called with the validation outcome when a Run Code result lands. */
+  onAttempt: (passed: boolean) => void;
 }) {
   const currentBlocks = blockValues(bug.mission, bug.starter, code);
   const [mode, setMode] = useState(currentBlocks ? "blocks" : "text");
@@ -134,6 +147,18 @@ function DebugStage({
       setSending(false);
     }
   }, [state, previousResultId]);
+
+  // Relay each Run Code validation outcome to the workbench (attempt counter
+  // + the mentor's adaptive-hint session context).
+  const outcomeRelayedFor = useRef<string | undefined>(undefined);
+  useEffect(() => {
+    const result = state.result;
+    if (!result || result.draftId === previousResultId) return;
+    if (outcomeRelayedFor.current === result.draftId) return;
+    outcomeRelayedFor.current = result.draftId;
+    onAttempt(result.passed);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [state.result, previousResultId]);
 
   const recordCompletion = useProgress().completeMission;
   const recordedFixedFor = useRef<string | undefined>(undefined);
@@ -167,7 +192,6 @@ function DebugStage({
     setError("");
     try {
       await exchange({ action: "submit", token: pair.token, bugId: bug.id, source: code });
-      onAttempt();
       learning.recordDebugAttempt(bug.mission);
       reportLearning({ type: "debugAttempt", mission: bug.mission, correct: false });
     } catch (err) {
