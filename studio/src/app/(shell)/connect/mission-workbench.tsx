@@ -1,9 +1,11 @@
 "use client";
 
+import Link from "next/link";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { motion } from "framer-motion";
 import {
   AlertTriangle,
+  ArrowRight,
   Bug,
   Check,
   Code2,
@@ -28,8 +30,19 @@ import { useLearning } from "@/lib/learning-analytics";
 
 const lessonDoneKey = (bugId: string) => `ilmuplay-studio-session:lesson:${bugId}`;
 
-export function MissionWorkbench({ pair, state, bug }: { pair: Pair; state: SessionState; bug: BugBrief }) {
+export function MissionWorkbench({
+  pair,
+  state,
+  bug,
+  onRedoAll,
+}: {
+  pair: Pair;
+  state: SessionState;
+  bug: BugBrief;
+  onRedoAll?: () => void;
+}) {
   const learning = useLearning();
+  const { completedCount } = useProgress();
   const [lessonStage, setLessonStage] = useState(() => {
     if (typeof window === "undefined") return false;
     return !sessionStorage.getItem(lessonDoneKey(bug.id)) && !state.result?.passed;
@@ -66,6 +79,7 @@ export function MissionWorkbench({ pair, state, bug }: { pair: Pair; state: Sess
 
   const missionNum = Number(bug.mission.slice(1)) || 1;
   const solved = Boolean(state.result?.passed);
+  const allTasksCompleted = completedCount >= 5 || (missionNum === 5 && solved);
 
   const missionBrief = (
     <motion.section
@@ -176,6 +190,51 @@ export function MissionWorkbench({ pair, state, bug }: { pair: Pair; state: Sess
     <div className="space-y-5">
       {missionBrief}
 
+      {allTasksCompleted && (
+        <motion.section
+          initial={{ opacity: 0, y: 12, scale: 0.98 }}
+          animate={{ opacity: 1, y: 0, scale: 1 }}
+          className="relative overflow-hidden rounded-[2rem] border-2 border-emerald-300 bg-gradient-to-br from-[#1B1F47] via-[#242A60] to-[#171A3D] p-6 text-white shadow-[0_20px_50px_rgba(27,36,64,0.25)] sm:p-7"
+          role="status"
+        >
+          <div className="flex flex-wrap items-center justify-between gap-5">
+            <div className="flex items-start gap-4">
+              <div className="flex h-14 w-14 shrink-0 items-center justify-center rounded-2xl bg-gradient-to-br from-[#FFE58F] to-[#F4711C] text-[#1B1F47] shadow-lg">
+                <Trophy size={28} aria-hidden="true" />
+              </div>
+              <div>
+                <span className="inline-flex items-center gap-1.5 rounded-full bg-emerald-400/20 px-3 py-1 text-[11px] font-extrabold uppercase tracking-wider text-emerald-300">
+                  <Sparkles size={12} aria-hidden="true" /> 5 / 5 Missions Complete
+                </span>
+                <h3 className="mt-2 font-display text-2xl font-black text-white sm:text-3xl">
+                  You&apos;ve Completed All of Wau Adventure!
+                </h3>
+                <p className="mt-1 text-sm font-semibold text-white/75">
+                  Every single bug is fixed on your phone! Continue to the next game or redo all tasks from Mission 1.
+                </p>
+              </div>
+            </div>
+
+            <div className="flex flex-wrap items-center gap-3">
+              <Link href="/games" className="btn-adventure px-6 py-3 text-sm font-extrabold">
+                Continue to Next Game
+                <ArrowRight size={16} aria-hidden="true" />
+              </Link>
+              {onRedoAll && (
+                <button
+                  type="button"
+                  onClick={onRedoAll}
+                  className="inline-flex cursor-pointer items-center gap-2 rounded-2xl border-2 border-white/20 bg-white/10 px-5 py-3 text-sm font-extrabold text-white transition-colors hover:bg-white/20"
+                >
+                  <RotateCcw size={15} aria-hidden="true" />
+                  Redo All Tasks
+                </button>
+              )}
+            </div>
+          </div>
+        </motion.section>
+      )}
+
       <div className="grid items-start gap-5 lg:grid-cols-[1.55fr_1fr]">
         <DebugStage
           pair={pair}
@@ -254,6 +313,18 @@ function DebugStage({
     if (!mission) return;
     learning.recordMissionFixed(bug.mission);
     reportLearning({ type: "debugAttempt", mission: bug.mission, correct: true });
+    // Ensure Studio progress tallies with Go if earlier missions were solved before pairing
+    const num = Number(bug.mission[1]) || 1;
+    for (let i = 1; i < num; i += 1) {
+      recordCompletion(`mission-0${i}`, {
+        missionId: `mission-0${i}`,
+        passed: true,
+        message: "Synced from ILMUplay Go.",
+        testsPassed: 1,
+        totalTests: 1,
+        nextMissionUnlocked: true,
+      });
+    }
     recordCompletion(mission.id, {
       missionId: mission.id,
       passed: true,
@@ -289,14 +360,12 @@ function DebugStage({
       transition={{ duration: 0.35, delay: 0.05 }}
       className="overflow-hidden rounded-[1.75rem] border-2 border-navy/10 bg-white shadow-[0_14px_34px_rgba(27,36,64,0.08)]"
     >
-      {/* Code Lab Top Chrome Bar */}
+      {/* Code Lab Top Bar */}
       <div className="flex flex-wrap items-center justify-between gap-3 border-b border-navy/10 bg-[#1B1F47] px-5 py-3.5 text-white">
         <div className="flex items-center gap-3">
-          <div className="flex items-center gap-1.5" aria-hidden="true">
-            <span className="h-3 w-3 rounded-full bg-[#FF5F56]" />
-            <span className="h-3 w-3 rounded-full bg-[#FFBD2E]" />
-            <span className="h-3 w-3 rounded-full bg-[#27C93F]" />
-          </div>
+          <span className="flex h-8 w-8 items-center justify-center rounded-xl bg-white/15 text-[#FFC93C]" aria-hidden="true">
+            <Code2 size={17} />
+          </span>
           <h2 className="font-display text-base font-black tracking-wide text-white">
             {solved ? "Your Working Fix" : "Code Lab"}
           </h2>

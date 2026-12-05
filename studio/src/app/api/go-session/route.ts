@@ -71,7 +71,7 @@ function parseBug(value: unknown): Bug | null {
 function parseLearningEvent(value: unknown): LearningEvent | null {
   if (!value || typeof value !== "object") return null;
   const event = value as Record<string, unknown>;
-  const types = ["conceptCheck", "prediction", "hintUsed", "debugAttempt"];
+  const types = ["conceptCheck", "prediction", "hintUsed", "debugAttempt", "resetProgress", "resetFromGo"];
   if (!types.includes(String(event.type))) return null;
   if (!/^m[1-5]$/.test(String(event.mission))) return null;
   return {
@@ -283,10 +283,28 @@ export async function POST(request: Request) {
       if (!isStudioToken) session.phoneLastSeen = now;
       const phoneAlive = session.phone !== null &&
         session.phoneLastSeen !== null && now - session.phoneLastSeen <= PHONE_SEEN_TOLERANCE;
-      // Learning events flow Studio -> Go: each phone poll drains the queue
-      // so Go can mirror them into its learning analytics.
-      const events = isStudioToken ? [] : session.learningEvents.splice(0, session.learningEvents.length);
-      if (!isStudioToken) await store.putSession(session);
+      // Learning events flow Studio -> Go; resetFromGo flows Go -> Studio.
+      const events: LearningEvent[] = [];
+      let resetSignal: string | undefined;
+      if (isStudioToken) {
+        const remaining: LearningEvent[] = [];
+        for (const ev of session.learningEvents) {
+          if (ev.type === "resetFromGo") resetSignal = ev.detail || String(now);
+          else remaining.push(ev);
+        }
+        if (resetSignal) {
+          session.learningEvents = remaining;
+          await store.putSession(session);
+        }
+      } else {
+        const remaining: LearningEvent[] = [];
+        for (const ev of session.learningEvents) {
+          if (ev.type === "resetFromGo") remaining.push(ev);
+          else events.push(ev);
+        }
+        session.learningEvents = remaining;
+        await store.putSession(session);
+      }
       const device = session.deviceId ? await store.findDeviceById(session.deviceId) : undefined;
       return reply({
         connected: phoneAlive,
@@ -294,6 +312,7 @@ export async function POST(request: Request) {
         bug: session.bug,
         result: session.result,
         pending: Boolean(session.draft),
+        ...(isStudioToken && resetSignal ? { resetSignal } : {}),
         ...(isStudioToken && device ? { device: publicDevice(device) } : {}),
         ...(isStudioToken && !session.phone ? { codeExpiresIn: Math.max(0, session.codeExpires - now) } : {}),
         ...(!isStudioToken && { draft: session.draft }),
@@ -356,6 +375,18 @@ export async function POST(request: Request) {
       device.token = issueToken();
       await store.putDevice(device);
       await store.deleteSession(session);
+      return reply({ ok: true });
+    }
+    case "resetProgress": {
+      session.bug = null;
+      session.draft = null;
+      session.result = null;
+      session.learningEvents.push({
+        type: isStudioToken ? "resetProgress" : "resetFromGo",
+        mission: "m1",
+        detail: String(now),
+      });
+      await store.putSession(session);
       return reply({ ok: true });
     }
     case "disconnect":

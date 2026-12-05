@@ -113,7 +113,27 @@ export class AppShell {
     for (const event of events) {
       if (event.type === 'conceptCheck' && event.correct) {
         this.engine.markUnderstood(event.mission);
+      } else if (event.type === 'resetProgress') {
+        this.resetAllTasks(false, false);
       }
+    }
+  }
+
+  /** Reset all mission progress on Go and optionally sync the reset back to Studio. */
+  private resetAllTasks(notifyStudio: boolean, startMissionOne: boolean): void {
+    this.progress.reset();
+    localStorage.removeItem('ilmuplay-go-unfixed-bug');
+    this.clearBugOverlay();
+    this.screens.get('complete')?.remove();
+    this.screens.delete('complete');
+    this.engine.loadMission('m1');
+    if (notifyStudio && this.studio) {
+      void this.studio.resetProgress().catch(() => undefined);
+    }
+    if (startMissionOne) {
+      this.startConsole('m1');
+    } else {
+      this.showLibrary();
     }
   }
 
@@ -983,15 +1003,18 @@ export class AppShell {
     const card = this.el('div', 'ipg-card');
     card.style.textAlign = 'center';
 
-    card.appendChild(this.el('div', 'flight-location', 'Flight log · Repaired'));
+    const next = MISSIONS.find((m) => m.unlockCondition.requiresMissionCompleted === missionId);
 
-    card.appendChild(this.el('div', 'ipg-title', `${mission.title} — Complete!`));
+    card.appendChild(this.el('div', 'flight-location', next ? 'Flight log · Repaired' : 'All 5 Missions Complete!'));
+
+    card.appendChild(this.el('div', 'ipg-title', next ? `${mission.title} — Complete!` : 'You’ve Completed All of Wau Adventure!'));
     card.appendChild(this.el('div', 'ipg-sub', `Concept learned: ${mission.programmingConcept}`));
     card.appendChild(this.el('div', 'ipg-sub', mission.completionExplanation));
     card.appendChild(this.el('div', 'ipg-sub',
-      `What changed in the game: ${mission.expectedBehaviour}`));
+      next
+        ? `What changed in the game: ${mission.expectedBehaviour}`
+        : 'Every bug is fixed and synced with Studio! Continue to the next game, play free flight, or redo all tasks from Mission 1.'));
 
-    const next = MISSIONS.find((m) => m.unlockCondition.requiresMissionCompleted === missionId);
     if (next) {
       card.appendChild(this.el('div', 'ipg-sub', `Unlocked: ${next.title}!`));
     }
@@ -1014,20 +1037,24 @@ export class AppShell {
       });
       row.append(nextBtn, testBtn);
     } else {
-      // All missions completed: offer playing all completed games (free flight) or returning to library.
-      const playAll = this.el('button', 'ipg-btn primary', 'Play All Completed Games');
+      // All missions completed: continue to next game, play free flight, or redo all tasks (synced with Studio).
+      const nextGameBtn = this.el('button', 'ipg-btn primary', 'Continue to Next Game');
+      nextGameBtn.addEventListener('click', () => {
+        screen.remove();
+        this.screens.delete('complete');
+        this.showLibrary();
+      });
+      const playAll = this.el('button', 'ipg-btn', 'Play Completed Game');
       playAll.addEventListener('click', () => {
         screen.remove();
         this.screens.delete('complete');
         this.startConsole(null);
       });
-      const libraryBtn = this.el('button', 'ipg-btn', 'Library');
-      libraryBtn.addEventListener('click', () => {
-        screen.remove();
-        this.screens.delete('complete');
-        this.showLibrary();
+      const redoBtn = this.el('button', 'ipg-btn accent', 'Redo All Tasks');
+      redoBtn.addEventListener('click', () => {
+        this.resetAllTasks(true, true);
       });
-      row.append(playAll, libraryBtn);
+      row.append(nextGameBtn, playAll, redoBtn);
     }
     card.appendChild(row);
     screen.appendChild(card);

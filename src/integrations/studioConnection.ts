@@ -14,7 +14,7 @@ export type StudioBug = {
 export type StudioDraft = { id: string; source: string };
 export type StudioResult = { passed: boolean; passedTests: number; totalTests: number; feedback: string };
 export type StudioLearningEvent = {
-  type: 'conceptCheck' | 'prediction' | 'hintUsed' | 'debugAttempt';
+  type: 'conceptCheck' | 'prediction' | 'hintUsed' | 'debugAttempt' | 'resetProgress';
   mission: string;
   correct?: boolean;
   detail?: string;
@@ -275,6 +275,11 @@ export class StudioConnection {
    */
   reportLearning(event: StudioLearningEvent): Promise<unknown> {
     return this.send({ action: 'learning', event });
+  }
+
+  /** Tell Studio to reset all mission progress in sync with Go. */
+  resetProgress(): Promise<unknown> {
+    return this.send({ action: 'resetProgress' });
   }
 
   /**

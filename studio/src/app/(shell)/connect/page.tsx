@@ -1,20 +1,25 @@
 "use client";
 
+import Link from "next/link";
 import { useCallback, useEffect, useState } from "react";
 import {
+  ArrowRight,
   CheckCircle2,
   Gamepad2,
   Link2,
   Radio,
   RefreshCw,
+  RotateCcw,
   Smartphone,
   Sparkles,
   Trash2,
+  Trophy,
   Unplug,
   Wifi,
 } from "lucide-react";
 import { MissionWorkbench } from "./mission-workbench";
 import { notifyGoSessionChanged } from "@/lib/go-connection";
+import { useProgress } from "@/lib/progress-store";
 import {
   exchange,
   draftKey,
@@ -33,6 +38,7 @@ type DeviceInfo = {
 };
 
 export default function ConnectPage() {
+  const { completedCount, resetAllProgress } = useProgress();
   const [pair, setPair] = useState<Pair | null>(null);
   const [state, setState] = useState<SessionState | null>(null);
   const [error, setError] = useState("");
@@ -57,6 +63,21 @@ export default function ConnectPage() {
     }
   }, []);
 
+  const clearLocalMissionDrafts = useCallback(() => {
+    try {
+      const toRemove: string[] = [];
+      for (let i = 0; i < sessionStorage.length; i += 1) {
+        const key = sessionStorage.key(i);
+        if (key && (key.startsWith(`${storageKey}:draft:`) || key.startsWith(`${storageKey}:lesson:`))) {
+          toRemove.push(key);
+        }
+      }
+      toRemove.forEach((k) => sessionStorage.removeItem(k));
+    } catch {
+      // ignore storage errors
+    }
+  }, []);
+
   useEffect(() => {
     if (!pair) return;
     let active = true;
@@ -70,6 +91,14 @@ export default function ConnectPage() {
         });
         if (active) {
           consecutive401s = 0;
+          if (next.resetSignal) {
+            resetAllProgress();
+            clearLocalMissionDrafts();
+            setNotices((prev) => [
+              ...prev.slice(-2),
+              "Progress reset on ILMUplay Go — Studio is synced and ready from Mission 1!",
+            ]);
+          }
           setState(next);
           setError("");
           notifyGoSessionChanged(next.connected ? "connected" : "connecting");
@@ -114,7 +143,7 @@ export default function ConnectPage() {
       active = false;
       clearTimeout(timer);
     };
-  }, [pair]);
+  }, [pair, resetAllProgress, clearLocalMissionDrafts]);
 
   // Countdown for the pairing code validity. It only matters while no
   // console has paired yet; once paired the mission poll drives the UI.
@@ -170,6 +199,24 @@ export default function ConnectPage() {
       );
     } catch (err) {
       setError(err instanceof Error ? err.message : "Couldn’t disconnect.");
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  async function redoAllTasks() {
+    setBusy(true);
+    setError("");
+    try {
+      if (pair) {
+        await exchange({ action: "resetProgress", token: pair.token });
+      }
+      resetAllProgress();
+      clearLocalMissionDrafts();
+      setState((prev) => (prev ? { ...prev, bug: null, result: null, pending: false } : prev));
+      pushNotice("All tasks reset on Studio and ILMUplay Go! Start Mission 1 on your phone to play again.");
+    } catch (err) {
+      setError(err instanceof Error ? err.message : "Couldn’t reset progress.");
     } finally {
       setBusy(false);
     }
@@ -563,53 +610,132 @@ export default function ConnectPage() {
             </section>
           )
         ) : !state.bug ? (
-          /* ===== State 4: Connected & ready for a mission ===== */
-          <section
-            className="animate-rise rounded-[2rem] border-2 border-turquoise/40 bg-white p-6 shadow-[var(--shadow-soft)] sm:p-8"
-            role="status"
-          >
-            <div className="flex flex-wrap items-start justify-between gap-4">
-              <div className="flex items-start gap-4">
-                <div className="flex h-14 w-14 shrink-0 items-center justify-center rounded-2xl bg-turquoise-soft text-turquoise shadow-sm">
-                  <Gamepad2 size={28} aria-hidden="true" />
-                </div>
-                <div>
-                  <span className="inline-flex items-center gap-1.5 rounded-full bg-turquoise-soft px-3 py-0.5 text-[11px] font-extrabold uppercase tracking-wider text-[#15846F]">
-                    <Sparkles size={12} aria-hidden="true" />
-                    Live Link Active
-                  </span>
-                  <h2 className="mt-1.5 font-display text-2xl text-navy">
-                    Console connected{device?.name ? `: ${device.name}` : ""}
-                  </h2>
-                  <p className="mt-1 text-sm font-semibold text-navy/70">
-                    Start <strong>Wau Adventure</strong> on Go. When you hit a
-                    bug, its mission editor will pop open right here!
-                  </p>
+          /* ===== State 4: Connected & ready (or all 5 missions completed!) ===== */
+          completedCount >= 5 ? (
+            <section
+              className="animate-rise relative overflow-hidden rounded-[2rem] border-2 border-emerald-300 bg-gradient-to-br from-[#1B1F47] via-[#242A60] to-[#171A3D] p-6 text-white shadow-[0_24px_60px_rgba(27,36,64,0.28)] sm:p-8"
+              role="status"
+            >
+              <div className="flex flex-wrap items-start justify-between gap-6">
+                <div className="flex items-start gap-4">
+                  <div className="flex h-16 w-16 shrink-0 items-center justify-center rounded-2xl bg-gradient-to-br from-[#FFE58F] to-[#F4711C] text-[#1B1F47] shadow-lg">
+                    <Trophy size={32} aria-hidden="true" />
+                  </div>
+                  <div>
+                    <span className="inline-flex items-center gap-1.5 rounded-full bg-emerald-400/20 px-3 py-1 text-xs font-extrabold uppercase tracking-wider text-emerald-300">
+                      <Sparkles size={13} aria-hidden="true" />
+                      5 / 5 Missions Completed
+                    </span>
+                    <h2 className="mt-2 font-display text-3xl font-black text-white">
+                      You&apos;ve Completed All of Wau Adventure!
+                    </h2>
+                    <p className="mt-1.5 max-w-xl text-sm font-semibold text-white/75">
+                      Amazing debugging! Every bug in Wau Adventure is fixed and synced with your phone. Continue to explore the next game or redo all tasks from Mission 1.
+                    </p>
+                  </div>
                 </div>
               </div>
-            </div>
 
-            {device && (
+              <div className="mt-6 flex flex-wrap items-center gap-3">
+                <Link href="/games" className="btn-adventure px-6 py-3.5 text-sm font-extrabold">
+                  Continue to Next Game
+                  <ArrowRight size={17} aria-hidden="true" />
+                </Link>
+                <button
+                  type="button"
+                  disabled={busy}
+                  onClick={redoAllTasks}
+                  className="inline-flex cursor-pointer items-center gap-2 rounded-2xl border-2 border-white/20 bg-white/10 px-5 py-3 text-sm font-extrabold text-white transition-colors hover:bg-white/20 disabled:opacity-50"
+                >
+                  <RotateCcw size={15} aria-hidden="true" />
+                  Redo All Tasks
+                </button>
+                <Link
+                  href="/my-stuff"
+                  className="inline-flex items-center gap-2 rounded-2xl border border-white/15 bg-white/5 px-5 py-3 text-sm font-bold text-white/85 transition-colors hover:bg-white/15"
+                >
+                  View Achievements
+                </Link>
+              </div>
+
+              {device && (
+                <div className="mt-6 flex flex-wrap items-center gap-3 border-t border-white/15 pt-4 text-sm">
+                  <span className="inline-flex items-center gap-2 rounded-full bg-emerald-400/20 px-3 py-1 text-xs font-extrabold text-emerald-300">
+                    <span className="h-2 w-2 animate-pulse rounded-full bg-emerald-400" />
+                    Connected to Go
+                  </span>
+                  <button
+                    className="ml-auto inline-flex cursor-pointer items-center gap-1.5 rounded-full px-3 py-1.5 text-xs font-bold text-red-300 hover:bg-white/10"
+                    disabled={busy}
+                    onClick={unpair}
+                  >
+                    <Trash2 size={14} aria-hidden="true" />
+                    Unpair console
+                  </button>
+                </div>
+              )}
+            </section>
+          ) : (
+            <section
+              className="animate-rise rounded-[2rem] border-2 border-turquoise/40 bg-white p-6 shadow-[var(--shadow-soft)] sm:p-8"
+              role="status"
+            >
+              <div className="flex flex-wrap items-start justify-between gap-4">
+                <div className="flex items-start gap-4">
+                  <div className="flex h-14 w-14 shrink-0 items-center justify-center rounded-2xl bg-turquoise-soft text-turquoise shadow-sm">
+                    <Gamepad2 size={28} aria-hidden="true" />
+                  </div>
+                  <div>
+                    <span className="inline-flex items-center gap-1.5 rounded-full bg-turquoise-soft px-3 py-0.5 text-[11px] font-extrabold uppercase tracking-wider text-[#15846F]">
+                      <Sparkles size={12} aria-hidden="true" />
+                      Live Link Active
+                    </span>
+                    <h2 className="mt-1.5 font-display text-2xl text-navy">
+                      Console connected{device?.name ? `: ${device.name}` : ""}
+                    </h2>
+                    <p className="mt-1 text-sm font-semibold text-navy/70">
+                      Start <strong>Wau Adventure</strong> on Go. When you hit a
+                      bug, its mission editor will pop open right here!
+                    </p>
+                  </div>
+                </div>
+              </div>
+
               <div className="mt-6 flex flex-wrap items-center gap-3 border-t border-navy/10 pt-4 text-sm">
                 <span className="inline-flex items-center gap-2 rounded-full bg-emerald-50 px-3 py-1 text-xs font-extrabold text-emerald-700">
                   <span className="h-2 w-2 animate-pulse rounded-full bg-emerald-500" />
                   Connected
                 </span>
-                <span className="text-xs font-semibold text-navy/55">
-                  Last connected{" "}
-                  {new Date(device.lastConnectedAt).toLocaleTimeString()}
-                </span>
-                <button
-                  className="btn-ghost ml-auto px-3 py-1.5 text-xs font-bold text-red-600 hover:bg-red-50 hover:text-red-700"
-                  disabled={busy}
-                  onClick={unpair}
-                >
-                  <Trash2 size={14} aria-hidden="true" />
-                  Unpair console
-                </button>
+                {device && (
+                  <span className="text-xs font-semibold text-navy/55">
+                    Last connected{" "}
+                    {new Date(device.lastConnectedAt).toLocaleTimeString()}
+                  </span>
+                )}
+                {completedCount > 0 && (
+                  <button
+                    type="button"
+                    className="btn-ghost px-3 py-1.5 text-xs font-bold text-navy/70 hover:bg-navy/5"
+                    disabled={busy}
+                    onClick={redoAllTasks}
+                  >
+                    <RotateCcw size={14} aria-hidden="true" />
+                    Redo All Tasks ({completedCount}/5 done)
+                  </button>
+                )}
+                {device && (
+                  <button
+                    className="btn-ghost ml-auto px-3 py-1.5 text-xs font-bold text-red-600 hover:bg-red-50 hover:text-red-700"
+                    disabled={busy}
+                    onClick={unpair}
+                  >
+                    <Trash2 size={14} aria-hidden="true" />
+                    Unpair console
+                  </button>
+                )}
               </div>
-            )}
-          </section>
+            </section>
+          )
         ) : (
           /* ===== State 5: Active Bug Mission Workbench ===== */
           <MissionWorkbench
@@ -617,6 +743,7 @@ export default function ConnectPage() {
             pair={pair}
             state={state}
             bug={state.bug}
+            onRedoAll={redoAllTasks}
           />
         ))}
     </main>

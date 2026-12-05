@@ -22,6 +22,7 @@ export type SessionState = {
   bug: BugBrief | null;
   pending: boolean;
   result: Result | null;
+  resetSignal?: string;
   codeExpiresIn?: number;
   device?: { deviceId: string; name: string; lastConnectedAt: number; revoked: boolean };
 };
