@@ -2,7 +2,7 @@
 
 import Link from "next/link";
 import { useCallback, useEffect, useRef, useState } from "react";
-import { motion } from "framer-motion";
+import { AnimatePresence, motion } from "framer-motion";
 import {
   AlertTriangle,
   ArrowRight,
@@ -16,6 +16,7 @@ import {
   Sparkles,
   Target,
   Trophy,
+  X,
 } from "lucide-react";
 import MissionBlocks, { MissionBlocksPreview, blockValues } from "./mission-blocks";
 import { MentorLesson } from "./mentor-lesson";
@@ -260,7 +261,10 @@ function DebugStage({
   const [sending, setSending] = useState(false);
   const [previousResultId, setPreviousResultId] = useState<string | undefined>();
   const [error, setError] = useState("");
+  const [showCardModal, setShowCardModal] = useState(false);
+  const autoOpenedCardFor = useRef<string | undefined>(undefined);
   const update = updateCode;
+  const unlockedCard = getConceptCard(bug.mission);
 
   useEffect(() => {
     if (state.pending || (state.result && state.result.draftId !== previousResultId)) {
@@ -327,7 +331,26 @@ function DebugStage({
   const waiting = sending || state.pending;
   const solved = state.result?.passed;
 
+  // Automatically pop up the newly unlocked Concept Power Card once per solved mission
+  useEffect(() => {
+    if (!solved || !unlockedCard) return;
+    if (autoOpenedCardFor.current === bug.id) return;
+    autoOpenedCardFor.current = bug.id;
+    setShowCardModal(true);
+  }, [solved, unlockedCard, bug.id]);
+
+  // Allow dismissing the card popup with Escape
+  useEffect(() => {
+    if (!showCardModal) return;
+    const onKeyDown = (e: KeyboardEvent) => {
+      if (e.key === "Escape") setShowCardModal(false);
+    };
+    window.addEventListener("keydown", onKeyDown);
+    return () => window.removeEventListener("keydown", onKeyDown);
+  }, [showCardModal]);
+
   return (
+    <>
     <section className="overflow-hidden rounded-[1.75rem] border-2 border-navy/10 bg-white shadow-[0_12px_28px_rgba(27,36,64,0.08)]">
       {/* Clean Code Lab Header — equal priority for Block Coding & JavaScript */}
       <div className="flex flex-wrap items-center justify-between gap-2 border-b border-navy/10 bg-[#1B1F47] px-5 py-3 text-white">
@@ -491,49 +514,102 @@ function DebugStage({
             }`}
             role="status"
           >
-            <strong className="flex items-center gap-1.5 font-display text-sm font-black">
-              {solved ? (
-                <>
-                  <Trophy size={16} className="text-emerald-600" aria-hidden="true" />
-                  Bug fixed — game updated live on your console!
-                </>
-              ) : (
-                <>
-                  <Sparkles size={16} className="text-amber-600" aria-hidden="true" />
-                  Not quite yet — try another tweak!
-                </>
+            <div className="flex flex-wrap items-center justify-between gap-2">
+              <strong className="flex items-center gap-1.5 font-display text-sm font-black">
+                {solved ? (
+                  <>
+                    <Trophy size={16} className="text-emerald-600" aria-hidden="true" />
+                    Bug fixed — game updated live on your console!
+                  </>
+                ) : (
+                  <>
+                    <Sparkles size={16} className="text-amber-600" aria-hidden="true" />
+                    Not quite yet — try another tweak!
+                  </>
+                )}
+              </strong>
+              {solved && unlockedCard && (
+                <button
+                  type="button"
+                  onClick={() => setShowCardModal(true)}
+                  className="inline-flex cursor-pointer items-center gap-1 rounded-full bg-emerald-600 px-3 py-1 text-[11px] font-extrabold text-white shadow-xs transition-transform hover:scale-105"
+                >
+                  <Sparkles size={11} aria-hidden="true" />
+                  View Power Card
+                </button>
               )}
-            </strong>
+            </div>
             <p className="mt-0.5 text-xs font-medium opacity-85">
               {state.result.feedback}
               {state.result.totalTests > 0 && ` (${state.result.passedTests}/${state.result.totalTests} tests passed)`}
             </p>
           </div>
         )}
-
-        {/* Unlock collectible Concept Power Card when this mission is solved! */}
-        {solved && (() => {
-          const card = getConceptCard(bug.mission);
-          if (!card) return null;
-          return (
-            <div className="space-y-2.5 pt-1">
-              <div className="flex items-center justify-between gap-2">
-                <span className="inline-flex items-center gap-1.5 text-xs font-extrabold uppercase tracking-wider text-primary">
-                  <Sparkles size={13} aria-hidden="true" />
-                  New Concept Power Card Unlocked!
-                </span>
-                <Link
-                  href="/my-stuff"
-                  className="text-xs font-extrabold text-primary hover:underline"
-                >
-                  Open My Card Deck →
-                </Link>
-              </div>
-              <ConceptPowerCard card={card} unlocked compact />
-            </div>
-          );
-        })()}
       </div>
     </section>
+
+    {/* Celebratory Concept Power Card Pop-Up Modal */}
+    <AnimatePresence>
+      {showCardModal && solved && unlockedCard && (
+        <motion.div
+          initial={{ opacity: 0 }}
+          animate={{ opacity: 1 }}
+          exit={{ opacity: 0 }}
+          transition={{ duration: 0.2 }}
+          onClick={() => setShowCardModal(false)}
+          role="dialog"
+          aria-modal="true"
+          aria-label="New Concept Power Card Unlocked"
+          className="fixed inset-0 z-50 flex items-center justify-center bg-[#0B0E24]/75 p-4 backdrop-blur-sm"
+        >
+          <motion.div
+            initial={{ opacity: 0, scale: 0.84, y: 24 }}
+            animate={{ opacity: 1, scale: 1, y: 0 }}
+            exit={{ opacity: 0, scale: 0.9, y: 16 }}
+            transition={{ type: "spring", stiffness: 320, damping: 24 }}
+            onClick={(e) => e.stopPropagation()}
+            className="relative w-full max-w-sm space-y-4 rounded-[2rem] border border-white/15 bg-[#161B3E] p-5 text-white shadow-[0_28px_70px_rgba(0,0,0,0.65)]"
+          >
+            {/* Header + Close button */}
+            <div className="flex items-center justify-between gap-2">
+              <span className="inline-flex items-center gap-1.5 rounded-full bg-[#FFC93C]/20 px-3 py-1 text-[11px] font-black uppercase tracking-wider text-[#FFE58F]">
+                <Sparkles size={13} aria-hidden="true" />
+                Power Card Unlocked!
+              </span>
+              <button
+                type="button"
+                onClick={() => setShowCardModal(false)}
+                aria-label="Close popup"
+                className="flex h-8 w-8 cursor-pointer items-center justify-center rounded-full bg-white/10 text-white/75 transition-colors hover:bg-white/20 hover:text-white"
+              >
+                <X size={16} aria-hidden="true" />
+              </button>
+            </div>
+
+            {/* Collectible Portrait Trading Card */}
+            <ConceptPowerCard card={unlockedCard} unlocked />
+
+            {/* Action buttons */}
+            <div className="flex items-center justify-between gap-2.5 pt-1">
+              <Link
+                href="/my-stuff"
+                onClick={() => setShowCardModal(false)}
+                className="inline-flex items-center gap-1 rounded-2xl border border-white/15 bg-white/10 px-4 py-2.5 text-xs font-extrabold text-white/90 transition-colors hover:bg-white/20"
+              >
+                My Card Deck →
+              </Link>
+              <button
+                type="button"
+                onClick={() => setShowCardModal(false)}
+                className="btn-adventure flex-1 px-5 py-2.5 text-xs font-extrabold"
+              >
+                Awesome!
+              </button>
+            </div>
+          </motion.div>
+        </motion.div>
+      )}
+    </AnimatePresence>
+    </>
   );
 }
