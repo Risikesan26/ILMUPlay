@@ -12,6 +12,7 @@ import {
   Gamepad2,
   Bug,
   Code2,
+  Puzzle,
   Zap,
   ChevronDown,
 } from "lucide-react";
@@ -156,8 +157,10 @@ function HeroWorld({
           transition={{ duration: 0.75, delay: 0.35, ease: easeOutExpo }}
           className="mx-auto mt-6 max-w-lg text-base font-semibold leading-relaxed text-white/85 sm:text-lg"
         >
-          Fly the Wau Bulan, hunt down broken game code, and ship real fixes
-          live to your console —{" "}
+          Fly the Wau Bulan, hunt down broken game rules, and fix them with{" "}
+          <span className="font-extrabold text-[#7DD3FC]">Block Coding</span> or{" "}
+          <span className="font-extrabold text-[#FFC93C]">JavaScript</span> live
+          on your console —{" "}
           <span className="font-extrabold text-[#FFC93C]">YOU</span> are the
           programmer.
         </motion.p>
@@ -221,6 +224,7 @@ function BrokenGame({ reducedMotion }: { reducedMotion: boolean }) {
   const [phase, setPhase] = useState<DemoPhase>("ready");
   const [score, setScore] = useState(0);
   const [collecting, setCollecting] = useState(false);
+  const [demoMode, setDemoMode] = useState<"blocks" | "js">("blocks");
 
   const handleCollected = useCallback(() => {
     if (phase === "ready" || phase === "fixed") {
@@ -277,9 +281,9 @@ function BrokenGame({ reducedMotion }: { reducedMotion: boolean }) {
           <h2 className="mt-3 font-display text-3xl font-black text-white sm:text-5xl">
             SOMETHING&apos;S NOT RIGHT...
           </h2>
-          <p className="mx-auto mt-2.5 max-w-md text-sm font-semibold text-white/70 sm:text-base">
+          <p className="mx-auto mt-2.5 max-w-lg text-sm font-semibold text-white/70 sm:text-base">
             Fly the Wau Bulan into the golden coin. Spot what goes wrong, then
-            patch the code!
+            fix it using visual Blocks or JavaScript!
           </p>
         </RiseIn>
 
@@ -344,7 +348,7 @@ function BrokenGame({ reducedMotion }: { reducedMotion: boolean }) {
               </div>
             </div>
 
-            {/* Sleek Mini Code Editor + Fix Button */}
+            {/* Mini Blocks / JavaScript Editor + Fix Button */}
             <div className="flex flex-col items-stretch justify-between gap-4 border-t border-white/10 bg-[#121533] p-5 sm:flex-row sm:items-center">
               <motion.div
                 animate={
@@ -353,7 +357,7 @@ function BrokenGame({ reducedMotion }: { reducedMotion: boolean }) {
                     : {}
                 }
                 transition={{ duration: 0.45 }}
-                className={`overflow-hidden rounded-2xl border font-mono text-sm shadow-lg transition-colors sm:text-base ${
+                className={`min-w-[270px] overflow-hidden rounded-2xl border shadow-lg transition-colors ${
                   phase === "bug-shown"
                     ? "border-[#E45858]/70 bg-[#2B1628] ring-4 ring-[#E45858]/20"
                     : isFixed
@@ -362,13 +366,39 @@ function BrokenGame({ reducedMotion }: { reducedMotion: boolean }) {
                 }`}
                 data-testid="landing-code-card"
               >
-                {/* Mini editor header */}
-                <div className="flex items-center justify-between border-b border-white/10 bg-black/20 px-4 py-1.5 text-[11px] font-bold">
-                  <div className="flex items-center gap-1.5">
-                    <span className="h-2.5 w-2.5 rounded-full bg-[#FF5F56]" />
-                    <span className="h-2.5 w-2.5 rounded-full bg-[#FFBD2E]" />
-                    <span className="h-2.5 w-2.5 rounded-full bg-[#27C93F]" />
-                    <span className="ml-2 text-white/55">coin.js</span>
+                {/* Mode switcher header (Blocks & JavaScript side-by-side) */}
+                <div className="flex items-center justify-between gap-2 border-b border-white/10 bg-black/25 px-3 py-2 text-[11px] font-bold">
+                  <div
+                    role="group"
+                    aria-label="Demo editor mode"
+                    className="inline-flex items-center rounded-full border border-white/15 bg-white/10 p-0.5"
+                  >
+                    <button
+                      type="button"
+                      onClick={() => setDemoMode("blocks")}
+                      aria-pressed={demoMode === "blocks"}
+                      className={`inline-flex cursor-pointer items-center gap-1 rounded-full px-2.5 py-0.5 text-[11px] font-extrabold transition-colors ${
+                        demoMode === "blocks"
+                          ? "bg-white text-[#1B1F47] shadow-xs"
+                          : "text-white/70 hover:text-white"
+                      }`}
+                    >
+                      <Puzzle size={11} aria-hidden="true" />
+                      Blocks
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => setDemoMode("js")}
+                      aria-pressed={demoMode === "js"}
+                      className={`inline-flex cursor-pointer items-center gap-1 rounded-full px-2.5 py-0.5 text-[11px] font-extrabold transition-colors ${
+                        demoMode === "js"
+                          ? "bg-white text-[#1B1F47] shadow-xs"
+                          : "text-white/70 hover:text-white"
+                      }`}
+                    >
+                      <Code2 size={11} aria-hidden="true" />
+                      JavaScript
+                    </button>
                   </div>
                   {phase === "bug-shown" && (
                     <span className="rounded-full bg-[#E45858]/25 px-2 py-0.5 text-[10px] font-black text-[#FF8A8A]">
@@ -382,32 +412,56 @@ function BrokenGame({ reducedMotion }: { reducedMotion: boolean }) {
                   )}
                 </div>
 
-                {/* Code body */}
-                <div className="px-4 py-3 leading-relaxed">
-                  <div>
-                    <span className="mr-3 select-none text-white/25">1</span>
-                    <span className="text-[#C4B5FD]">function</span>{" "}
-                    <span className="text-[#7DD3FC]">collectCoin</span>() {"{"}
+                {/* Editor body: Block Coding OR JavaScript */}
+                {demoMode === "blocks" ? (
+                  <div className="space-y-1.5 px-4 py-3.5">
+                    <div className="inline-flex items-center gap-1.5 rounded-t-xl rounded-br-xl border border-white/20 bg-[#236B93] px-3 py-1.5 font-display text-xs font-extrabold text-white shadow">
+                      <Coins size={13} className="text-[#FFC93C]" aria-hidden="true" />
+                      when coin collected
+                    </div>
+                    <div className="pl-3">
+                      <div className="inline-flex items-center gap-2 rounded-xl border-2 border-white/25 bg-[#6450D2] px-3.5 py-2 font-display text-xs font-extrabold text-white shadow-md sm:text-sm">
+                        <span>add</span>
+                        <span
+                          className={`inline-flex min-w-7 items-center justify-center rounded-lg px-2 py-0.5 font-mono text-sm font-black shadow-inner ${
+                            isFixed
+                              ? "bg-[#34D399] text-[#0B291E]"
+                              : "bg-[#FFE4E6] text-[#BE123C]"
+                          }`}
+                        >
+                          {isFixed ? "1" : "0"}
+                        </span>
+                        <span>to score</span>
+                      </div>
+                    </div>
                   </div>
-                  <div>
-                    <span className="mr-3 select-none text-white/25">2</span>
-                    &nbsp;&nbsp;score +={" "}
-                    <span
-                      className={`inline-block rounded px-1.5 font-black ${
-                        isFixed
-                          ? "bg-[#22A06B]/30 text-[#34D399]"
-                          : "bg-[#E45858]/30 text-[#FF7B7B]"
-                      }`}
-                    >
-                      {isFixed ? "1" : "0"}
-                    </span>
-                    ;
+                ) : (
+                  <div className="px-4 py-3 font-mono text-sm leading-relaxed sm:text-base">
+                    <div>
+                      <span className="mr-3 select-none text-white/25">1</span>
+                      <span className="text-[#C4B5FD]">function</span>{" "}
+                      <span className="text-[#7DD3FC]">collectCoin</span>() {"{"}
+                    </div>
+                    <div>
+                      <span className="mr-3 select-none text-white/25">2</span>
+                      &nbsp;&nbsp;score +={" "}
+                      <span
+                        className={`inline-block rounded px-1.5 font-black ${
+                          isFixed
+                            ? "bg-[#22A06B]/30 text-[#34D399]"
+                            : "bg-[#E45858]/30 text-[#FF7B7B]"
+                        }`}
+                      >
+                        {isFixed ? "1" : "0"}
+                      </span>
+                      ;
+                    </div>
+                    <div>
+                      <span className="mr-3 select-none text-white/25">3</span>
+                      {"}"}
+                    </div>
                   </div>
-                  <div>
-                    <span className="mr-3 select-none text-white/25">3</span>
-                    {"}"}
-                  </div>
-                </div>
+                )}
               </motion.div>
 
               {/* Action Control */}
@@ -474,9 +528,9 @@ const QUEST_STEPS = [
   },
   {
     step: "03",
-    title: "Fix Real Code Live",
-    desc: "Switch to blocks or JavaScript in Studio, test your patch, and beam it straight to the game.",
-    icon: Code2,
+    title: "Fix with Blocks or JS",
+    desc: "Snap visual coding blocks or edit JavaScript in Studio — both patch the exact same game live on your console.",
+    icon: Puzzle,
     accent: "from-[#2BBFA3] to-[#22A06B]",
     badge: "bg-[#2BBFA3]/20 text-[#6EE7B7]",
   },
@@ -559,8 +613,8 @@ function AdventurePortal({ reducedMotion }: { reducedMotion: boolean }) {
             </span>
           </h2>
           <p className="mx-auto mt-3 max-w-xl text-sm font-semibold text-white/70 sm:text-base">
-            Start with Wau Adventure today — 5 escalating missions with real code,
-            instant previews, and an AI coding buddy. More Malaysian worlds are on the way.
+            Start with Wau Adventure today — 5 escalating missions in visual
+            Block Coding &amp; JavaScript, with live previews and an AI mentor.
           </p>
         </RiseIn>
 

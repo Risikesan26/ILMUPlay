@@ -195,7 +195,7 @@ export default function SettingsPage() {
             <div>
               <h2 className="font-display text-lg font-black text-navy">Coding Workspace</h2>
               <p className="text-xs font-semibold text-navy/55">
-                Pick how Code Lab opens first for new missions.
+                Pick which mode opens first — switch between Block Coding &amp; JavaScript anytime.
               </p>
             </div>
           </div>
@@ -209,14 +209,14 @@ export default function SettingsPage() {
               [
                 {
                   mode: "blocks" as const,
-                  title: "Guided Blocks",
-                  desc: "Snap & pick values visually",
+                  title: "Block Coding",
+                  desc: "Visual snap blocks — master logic clearly",
                   Icon: Blocks,
                 },
                 {
                   mode: "text" as const,
                   title: "JavaScript",
-                  desc: "Edit full mission code directly",
+                  desc: "Text code editor — write & edit JS directly",
                   Icon: Code2,
                 },
               ]

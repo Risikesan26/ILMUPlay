@@ -5,10 +5,12 @@ import { motion } from "framer-motion";
 import {
   ArrowRight,
   Check,
+  Code2,
   Compass,
   Link2,
   Lock,
   Play,
+  Puzzle,
   Settings,
   Sparkles,
   Target,
@@ -86,7 +88,7 @@ export default function PlayPage() {
             <p className="text-sm font-semibold leading-relaxed text-white/75">
               {allCompleted
                 ? "Every bug in Wau Adventure is squashed! Fly free on Go, explore upcoming worlds, or redo all 5 missions from Mission 1."
-                : "Fly your wau bulan on ILMUplay Go, catch sneaky bugs in gameplay, and beam real code fixes from Studio."}
+                : "Fly your wau bulan on ILMUplay Go, catch sneaky bugs in gameplay, and fix them with Block Coding or JavaScript in Studio."}
             </p>
 
             <div className="flex flex-wrap items-center justify-between gap-3">
@@ -238,7 +240,17 @@ export default function PlayPage() {
               Your 5 Debugging Missions
             </h2>
             <p className="mt-0.5 text-sm font-semibold text-navy/55">
-              Solve one bug at a time to build a complete, working game on your phone.
+              Solve one bug at a time using{" "}
+              <span className="inline-flex items-center gap-1 font-extrabold text-primary">
+                <Puzzle size={13} aria-hidden="true" />
+                Block Coding
+              </span>{" "}
+              or{" "}
+              <span className="inline-flex items-center gap-1 font-extrabold text-navy">
+                <Code2 size={13} aria-hidden="true" />
+                JavaScript
+              </span>{" "}
+              to build a complete game on your phone.
             </p>
           </div>
 

@@ -289,7 +289,7 @@ export default function ConnectPage() {
                 Connected Studio
               </h1>
               <p className="text-[11px] font-semibold text-white/65">
-                Live link to ILMUplay Go · Fixes beam directly to your phone
+                Live link to ILMUplay Go · Block Coding &amp; JavaScript fixes beam directly to your phone
               </p>
             </div>
           </div>
@@ -339,8 +339,8 @@ export default function ConnectPage() {
                 Connected Studio
               </h1>
               <p className="mt-1 text-sm font-semibold text-white/75">
-                Play on your phone console — catch bugs and beam real code fixes
-                from here.
+                Play on your phone console — catch bugs and fix them with Block
+                Coding or JavaScript right here.
               </p>
             </div>
 

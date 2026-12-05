@@ -2,7 +2,7 @@
 
 import { useState } from "react";
 import { motion, AnimatePresence } from "framer-motion";
-import { Code2, Gamepad2, Lock, RotateCw, Sparkles, Zap } from "lucide-react";
+import { Code2, Gamepad2, Lock, Puzzle, RotateCw, Sparkles, Zap } from "lucide-react";
 
 // ---------------------------------------------------------------------------
 // ConceptPowerCards — Holographic collectible trading cards (minimal words!).
@@ -416,6 +416,7 @@ export function ConceptPowerCard({
                   style={{ backgroundColor: card.blockColor }}
                   className="inline-flex flex-wrap items-center justify-center gap-1.5 rounded-xl border-2 border-white/30 px-3 py-1.5 font-display text-xs font-extrabold text-white shadow-md"
                 >
+                  <Puzzle size={12} className="shrink-0 opacity-85" aria-hidden="true" />
                   <span>{card.blockText}</span>
                   <span className="rounded-md bg-white px-1.5 py-0.5 font-mono text-[11px] font-black text-navy">
                     {card.blockValue}
@@ -424,13 +425,13 @@ export function ConceptPowerCard({
                 </div>
               </div>
 
-              <div className="flex items-center justify-center gap-1 text-[10px] font-extrabold uppercase tracking-widest text-white/50">
+              <div className="flex items-center justify-center gap-1 text-[10px] font-extrabold uppercase tracking-widest text-white/55">
                 <RotateCw size={10} aria-hidden="true" />
-                Flip for JS
+                Block Side · Flip for JS
               </div>
             </motion.div>
           ) : (
-            /* ===== BACK: Real JS + Ultra-Short Rule + Game Tag ===== */
+            /* ===== BACK: JavaScript + Ultra-Short Rule + Game Tag ===== */
             <motion.div
               key="back"
               initial={{ opacity: 0, scale: 0.96 }}
@@ -441,7 +442,7 @@ export function ConceptPowerCard({
             >
               <div className="flex items-center gap-1.5 text-xs font-black text-[#6EE7B7]">
                 <Code2 size={14} aria-hidden="true" />
-                Real JavaScript
+                JavaScript
               </div>
 
               <pre className="overflow-x-auto rounded-xl border border-emerald-400/25 bg-[#090C1E]/95 p-3 font-mono text-xs leading-relaxed text-emerald-200 shadow-inner">
@@ -459,7 +460,7 @@ export function ConceptPowerCard({
                 </span>
                 <span className="inline-flex items-center gap-1 text-white/55">
                   <RotateCw size={10} aria-hidden="true" />
-                  Front
+                  Flip for Blocks
                 </span>
               </div>
             </motion.div>

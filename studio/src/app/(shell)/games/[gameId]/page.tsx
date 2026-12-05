@@ -69,8 +69,9 @@ export default function GameDetailsPage() {
   const percent = Math.round((completed / gameMissions.length) * 100);
 
   const learningObjectives = [
+    "Build working game fixes in both Block Coding and JavaScript",
     "Understand how variables store and update game data",
-    "Fix real bugs using operators and conditions",
+    "Fix bugs using operators and conditions",
     "Discover how loops keep games alive",
     "Learn how functions package special powers",
   ];
@@ -134,7 +135,8 @@ export default function GameDetailsPage() {
               <p className="mt-2 text-sm text-navy/70">
                 Wau Adventure runs on <strong>ILMUplay Go</strong> on your phone.
                 This laptop is your coding studio — pair it with Go to play and
-                fix missions.
+                fix missions in <strong>Block Coding</strong> or{" "}
+                <strong>JavaScript</strong>.
               </p>
               <Link href="/connect" className="btn-primary mt-3 px-4 py-2 text-sm">
                 Connect Go
