@@ -83,26 +83,21 @@ function emotionFor(raw: string | undefined, animation?: string) {
 }
 
 const FALLBACK_BEATS: { text: string; emotion: string; animation: string }[] = [
-  { text: "Hey there! I'm ILMU Mentor. Before you start fixing this mission, let me walk you through the idea behind it — just listen, no clicking needed!", emotion: "happy", animation: "greeting" },
-  { text: "Every game is a program: it stores values, checks conditions, repeats steps and calls functions. Today's bug hides in one of those moving parts.", emotion: "explaining", animation: "talking" },
-  { text: "Watch how the game should behave, then compare it with what actually happens. The gap between the two is exactly where the bug lives.", emotion: "curious", animation: "talking" },
-  { text: "Your challenge: read the code carefully, find the line that doesn't do what the game needs, and fix it. I won't spoil the answer — that's your detective work!", emotion: "encouraging", animation: "pointing" },
-  { text: "And whenever you get stuck, ask me a question in the mission workbench. Ready? Let's find and fix that bug!", emotion: "celebrate", animation: "cheer" },
+  { text: "Hey! I'm ILMU Mentor — let's check what's broken and fix this mission.", emotion: "happy", animation: "greeting" },
+  { text: "Compare what happens with what should happen, then update the code. Ask me anytime if you need a hint!", emotion: "encouraging", animation: "pointing" },
 ];
 
 function fallbackLesson(bug: BugBrief): Lesson {
-  const observed = bug.observed ? ` Right now: ${bug.observed}.` : "";
-  const expected = bug.expected ? ` It should: ${bug.expected}.` : "";
+  const expected = bug.expected ? ` Goal: ${bug.expected}` : "";
   const beats = [
-    FALLBACK_BEATS[0],
-    { ...FALLBACK_BEATS[1], text: `${FALLBACK_BEATS[1].text} This mission is about ${bug.concept}.${observed}${expected}` },
-    ...FALLBACK_BEATS.slice(2),
+    { ...FALLBACK_BEATS[0], text: `Hey! Let's fix "${bug.title}" (${bug.concept}).${expected}` },
+    FALLBACK_BEATS[1],
   ];
   return { topic: bug.concept, dialogues: beats.map((beat, i) => ({ id: i + 1, ...beat })) };
 }
 
 function completionLine(topic: string): string {
-  return `You're ready! You've got a handle on ${topic} — now let's find and fix the bug.`;
+  return `You're ready on ${topic} — let's fix that bug!`;
 }
 
 export function MentorLesson({ bug, ageGroup = "9-11", onStartDebugging }: MentorLessonProps) {
@@ -151,15 +146,15 @@ export function MentorLesson({ bug, ageGroup = "9-11", onStartDebugging }: Mento
         });
         if (!response.ok) throw new Error("mentor unavailable");
         const data = (await response.json()) as Lesson;
-        if (!Array.isArray(data.dialogues) || data.dialogues.length < 3) throw new Error("bad lesson");
+        if (!Array.isArray(data.dialogues) || data.dialogues.length < 1) throw new Error("bad lesson");
         if (cancelled) return;
         setLesson({
           topic: (data.topic ?? "").trim().slice(0, 120) || bug.concept,
           generatedBy: data.generatedBy,
           dialogues: data.dialogues
             .filter((d) => typeof d.text === "string" && d.text.trim())
-            .slice(0, 6)
-            .map((d, i) => ({ id: i + 1, text: d.text.trim().slice(0, 600), emotion: d.emotion, animation: d.animation })),
+            .slice(0, 2)
+            .map((d, i) => ({ id: i + 1, text: d.text.trim().slice(0, 260), emotion: d.emotion, animation: d.animation })),
         });
         setPhase("lesson");
       } catch {

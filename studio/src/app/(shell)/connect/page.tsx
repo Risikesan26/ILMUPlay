@@ -60,6 +60,7 @@ export default function ConnectPage() {
     if (!pair) return;
     let active = true;
     let timer: ReturnType<typeof setTimeout>;
+    let consecutive401s = 0;
     const poll = async () => {
       try {
         const next = await exchange<SessionState>({
@@ -67,6 +68,7 @@ export default function ConnectPage() {
           token: pair.token,
         });
         if (active) {
+          consecutive401s = 0;
           setState(next);
           setError("");
           if (typeof next.codeExpiresIn === "number") {
@@ -76,20 +78,27 @@ export default function ConnectPage() {
         }
       } catch (err) {
         if (active) {
-          setError(
-            err instanceof Error
-              ? err.message
-              : "Studio lost the connection. Retrying…"
-          );
-          if (
+          const is401 =
             err instanceof Error &&
             "status" in err &&
-            (err as { status: number }).status === 401
-          ) {
-            sessionStorage.removeItem(storageKey);
-            setPair(null);
-            setState(null);
-            return;
+            (err as { status: number }).status === 401;
+          if (is401) {
+            consecutive401s += 1;
+            if (consecutive401s >= 3) {
+              setError(err.message);
+              sessionStorage.removeItem(storageKey);
+              setPair(null);
+              setState(null);
+              return;
+            }
+            setError("Reconnecting to Studio session…");
+          } else {
+            consecutive401s = 0;
+            setError(
+              err instanceof Error
+                ? err.message
+                : "Studio lost the connection. Retrying…"
+            );
           }
         }
       }

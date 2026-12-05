@@ -104,7 +104,7 @@ export function MentorChatPanel({ bug, code, attempts, ageGroup = "9-11", sessio
   const [bubbles, setBubbles] = useState<Bubble[]>([]);
   const [question, setQuestion] = useState("");
   const [thinking, setThinking] = useState(false);
-  const [muted, setMuted] = useState(false);
+  const [muted, setMuted] = useState(true);
   const [speaking, setSpeaking] = useState(false);
   const [collapsed, setCollapsed] = useState(false);
   const [hintCount, setHintCount] = useState(0);
@@ -119,6 +119,7 @@ export function MentorChatPanel({ bug, code, attempts, ageGroup = "9-11", sessio
 
   useEffect(() => {
     voice.prime();
+    voice.setMuted(true);
     return () => voice.destroy();
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [voice]);
