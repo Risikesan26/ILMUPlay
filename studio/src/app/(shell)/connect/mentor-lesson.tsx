@@ -1,22 +1,25 @@
 "use client";
 
 /**
- * mentor-lesson.tsx — the separate pre-mission lesson stage.
+ * mentor-lesson.tsx — playful RPG-style pre-mission quest briefing for ages 9–15.
  *
- * When a bug brief first opens (the student "enters the debugging mission"),
- * this stage shows the animated ILMU Mentor teaching the mission's concept
- * through the auto-advancing voice-narrated lesson, before the student moves
- * into the code workbench. Controls: pause/resume, replay, mute, skip
- * (always available, at any dialogue), optional manual next, and the final
- * "Start debugging" transition.
- *
- * The stage is deliberately escape-hatched: "Skip intro" (and completing the
- * lesson) records the bug id in sessionStorage, so a page refresh returns
- * straight to the workbench — the lesson is never a mandatory re-run.
+ * Features a side-by-side animated character stage (floating sparkles, spring
+ * avatar reactions, glowing platform) paired with a game-style speech bubble
+ * and typewriter text reveal. Voice narration is opt-in (muted by default) so
+ * the Mentor feels lively without jarring auto-played browser TTS.
  */
 
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
-import { ChevronDown, Loader2, Pause, Play, RotateCcw, SkipForward, Volume2, VolumeX } from "lucide-react";
+import { AnimatePresence, motion } from "framer-motion";
+import {
+  ArrowRight,
+  Loader2,
+  Rocket,
+  RotateCcw,
+  Sparkles,
+  Volume2,
+  VolumeX,
+} from "lucide-react";
 import { MentorAvatar, type MentorEmotion, type MentorGesture } from "@/components/mentor-avatar";
 import { MentorVoice, type Emotion as VoiceEmotion } from "@/lib/mentor-voice";
 import type { BugBrief } from "./session";
@@ -43,9 +46,8 @@ interface Lesson {
 type Phase = "loading" | "lesson" | "done";
 
 const NATURAL_PAUSE_MS = 700;
+const TYPEWRITER_MS = 22;
 
-// Go's bug brief carries the human concept label ("Variables and assignment");
-// the backend contract wants the canonical lowercase concept per mission key.
 const CANONICAL_CONCEPTS = ["operators", "variables", "conditions", "loops", "functions"] as const;
 
 function canonicalConcept(bug: BugBrief): string {
@@ -84,29 +86,29 @@ function emotionFor(raw: string | undefined, animation?: string) {
 
 const FALLBACK_BEATS: { text: string; emotion: string; animation: string }[] = [
   { text: "Hey! I'm ILMU Mentor — let's check what's broken and fix this mission.", emotion: "happy", animation: "greeting" },
-  { text: "Compare what happens with what should happen, then update the code. Ask me anytime if you need a hint!", emotion: "encouraging", animation: "pointing" },
+  { text: "Spot the line that doesn't match the game's goal, update it, and hit Run Code. Ask me anytime if you need a clue!", emotion: "encouraging", animation: "pointing" },
 ];
 
 function fallbackLesson(bug: BugBrief): Lesson {
   const expected = bug.expected ? ` Goal: ${bug.expected}` : "";
   const beats = [
-    { ...FALLBACK_BEATS[0], text: `Hey! Let's fix "${bug.title}" (${bug.concept}).${expected}` },
+    { ...FALLBACK_BEATS[0], text: `Mission Briefing: "${bug.title}" (${bug.concept}).${expected}` },
     FALLBACK_BEATS[1],
   ];
   return { topic: bug.concept, dialogues: beats.map((beat, i) => ({ id: i + 1, ...beat })) };
 }
 
 function completionLine(topic: string): string {
-  return `You're ready on ${topic} — let's fix that bug!`;
+  return `You've got ${topic} locked in — time to squash that bug!`;
 }
 
 export function MentorLesson({ bug, ageGroup = "9-11", onStartDebugging }: MentorLessonProps) {
   const [phase, setPhase] = useState<Phase>("loading");
   const [lesson, setLesson] = useState<Lesson | null>(null);
   const [index, setIndex] = useState(0);
-  const [paused, setPaused] = useState(false);
-  const [muted, setMuted] = useState(false);
+  const [muted, setMuted] = useState(true);
   const [speaking, setSpeaking] = useState(false);
+  const [typedChars, setTypedChars] = useState(0);
 
   const voice = useMemo(() => new MentorVoice(), []);
   const advanceTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
@@ -119,10 +121,11 @@ export function MentorLesson({ bug, ageGroup = "9-11", onStartDebugging }: Mento
     }
   };
 
-  // load the lesson (proxy → mentor backend; bundled fallback on failure)
+  // Load lesson (proxy → mentor backend; crisp bundled fallback on failure)
   useEffect(() => {
     stopped.current = false;
     voice.prime();
+    voice.setMuted(true);
     let cancelled = false;
     (async () => {
       try {
@@ -174,7 +177,31 @@ export function MentorLesson({ bug, ageGroup = "9-11", onStartDebugging }: Mento
   const isLast = index >= dialogues.length - 1;
   const mood = emotionFor(current?.emotion, current?.animation);
 
-  // narrate current line; auto-advance after a natural pause
+  const activeFullText =
+    phase === "lesson" && current
+      ? current.text
+      : phase === "done"
+        ? completionLine(lesson?.topic ?? bug.concept)
+        : "";
+
+  const isTyping = activeFullText.length > 0 && typedChars < activeFullText.length;
+
+  // Typewriter animation for game-dialogue feel
+  useEffect(() => {
+    setTypedChars(0);
+    if (!activeFullText) return;
+    const id = setInterval(() => {
+      setTypedChars((prev) => {
+        if (prev >= activeFullText.length) {
+          clearInterval(id);
+          return prev;
+        }
+        return prev + 2;
+      });
+    }, TYPEWRITER_MS);
+    return () => clearInterval(id);
+  }, [activeFullText, index, phase]);
+
   const narrate = useCallback((i: number) => {
     const line = dialogues[i];
     if (!line || stopped.current) return;
@@ -183,64 +210,44 @@ export function MentorLesson({ bug, ageGroup = "9-11", onStartDebugging }: Mento
       onStart: () => setSpeaking(true),
       onEnd: (completed) => {
         setSpeaking(false);
-        if (!completed || stopped.current || paused) return;
+        if (!completed || stopped.current) return;
         if (i < dialogues.length - 1) {
           clearAdvanceTimer();
           advanceTimer.current = setTimeout(() => {
-            if (stopped.current || paused) return;
+            if (stopped.current) return;
             setIndex(i + 1);
           }, NATURAL_PAUSE_MS);
         }
       },
     });
-  }, [dialogues, voice, paused]);
+  }, [dialogues, voice]);
 
   useEffect(() => {
-    if (phase !== "lesson" || paused || muted || !current) return;
+    if (phase !== "lesson" || muted || !current) return;
     narrate(index);
     return clearAdvanceTimer;
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [index, phase, paused, muted]);
+  }, [index, phase, muted]);
 
-  // completion line
   useEffect(() => {
-    if (phase !== "done") return;
+    if (phase !== "done" || muted) return;
     voice.speak(completionLine(lesson?.topic ?? bug.concept), "celebrate", {
       onStart: () => setSpeaking(true),
       onEnd: () => setSpeaking(false),
     });
     return clearAdvanceTimer;
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [phase]);
+  }, [phase, muted]);
 
-  // teardown
   useEffect(() => {
     return () => {
       stopped.current = true;
       clearAdvanceTimer();
       voice.destroy();
     };
-    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [voice]);
 
   // -- controls -------------------------------------------------------------
-
-  const togglePause = () => {
-    if (paused) {
-      setPaused(false);
-      setSpeaking(false);
-    } else {
-      clearAdvanceTimer();
-      voice.stop();
-      setSpeaking(false);
-      setPaused(true);
-    }
-  };
-
-  const replay = () => {
-    clearAdvanceTimer();
-    narrate(index);
-  };
 
   const toggleMute = () => {
     const next = !muted;
@@ -248,8 +255,15 @@ export function MentorLesson({ bug, ageGroup = "9-11", onStartDebugging }: Mento
     voice.setMuted(next);
     if (next) {
       clearAdvanceTimer();
+      voice.stop();
       setSpeaking(false);
     }
+  };
+
+  const replay = () => {
+    clearAdvanceTimer();
+    setTypedChars(0);
+    if (!muted && phase === "lesson") narrate(index);
   };
 
   const finish = useCallback(() => {
@@ -270,130 +284,252 @@ export function MentorLesson({ bug, ageGroup = "9-11", onStartDebugging }: Mento
   };
 
   const advance = () => {
+    // First click while typing reveals the full line instantly
+    if (isTyping) {
+      setTypedChars(activeFullText.length);
+      return;
+    }
     clearAdvanceTimer();
+    voice.stop();
+    setSpeaking(false);
     if (isLast) {
-      if (phase !== "done") skip();
+      if (phase !== "done") setPhase("done");
       return;
     }
     setIndex(index + 1);
   };
 
-  // -- render -----------------------------------------------------------------
+  // Avatar animates its mouth while typing OR speaking aloud
+  const avatarAnimating = speaking || isTyping;
 
   return (
-    <section
-      className="card mentor-companion mx-auto flex w-full max-w-3xl flex-col overflow-hidden"
+    <motion.section
+      initial={{ opacity: 0, y: 18, scale: 0.98 }}
+      animate={{ opacity: 1, y: 0, scale: 1 }}
+      transition={{ duration: 0.45, ease: "easeOut" }}
+      className="mx-auto grid w-full max-w-4xl overflow-hidden rounded-[2rem] border-2 border-navy/10 bg-white shadow-[0_20px_50px_rgba(27,36,64,0.12)] sm:grid-cols-[240px_1fr]"
       aria-label="ILMU Mentor lesson"
       data-testid="mentor-lesson"
     >
-      {/* header */}
-      <div className="flex items-center gap-2 border-b border-navy/5 px-4 py-3">
-        <MentorAvatar size={36} emotion="neutral" gesture="idle" />
-        <div className="min-w-0 flex-1">
-          <p className="font-display text-sm font-bold text-navy">ILMU Mentor</p>
-          <p className="text-[11px] leading-tight text-navy/55">
-            {phase === "loading"
-              ? "Preparing your lesson…"
-              : lesson?.generatedBy === "retrieval_fallback"
-                ? "Knowledge base lesson"
-                : "Your coding tutor"}
-          </p>
-        </div>
-        <p className="rounded-full bg-lavender-light px-3 py-1 text-xs font-bold text-primary" data-testid="mentor-lesson-mission">
-          Mission {bug.mission.slice(1)} · {bug.title}
-        </p>
-      </div>
-
-      {/* character stage */}
-      <div className="relative flex justify-center bg-gradient-to-b from-lavender-light/70 to-white px-3 pt-3">
-        <MentorAvatar
-          emotion={phase === "done" ? "celebrate" : mood.face}
-          gesture={phase === "done" ? "cheer" : mood.gesture}
-          speaking={speaking}
-          size={200}
-        />
-        <div
-          className={`mentor-wave absolute bottom-2 right-3 flex items-end gap-[3.5px] ${speaking ? "active" : ""}`}
-          role="status"
-          aria-label={speaking ? "Mentor is speaking" : "Mentor is quiet"}
+      {/* Left: Playful Arcade Character Stage */}
+      <div className="relative flex flex-col items-center justify-center overflow-hidden bg-gradient-to-br from-[#1B1F47] via-[#282E6B] to-[#171A3D] px-5 py-6 text-white">
+        {/* Floating ambient sparkles */}
+        <motion.div
+          aria-hidden="true"
+          animate={{ y: [0, -8, 0], opacity: [0.55, 1, 0.55] }}
+          transition={{ repeat: Infinity, duration: 2.6, ease: "easeInOut" }}
+          className="pointer-events-none absolute left-5 top-5 text-[#FFC93C]"
         >
-          <span /><span /><span /><span /><span /><span /><span />
+          <Sparkles size={18} />
+        </motion.div>
+        <motion.div
+          aria-hidden="true"
+          animate={{ y: [0, 7, 0], opacity: [0.4, 0.9, 0.4] }}
+          transition={{ repeat: Infinity, duration: 3.1, delay: 0.6, ease: "easeInOut" }}
+          className="pointer-events-none absolute right-6 top-10 text-[#6EE7B7]"
+        >
+          <Sparkles size={14} />
+        </motion.div>
+
+        {/* Glowing stage floor */}
+        <motion.div
+          aria-hidden="true"
+          animate={avatarAnimating ? { scale: [1, 1.12, 1], opacity: [0.45, 0.75, 0.45] } : { scale: 1, opacity: 0.35 }}
+          transition={{ repeat: avatarAnimating ? Infinity : 0, duration: 1.2 }}
+          className="pointer-events-none absolute bottom-10 h-10 w-36 rounded-full bg-[#7C5CFF] blur-xl"
+        />
+
+        {/* Animated character pop */}
+        <motion.div
+          key={`${phase}-${index}`}
+          initial={{ scale: 0.92, y: 6 }}
+          animate={{ scale: 1, y: 0 }}
+          transition={{ type: "spring", stiffness: 280, damping: 18 }}
+          className="relative z-10"
+        >
+          <MentorAvatar
+            emotion={phase === "done" ? "celebrate" : mood.face}
+            gesture={phase === "done" ? "cheer" : mood.gesture}
+            speaking={avatarAnimating}
+            size={185}
+          />
+        </motion.div>
+
+        <div className="relative z-10 mt-1 flex items-center gap-2 rounded-full border border-white/15 bg-white/10 px-3 py-1 backdrop-blur">
+          <span className={`h-2 w-2 rounded-full ${avatarAnimating ? "animate-pulse bg-[#6EE7B7]" : "bg-[#FFC93C]"}`} />
+          <span className="font-display text-xs font-extrabold tracking-wide text-white">
+            ILMU Mentor
+          </span>
         </div>
       </div>
 
-      {/* dialogue */}
-      <div className="flex min-h-[8.5rem] flex-1 flex-col justify-between gap-3 px-5 py-4">
-        {phase === "loading" && (
-          <div className="flex items-center gap-2 text-sm text-navy/60" role="status">
-            <Loader2 className="h-4 w-4 animate-spin" aria-hidden />
-            Preparing today&apos;s lesson…
-          </div>
-        )}
-
-        {phase === "lesson" && current && (
-          <>
-            <p
-              key={`line-${index}-${current.id}`}
-              className="mentor-subtitle text-base leading-relaxed text-navy"
-              aria-live="polite"
-              data-testid="mentor-lesson-line"
-            >
-              {current.text}
-            </p>
-            <div className="flex items-center justify-between text-[11px] text-navy/50">
-              <span data-testid="mentor-lesson-topic">{lesson?.topic}</span>
-              <span className="tabular-nums" data-testid="mentor-lesson-progress">
-                {index + 1} / {dialogues.length}
-              </span>
-            </div>
-          </>
-        )}
-
-        {phase === "done" && (
-          <>
-            <p className="mentor-subtitle text-base font-semibold leading-relaxed text-navy" aria-live="polite">
-              {completionLine(lesson?.topic ?? bug.concept)}
-            </p>
-            <p className="rounded-2xl bg-success-light px-3 py-2 text-xs font-semibold text-success" data-testid="mentor-lesson-complete">
-              The mission is ready — find and fix the bug in your code.
-            </p>
-          </>
-        )}
-      </div>
-
-      {/* controls */}
-      <div className="flex flex-wrap items-center gap-2 border-t border-navy/5 px-4 py-3">
-        {phase === "lesson" && (
-          <>
-            <button type="button" className="btn-ghost px-3 py-2" onClick={togglePause} aria-label={paused ? "Resume narration" : "Pause narration"} title={paused ? "Resume" : "Pause"}>
-              {paused ? <Play className="h-4 w-4" aria-hidden /> : <Pause className="h-4 w-4" aria-hidden />}
-            </button>
-            <button type="button" className="btn-ghost px-3 py-2" onClick={replay} aria-label="Replay current dialogue" title="Replay">
-              <RotateCcw className="h-4 w-4" aria-hidden />
-            </button>
-            <button type="button" className="btn-ghost px-3 py-2" onClick={toggleMute} aria-label={muted ? "Unmute voice" : "Mute voice"} title={muted ? "Unmute" : "Mute"}>
-              {muted ? <VolumeX className="h-4 w-4" aria-hidden /> : <Volume2 className="h-4 w-4" aria-hidden />}
-            </button>
-            <button type="button" className="btn-ghost px-3 py-2" onClick={advance} aria-label="Next dialogue" title="Next (manual)">
-              <SkipForward className="h-4 w-4" aria-hidden />
-            </button>
-            <button type="button" className="btn-ghost ml-auto px-3 py-2 text-xs" onClick={skip} data-testid="mentor-lesson-skip">
-              Skip intro
-            </button>
-          </>
-        )}
-        {phase === "done" && (
-          <button
-            type="button"
-            className="btn-primary mx-auto px-5 py-2.5"
-            onClick={finish}
-            data-testid="mentor-lesson-start"
+      {/* Right: Game-Style Speech Bubble & Controls */}
+      <div className="flex flex-col justify-between gap-4 p-5 sm:p-6">
+        {/* Top mission badges */}
+        <div className="flex flex-wrap items-center justify-between gap-2">
+          <span
+            className="inline-flex items-center gap-1.5 rounded-full bg-lavender-light px-3.5 py-1 text-xs font-extrabold text-primary"
+            data-testid="mentor-lesson-mission"
           >
-            <ChevronDown className="h-4 w-4" aria-hidden />
-            Start debugging
-          </button>
-        )}
+            <Sparkles size={13} aria-hidden="true" />
+            Mission {bug.mission.slice(1)} · {bug.title}
+          </span>
+
+          <div className="flex items-center gap-1.5">
+            <button
+              type="button"
+              onClick={toggleMute}
+              className={`inline-flex items-center gap-1.5 rounded-full px-3 py-1 text-xs font-bold transition-colors ${
+                muted
+                  ? "bg-navy/5 text-navy/60 hover:bg-navy/10"
+                  : "bg-primary/15 text-primary"
+              }`}
+              aria-label={muted ? "Turn Mentor voice on" : "Mute Mentor voice"}
+              title={muted ? "Turn voice on" : "Mute voice"}
+            >
+              {muted ? <VolumeX className="h-3.5 w-3.5" aria-hidden /> : <Volume2 className="h-3.5 w-3.5" aria-hidden />}
+              {muted ? "Voice Off" : "Voice On"}
+            </button>
+            {phase === "lesson" && (
+              <button
+                type="button"
+                onClick={replay}
+                className="rounded-full bg-navy/5 p-1.5 text-navy/60 transition-colors hover:bg-navy/10 hover:text-navy"
+                aria-label="Replay dialogue"
+                title="Replay"
+              >
+                <RotateCcw className="h-3.5 w-3.5" aria-hidden />
+              </button>
+            )}
+          </div>
+        </div>
+
+        {/* Speech bubble box */}
+        <div
+          onClick={() => {
+            if (isTyping) setTypedChars(activeFullText.length);
+          }}
+          className="relative flex min-h-[9rem] cursor-pointer flex-col justify-between rounded-3xl border-2 border-primary/15 bg-gradient-to-br from-[#F7F5FF] to-white p-5 shadow-sm"
+        >
+          {/* Left-pointing comic tail on sm+ */}
+          <span
+            aria-hidden="true"
+            className="absolute -left-2.5 top-8 hidden h-4 w-4 rotate-45 border-b-2 border-l-2 border-primary/15 bg-[#F7F5FF] sm:block"
+          />
+
+          {phase === "loading" && (
+            <div className="flex items-center gap-2.5 text-sm font-semibold text-navy/60" role="status">
+              <Loader2 className="h-4 w-4 animate-spin text-primary" aria-hidden />
+              Powering up your quest briefing…
+            </div>
+          )}
+
+          <AnimatePresence mode="wait">
+            {phase === "lesson" && current && (
+              <motion.div
+                key={`line-${index}-${current.id}`}
+                initial={{ opacity: 0, x: 8 }}
+                animate={{ opacity: 1, x: 0 }}
+                exit={{ opacity: 0, x: -8 }}
+                transition={{ duration: 0.2 }}
+                className="space-y-3"
+              >
+                <p
+                  className="font-display text-base font-bold leading-relaxed text-navy sm:text-lg"
+                  aria-live="polite"
+                  data-testid="mentor-lesson-line"
+                >
+                  {activeFullText.slice(0, typedChars)}
+                  {isTyping && (
+                    <span className="ml-0.5 inline-block h-4 w-1.5 animate-pulse rounded-sm bg-primary align-middle" />
+                  )}
+                </p>
+              </motion.div>
+            )}
+
+            {phase === "done" && (
+              <motion.div
+                key="done-bubble"
+                initial={{ opacity: 0, scale: 0.96 }}
+                animate={{ opacity: 1, scale: 1 }}
+                className="space-y-2.5"
+              >
+                <p className="font-display text-base font-bold leading-relaxed text-navy sm:text-lg" aria-live="polite">
+                  {activeFullText.slice(0, typedChars)}
+                </p>
+                <p
+                  className="inline-flex items-center gap-1.5 rounded-2xl bg-success-light px-3.5 py-1.5 text-xs font-extrabold text-success"
+                  data-testid="mentor-lesson-complete"
+                >
+                  Mission unlocked — find and fix the bug in your code!
+                </p>
+              </motion.div>
+            )}
+          </AnimatePresence>
+
+          {/* Progress dots + topic */}
+          {phase !== "loading" && (
+            <div className="mt-4 flex items-center justify-between pt-2 text-xs font-bold text-navy/50">
+              <span className="rounded-full bg-white px-2.5 py-0.5 text-[11px] uppercase tracking-wider text-primary/80 shadow-xs" data-testid="mentor-lesson-topic">
+                {lesson?.topic}
+              </span>
+              <div className="flex items-center gap-1.5" data-testid="mentor-lesson-progress">
+                {dialogues.map((d, i) => (
+                  <span
+                    key={d.id}
+                    className={`h-2 rounded-full transition-all ${
+                      phase === "done" || i === index
+                        ? "w-5 bg-primary"
+                        : i < index
+                          ? "w-2 bg-primary/40"
+                          : "w-2 bg-navy/15"
+                    }`}
+                  />
+                ))}
+                <span className="ml-1 tabular-nums text-[11px]">
+                  {Math.min(index + 1, dialogues.length)}/{dialogues.length}
+                </span>
+              </div>
+            </div>
+          )}
+        </div>
+
+        {/* Bottom action bar */}
+        <div className="flex flex-wrap items-center justify-between gap-3">
+          {phase === "lesson" && (
+            <>
+              <button
+                type="button"
+                className="btn-ghost px-3.5 py-2 text-xs font-bold text-navy/60"
+                onClick={skip}
+                data-testid="mentor-lesson-skip"
+              >
+                Skip intro
+              </button>
+              <button
+                type="button"
+                className="btn-primary px-5 py-2.5 text-sm font-extrabold"
+                onClick={advance}
+              >
+                {isTyping ? "Show full text" : isLast ? "Ready to debug" : "Next"}
+                <ArrowRight className="h-4 w-4" aria-hidden />
+              </button>
+            </>
+          )}
+
+          {phase === "done" && (
+            <button
+              type="button"
+              className="btn-adventure ml-auto px-6 py-3 text-sm font-extrabold"
+              onClick={finish}
+              data-testid="mentor-lesson-start"
+            >
+              <Rocket className="h-4 w-4" aria-hidden />
+              Start Debugging!
+            </button>
+          )}
+        </div>
       </div>
-    </section>
+    </motion.section>
   );
 }
