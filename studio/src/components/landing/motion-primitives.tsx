@@ -68,7 +68,7 @@ export function ScrollStage({
   className,
   offsetY = 48,
   fromScale = 0.95,
-  fromOpacity = 0.25,
+  fromOpacity = 0.65,
   reducedMotion = false,
 }: {
   children: ReactNode;
@@ -81,7 +81,7 @@ export function ScrollStage({
   const ref = useRef<HTMLDivElement>(null);
   const { scrollYProgress } = useScroll({
     target: ref,
-    offset: ["start 94%", "start 46%"],
+    offset: ["start 98%", "start 74%"],
   });
   const smooth = useSpring(scrollYProgress, {
     stiffness: 115,

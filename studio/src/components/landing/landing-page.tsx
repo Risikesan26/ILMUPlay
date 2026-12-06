@@ -141,7 +141,7 @@ function HeroWorld({
     <section
       ref={heroRef}
       id="top"
-      className="relative flex min-h-[100svh] items-center justify-center overflow-hidden pt-20 pb-16"
+      className="relative flex min-h-[78svh] items-center justify-center overflow-hidden pt-24 pb-10 sm:min-h-[82svh] sm:pb-12"
       aria-label="ILMUplay game world"
     >
       <motion.div
@@ -265,7 +265,7 @@ function BrokenGame({ reducedMotion }: { reducedMotion: boolean }) {
     <section
       id="broken-game"
       aria-label="The broken game demo"
-      className="relative scroll-mt-20 overflow-hidden py-16 sm:py-22"
+      className="relative scroll-mt-20 overflow-hidden py-9 sm:py-11"
     >
       {/* Background */}
       <div
@@ -290,17 +290,17 @@ function BrokenGame({ reducedMotion }: { reducedMotion: boolean }) {
 
         {/* Interactive Stage + Code Editor */}
         <ScrollStage
-          offsetY={56}
-          fromScale={0.94}
+          offsetY={38}
+          fromScale={0.96}
           reducedMotion={reducedMotion}
-          className="mx-auto mt-8 max-w-3xl"
+          className="mx-auto mt-5 max-w-3xl"
         >
           <div
             className="relative overflow-hidden rounded-[2rem] border-2 border-white/15 bg-[#181B40] shadow-[0_28px_70px_rgba(0,0,0,0.55)]"
             data-testid="broken-game-stage"
           >
             {/* Playable Canvas Stage */}
-            <div className="relative h-72 sm:h-84">
+            <div className="relative h-64 sm:h-76">
               <BrokenGameScene
                 collected={phase === "bug-shown"}
                 collecting={collecting}
@@ -348,7 +348,7 @@ function BrokenGame({ reducedMotion }: { reducedMotion: boolean }) {
 
             {/* Mini Blocks / JavaScript Editor + Fix Button */}
             <div
-              className={`flex flex-col items-stretch gap-4 border-t border-white/10 bg-[#121533] p-5 sm:flex-row sm:items-center ${
+              className={`flex flex-col items-stretch gap-3 border-t border-white/10 bg-[#121533] p-3.5 sm:flex-row sm:items-center sm:p-4 ${
                 phase === "bug-shown" || phase === "scored"
                   ? "sm:justify-between"
                   : "sm:justify-center"
@@ -573,7 +573,7 @@ function QuestLoop({ reducedMotion }: { reducedMotion: boolean }) {
     <section
       id="loop"
       aria-label="How ILMUplay Studio works"
-      className="relative scroll-mt-20 overflow-hidden border-y border-white/[0.06] bg-[#191936] py-16 sm:py-24"
+      className="relative scroll-mt-20 overflow-hidden border-y border-white/[0.06] bg-[#191936] py-9 sm:py-12"
     >
       {/* Subtle ambient glow behind the hardware stage */}
       <div
@@ -582,10 +582,10 @@ function QuestLoop({ reducedMotion }: { reducedMotion: boolean }) {
       />
 
       <div className="relative mx-auto max-w-5xl px-4 sm:px-6">
-        <div className="grid gap-10 lg:grid-cols-12 lg:items-center lg:gap-10">
+        <div className="grid gap-7 lg:grid-cols-12 lg:items-center lg:gap-9">
           {/* Left column — minimalist editorial step rail */}
           <ScrollStage
-            offsetY={34}
+            offsetY={24}
             fromScale={0.98}
             reducedMotion={reducedMotion}
             className="lg:col-span-4"
@@ -597,7 +597,7 @@ function QuestLoop({ reducedMotion }: { reducedMotion: boolean }) {
             </h2>
 
             <div
-              className="mt-7 divide-y divide-white/10"
+              className="mt-5 divide-y divide-white/10"
               role="tablist"
               aria-label="Live debugging workflow"
             >
@@ -610,7 +610,7 @@ function QuestLoop({ reducedMotion }: { reducedMotion: boolean }) {
                     role="tab"
                     aria-selected={active}
                     onClick={() => selectStage(item.id)}
-                    className="group relative flex w-full cursor-pointer flex-col py-4 pl-5 text-left transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#FFC93C]/70"
+                    className="group relative flex w-full cursor-pointer flex-col py-3 pl-5 text-left transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#FFC93C]/70"
                   >
                     {/* Static subtle track */}
                     <span
@@ -650,8 +650,8 @@ function QuestLoop({ reducedMotion }: { reducedMotion: boolean }) {
 
           {/* Right column — bespoke interactive Hardware ↔ Studio tabletop */}
           <ScrollStage
-            offsetY={64}
-            fromScale={0.95}
+            offsetY={42}
+            fromScale={0.96}
             reducedMotion={reducedMotion}
             className="lg:col-span-8"
           >
@@ -1269,7 +1269,7 @@ function AdventurePortal({ reducedMotion }: { reducedMotion: boolean }) {
     <section
       id="adventure"
       aria-label="Debuggable game worlds"
-      className="relative scroll-mt-20 overflow-hidden py-16 sm:py-24"
+      className="relative scroll-mt-20 overflow-hidden py-9 sm:py-12"
     >
       {/* Base backdrop */}
       <div
@@ -1279,7 +1279,7 @@ function AdventurePortal({ reducedMotion }: { reducedMotion: boolean }) {
       {/* Dynamic world-tinted ambient glow */}
       <div
         aria-hidden="true"
-        className={`pointer-events-none absolute inset-x-0 top-1/2 mx-auto h-[380px] max-w-4xl -translate-y-1/2 rounded-full blur-3xl transition-all duration-700 ${activeTheme.glowBg}`}
+        className={`pointer-events-none absolute inset-x-0 top-1/2 mx-auto h-[340px] max-w-4xl -translate-y-1/2 rounded-full blur-3xl transition-all duration-700 ${activeTheme.glowBg}`}
       />
 
       <div className="relative mx-auto max-w-5xl px-4 sm:px-6">
@@ -1294,13 +1294,13 @@ function AdventurePortal({ reducedMotion }: { reducedMotion: boolean }) {
 
         {/* Kinetic Expanding Game Cartridge Shelf */}
         <ScrollStage
-          offsetY={56}
-          fromScale={0.95}
+          offsetY={38}
+          fromScale={0.96}
           reducedMotion={reducedMotion}
-          className="mt-7"
+          className="mt-5"
         >
           <div
-            className="flex flex-col gap-3 md:h-[420px] md:flex-row md:gap-3.5"
+            className="flex flex-col gap-3 md:h-[390px] md:flex-row md:gap-3.5"
             role="region"
             aria-label="Interactive game world cartridge shelf"
           >
@@ -1586,7 +1586,7 @@ function AdventurePortal({ reducedMotion }: { reducedMotion: boolean }) {
 
 function LandingFooter() {
   return (
-    <footer className="border-t border-white/10 bg-[#121533] py-7">
+    <footer className="border-t border-white/10 bg-[#121533] py-5">
       <div className="mx-auto flex max-w-5xl flex-col items-center justify-between gap-4 px-4 sm:flex-row sm:px-6">
         <div className="flex items-center gap-2.5">
           <Logo size={26} />
