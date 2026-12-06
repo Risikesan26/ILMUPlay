@@ -1,15 +1,14 @@
 "use client";
 
 import Link from "next/link";
-import { useState, useCallback } from "react";
-import { motion, useReducedMotion as useFramerReducedMotion } from "framer-motion";
+import { useState, useCallback, useEffect } from "react";
+import { AnimatePresence, motion, useReducedMotion as useFramerReducedMotion } from "framer-motion";
 import {
   Play,
   ArrowRight,
   Wrench,
   Sparkles,
   Coins,
-  Gamepad2,
   Bug,
   Code2,
   Puzzle,
@@ -17,9 +16,10 @@ import {
   ChevronDown,
 } from "lucide-react";
 import { Logo, WauHeroArt, GameArt } from "@/components/artwork";
+import { MentorAvatar } from "@/components/mentor-avatar";
 import { games, conceptLabels } from "@/lib/game-data";
 import { useReducedMotion, useIsMobile } from "./hooks";
-import { easeOutExpo, RiseIn, TiltCard } from "./motion-primitives";
+import { easeOutExpo, RiseIn } from "./motion-primitives";
 import HeroWorldArt from "./hero-world-art";
 import BrokenGameScene, { type DemoPhase } from "./broken-game-scene";
 
@@ -39,7 +39,7 @@ export default function LandingPage() {
       <main>
         <HeroWorld reducedMotion={reducedMotion} isMobile={isMobile} />
         <BrokenGame reducedMotion={reducedMotion} />
-        <QuestLoop />
+        <QuestLoop reducedMotion={reducedMotion} />
         <AdventurePortal reducedMotion={reducedMotion} />
       </main>
       <LandingFooter />
@@ -501,79 +501,661 @@ function BrokenGame({ reducedMotion }: { reducedMotion: boolean }) {
 }
 
 // ---------------------------------------------------------------------------
-// SECTION 3 — 3-Step Student Quest Loop
+// SECTION 3 — Live Two-Screen Hardware ↔ Studio Debugging Loop
 // ---------------------------------------------------------------------------
 
-const QUEST_STEPS = [
+type LoopStage = "play" | "inspect" | "patch";
+
+const LOOP_STAGES: {
+  id: LoopStage;
+  title: string;
+  desc: string;
+  barColor: string;
+}[] = [
   {
-    step: "01",
-    title: "Play",
-    desc: "Hit a live bug on ILMUplay Go.",
-    icon: Gamepad2,
-    accent: "from-[#2D6BFF] to-[#6D4AFF]",
-    badge: "bg-[#2D6BFF]/20 text-[#93C5FD]",
+    id: "play",
+    title: "Play on ILMUplay Go",
+    desc: "Hit a live bug on handheld or phone.",
+    barColor: "bg-[#F4711C]",
   },
   {
-    step: "02",
-    title: "Inspect",
-    desc: "ILMU Mentor highlights where & why.",
-    icon: Bug,
-    accent: "from-[#F4711C] to-[#FFC93C]",
-    badge: "bg-[#F4711C]/20 text-[#FFB86B]",
+    id: "inspect",
+    title: "Inspect with Mentor",
+    desc: "Spots the exact block and why it broke.",
+    barColor: "bg-[#FFC93C]",
   },
   {
-    step: "03",
-    title: "Patch",
-    desc: "Fix it live in Blocks or JS.",
-    icon: Puzzle,
-    accent: "from-[#2BBFA3] to-[#22A06B]",
-    badge: "bg-[#2BBFA3]/20 text-[#6EE7B7]",
+    id: "patch",
+    title: "Patch over Wi-Fi",
+    desc: "Edit in Blocks or JS — updates Go live.",
+    barColor: "bg-[#2BBFA3]",
   },
 ];
 
-function QuestLoop() {
+const STAGE_ORDER: LoopStage[] = ["play", "inspect", "patch"];
+
+function QuestLoop({ reducedMotion }: { reducedMotion: boolean }) {
+  const [stage, setStage] = useState<LoopStage>("play");
+  const [userLocked, setUserLocked] = useState(false);
+  const [mounted, setMounted] = useState(false);
+
+  useEffect(() => {
+    setMounted(true);
+  }, []);
+
+  // Gently walk through Play → Inspect → Patch until the user takes control.
+  useEffect(() => {
+    if (reducedMotion || userLocked) return;
+    const timer = window.setInterval(() => {
+      setStage((prev) => {
+        const idx = STAGE_ORDER.indexOf(prev);
+        return STAGE_ORDER[(idx + 1) % STAGE_ORDER.length];
+      });
+    }, 4200);
+    return () => window.clearInterval(timer);
+  }, [reducedMotion, userLocked]);
+
+  const selectStage = useCallback((next: LoopStage) => {
+    setUserLocked(true);
+    setStage(next);
+  }, []);
+
+  const isPlay = stage === "play";
+  const isInspect = stage === "inspect";
+  const isPatch = stage === "patch";
+
   return (
     <section
       aria-label="How ILMUplay Studio works"
-      className="relative bg-[#191936] py-14 sm:py-16"
+      className="relative overflow-hidden border-y border-white/[0.06] bg-[#191936] py-16 sm:py-24"
     >
-      <div className="mx-auto max-w-5xl px-4 sm:px-6">
-        <RiseIn className="text-center">
-          <h2 className="font-display text-2xl font-black text-white sm:text-3xl">
-            HOW IT <span className="text-[#FFC93C]">WORKS</span>
-          </h2>
-        </RiseIn>
+      {/* Subtle ambient glow behind the hardware stage */}
+      <div
+        aria-hidden="true"
+        className="pointer-events-none absolute right-[10%] top-1/2 h-72 w-72 -translate-y-1/2 rounded-full bg-[#6D4AFF]/10 blur-3xl"
+      />
 
-        <div className="mt-8 grid gap-4 sm:grid-cols-3">
-          {QUEST_STEPS.map((item, idx) => {
-            const Icon = item.icon;
-            return (
-              <RiseIn key={item.step} delay={idx * 0.08}>
-                <TiltCard className="h-full">
-                  <div className="flex h-full flex-col rounded-3xl border border-white/10 bg-[#222552]/85 p-5 shadow-[0_12px_28px_rgba(0,0,0,0.28)]">
-                    <div className="flex items-center justify-between">
-                      <div
-                        className={`flex h-11 w-11 items-center justify-center rounded-2xl bg-gradient-to-br ${item.accent} text-white shadow-md`}
-                      >
-                        <Icon size={20} aria-hidden="true" />
-                      </div>
+      <div className="relative mx-auto max-w-5xl px-4 sm:px-6">
+        <div className="grid gap-10 lg:grid-cols-12 lg:items-center lg:gap-10">
+          {/* Left column — minimalist editorial step rail */}
+          <RiseIn className="lg:col-span-4">
+            <h2 className="font-display text-3xl font-black leading-[1.06] tracking-tight text-white sm:text-4xl">
+              CONSOLE TO
+              <br />
+              <span className="text-[#FFC93C]">CODE. LIVE.</span>
+            </h2>
+
+            <div
+              className="mt-7 divide-y divide-white/10"
+              role="tablist"
+              aria-label="Live debugging workflow"
+            >
+              {LOOP_STAGES.map((item) => {
+                const active = stage === item.id;
+                return (
+                  <button
+                    key={item.id}
+                    type="button"
+                    role="tab"
+                    aria-selected={active}
+                    onClick={() => selectStage(item.id)}
+                    className="group relative flex w-full cursor-pointer flex-col py-4 pl-5 text-left transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#FFC93C]/70"
+                  >
+                    {/* Static subtle track */}
+                    <span
+                      aria-hidden="true"
+                      className="absolute bottom-3 left-0 top-3 w-[3px] rounded-full bg-white/10"
+                    />
+                    {/* Active sliding rail indicator */}
+                    {active && (
+                      <motion.span
+                        layoutId="loop-rail-indicator"
+                        transition={{ duration: 0.35, ease: easeOutExpo }}
+                        aria-hidden="true"
+                        className={`absolute bottom-3 left-0 top-3 w-[3px] rounded-full ${item.barColor}`}
+                      />
+                    )}
+                    <span
+                      className={`font-display text-base font-black transition-colors sm:text-lg ${
+                        active
+                          ? "text-white"
+                          : "text-white/45 group-hover:text-white/75"
+                      }`}
+                    >
+                      {item.title}
+                    </span>
+                    <span
+                      className={`mt-1 text-sm leading-snug transition-colors ${
+                        active ? "text-white/75" : "text-white/35"
+                      }`}
+                    >
+                      {item.desc}
+                    </span>
+                  </button>
+                );
+              })}
+            </div>
+          </RiseIn>
+
+          {/* Right column — bespoke interactive Hardware ↔ Studio tabletop */}
+          <RiseIn delay={0.08} className="lg:col-span-8">
+            <div
+              className="relative overflow-hidden rounded-[2rem] border border-white/12 bg-[#121533] p-5 shadow-[0_24px_60px_rgba(0,0,0,0.45)] sm:p-6"
+              style={{
+                backgroundImage:
+                  "radial-gradient(rgba(255,255,255,0.06) 1px, transparent 1px)",
+                backgroundSize: "20px 20px",
+              }}
+            >
+              {/* Minimal hardware telemetry header */}
+              <div className="flex flex-wrap items-center justify-between gap-2 border-b border-white/10 pb-3.5">
+                <div className="flex items-center gap-2 text-[11px] font-bold tracking-wide text-white/65">
+                  <span
+                    aria-hidden="true"
+                    className={`h-2 w-2 rounded-full transition-colors ${
+                      isPlay
+                        ? "bg-[#F4711C]"
+                        : isInspect
+                          ? "bg-[#FFC93C]"
+                          : "bg-[#2BBFA3]"
+                    }`}
+                  />
+                  <span>ILMUplay Go</span>
+                  <span className="text-white/30">↔</span>
+                  <span>Studio</span>
+                </div>
+
+                <span
+                  className={`rounded-md border px-2 py-0.5 font-mono text-[11px] font-bold tracking-wider transition-colors ${
+                    isPlay
+                      ? "border-[#F4711C]/35 bg-[#F4711C]/12 text-[#FFB86B]"
+                      : isInspect
+                        ? "border-[#FFC93C]/35 bg-[#FFC93C]/12 text-[#FFC93C]"
+                        : "border-[#2BBFA3]/40 bg-[#2BBFA3]/15 text-[#6EE7B7]"
+                  }`}
+                >
+                  ROOM 482·910
+                </span>
+              </div>
+
+              {/* Two-screen live stage */}
+              <div className="mt-5 grid grid-cols-1 items-center gap-4 sm:grid-cols-[184px_56px_1fr] sm:gap-1">
+                {/* 1. Miniature ILMUplay Go Pocket Handheld */}
+                <button
+                  type="button"
+                  onClick={() => selectStage("play")}
+                  aria-label="Inspect ILMUplay Go console"
+                  className={`mx-auto w-full max-w-[200px] cursor-pointer rounded-[1.5rem] border-2 bg-gradient-to-b from-[#232859] to-[#171B3F] p-3 text-left transition-all duration-300 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#FFC93C]/70 sm:max-w-none ${
+                    isPlay
+                      ? "border-[#F4711C]/75 shadow-[0_0_28px_rgba(244,113,28,0.22)]"
+                      : isPatch
+                        ? "border-[#2BBFA3]/75 shadow-[0_0_28px_rgba(43,191,163,0.24)]"
+                        : "border-white/12 opacity-85 hover:opacity-100"
+                  }`}
+                >
+                  {/* Top console detail: speaker dots + status LED */}
+                  <div className="mb-2 flex items-center justify-between px-1">
+                    <span className="font-display text-[8px] font-black uppercase tracking-[0.26em] text-white/35">
+                      ILMUplay Go
+                    </span>
+                    <span className="flex items-center gap-1">
+                      <span className="h-1 w-1 rounded-full bg-white/20" />
+                      <span className="h-1 w-1 rounded-full bg-white/20" />
                       <span
-                        className={`rounded-full px-2.5 py-0.5 font-display text-[11px] font-black ${item.badge}`}
+                        className={`h-1.5 w-1.5 rounded-full transition-colors ${
+                          isPlay
+                            ? "bg-[#F4711C]"
+                            : isPatch
+                              ? "bg-[#34D399]"
+                              : "bg-[#FFC93C]"
+                        }`}
+                      />
+                    </span>
+                  </div>
+
+                  {/* Embedded Mini LCD Screen */}
+                  <div className="overflow-hidden rounded-xl border border-white/12 bg-[#0B0E24]">
+                    <svg
+                      viewBox="0 0 156 84"
+                      className="block h-[84px] w-full"
+                      role="img"
+                      aria-label={
+                        isPatch
+                          ? "Wau kite catching a coin and adding 1 to score"
+                          : "Wau kite hitting a coin with score stuck at 0"
+                      }
+                    >
+                      {/* Sky backdrop + subtle stars */}
+                      <rect width="156" height="84" fill="#101538" />
+                      <circle cx="20" cy="15" r="1" fill="#FFFFFF" opacity="0.4" />
+                      <circle cx="62" cy="12" r="1.2" fill="#FFC93C" opacity="0.5" />
+                      <circle cx="132" cy="18" r="1" fill="#FFFFFF" opacity="0.35" />
+                      {/* Rolling ground */}
+                      <path
+                        d="M0 70 Q42 60 84 68 T156 64 V84 H0 Z"
+                        fill="#1E285E"
+                      />
+
+                      {/* Mini Wau kite */}
+                      <g transform={isPatch ? "translate(48 28)" : "translate(38 30)"}>
+                        <path d="M18 0 L34 11 L18 32 L2 11 Z" fill="#6D4AFF" />
+                        <path d="M18 0 L34 11 L18 17 L2 11 Z" fill="#F4711C" />
+                        <path
+                          d="M18 0 V32 M2 11 H34"
+                          stroke="#FFF7DF"
+                          strokeWidth="1.2"
+                          opacity="0.85"
+                        />
+                        <circle cx="18" cy="13" r="2" fill="#FFC93C" />
+                      </g>
+
+                      {/* Gold coin + status burst */}
+                      <g transform="translate(110 44)">
+                        {isPlay && (
+                          <circle
+                            cx="0"
+                            cy="0"
+                            r="13"
+                            fill="none"
+                            stroke="#FF6B6B"
+                            strokeWidth="1.5"
+                            strokeDasharray="3 3"
+                          />
+                        )}
+                        {isPatch && (
+                          <circle
+                            cx="0"
+                            cy="0"
+                            r="14"
+                            fill="none"
+                            stroke="#34D399"
+                            strokeWidth="1.8"
+                            opacity="0.9"
+                          />
+                        )}
+                        <circle cx="0" cy="0" r="8" fill="#FFC93C" />
+                        <circle cx="0" cy="0" r="4.5" fill="#FFE58F" />
+                      </g>
+
+                      {/* In-game micro badge */}
+                      {isPlay && (
+                        <g transform="translate(94 7)">
+                          <rect
+                            width="54"
+                            height="15"
+                            rx="7.5"
+                            fill="#E45858"
+                            fillOpacity="0.25"
+                            stroke="#FF7B7B"
+                            strokeWidth="1"
+                          />
+                          <text
+                            x="27"
+                            y="10.5"
+                            textAnchor="middle"
+                            fill="#FF9E9E"
+                            fontSize="8"
+                            fontWeight="800"
+                            fontFamily="monospace"
+                          >
+                            +0 BUG
+                          </text>
+                        </g>
+                      )}
+                      {isInspect && (
+                        <g transform="translate(96 7)">
+                          <rect
+                            width="52"
+                            height="15"
+                            rx="7.5"
+                            fill="#FFC93C"
+                            fillOpacity="0.16"
+                            stroke="#FFC93C"
+                            strokeOpacity="0.55"
+                            strokeWidth="1"
+                          />
+                          <text
+                            x="26"
+                            y="10.5"
+                            textAnchor="middle"
+                            fill="#FFC93C"
+                            fontSize="8"
+                            fontWeight="800"
+                            fontFamily="monospace"
+                          >
+                            PAUSED
+                          </text>
+                        </g>
+                      )}
+                      {isPatch && (
+                        <g transform="translate(94 7)">
+                          <rect
+                            width="54"
+                            height="15"
+                            rx="7.5"
+                            fill="#22A06B"
+                            fillOpacity="0.28"
+                            stroke="#34D399"
+                            strokeWidth="1"
+                          />
+                          <text
+                            x="27"
+                            y="10.5"
+                            textAnchor="middle"
+                            fill="#6EE7B7"
+                            fontSize="8"
+                            fontWeight="800"
+                            fontFamily="monospace"
+                          >
+                            +1 FIXED
+                          </text>
+                        </g>
+                      )}
+                    </svg>
+
+                    {/* LCD Score bar */}
+                    <div className="flex items-center justify-between border-t border-white/10 bg-[#080B1D] px-2.5 py-1 font-mono text-[10px] font-bold">
+                      <span className="text-white/45">SCORE</span>
+                      <span
+                        className={
+                          isPatch
+                            ? "text-[#34D399]"
+                            : isPlay
+                              ? "text-[#FF7B7B]"
+                              : "text-white/60"
+                        }
                       >
-                        {item.step}
+                        {isPatch ? "1" : "0"}
                       </span>
                     </div>
-                    <h3 className="mt-4 font-display text-lg font-black text-white">
-                      {item.title}
-                    </h3>
-                    <p className="mt-1 text-sm font-medium text-white/70">
-                      {item.desc}
-                    </p>
                   </div>
-                </TiltCard>
-              </RiseIn>
-            );
-          })}
+
+                  {/* Tactile Handheld Controls (D-pad + A/B) */}
+                  <div className="mt-3 flex items-center justify-between px-1.5">
+                    {/* Recessed D-pad */}
+                    <div
+                      aria-hidden="true"
+                      className="relative h-9 w-9"
+                    >
+                      <span className="absolute left-3 top-0 h-9 w-3 rounded-[3px] border border-white/10 bg-[#101433]" />
+                      <span className="absolute left-0 top-3 h-3 w-9 rounded-[3px] border border-white/10 bg-[#101433]" />
+                      <span className="absolute left-3.5 top-3.5 h-2 w-2 rounded-full bg-white/10" />
+                    </div>
+
+                    {/* Menu micro pills */}
+                    <div aria-hidden="true" className="flex gap-1.5 pt-3">
+                      <span className="h-1 w-3.5 -rotate-12 rounded-full bg-white/20" />
+                      <span className="h-1 w-3.5 -rotate-12 rounded-full bg-white/20" />
+                    </div>
+
+                    {/* Angled B / A tactile buttons */}
+                    <div aria-hidden="true" className="flex items-center gap-1.5">
+                      <span className="mt-2 flex h-4.5 w-4.5 items-center justify-center rounded-full bg-[#FFC93C] text-[8px] font-black text-[#15193D] shadow-[0_2px_0_#B47B00]">
+                        B
+                      </span>
+                      <span className="-mt-2 flex h-4.5 w-4.5 items-center justify-center rounded-full bg-[#F4711C] text-[8px] font-black text-white shadow-[0_2px_0_#A13E05]">
+                        A
+                      </span>
+                    </div>
+                  </div>
+                </button>
+
+                {/* 2. Wireless Signal Bridge */}
+                <div className="flex items-center justify-center" aria-hidden="true">
+                  {/* Desktop horizontal wireless link */}
+                  <div className="hidden w-full flex-col items-center gap-1.5 sm:flex">
+                    <div className="relative h-6 w-full">
+                      <svg
+                        viewBox="0 0 56 24"
+                        className="h-6 w-full overflow-visible"
+                      >
+                        <line
+                          x1="2"
+                          y1="12"
+                          x2="54"
+                          y2="12"
+                          stroke={
+                            isPatch
+                              ? "#2BBFA3"
+                              : isInspect
+                                ? "#FFC93C"
+                                : "#F4711C"
+                          }
+                          strokeOpacity="0.45"
+                          strokeWidth="2"
+                          strokeDasharray="4 4"
+                        />
+                        {!reducedMotion && (
+                          <motion.circle
+                            key={stage}
+                            cy="12"
+                            r="3.5"
+                            fill={
+                              isPatch
+                                ? "#34D399"
+                                : isInspect
+                                  ? "#FFC93C"
+                                  : "#FF9B71"
+                            }
+                            initial={{ cx: isPatch ? 50 : 6 }}
+                            animate={{
+                              cx: isPatch
+                                ? [50, 6]
+                                : isInspect
+                                  ? [12, 44, 12]
+                                  : [6, 50],
+                            }}
+                            transition={{
+                              repeat: Infinity,
+                              duration: isInspect ? 2.2 : 1.35,
+                              ease: "easeInOut",
+                            }}
+                          />
+                        )}
+                      </svg>
+                    </div>
+                    <span
+                      className={`font-mono text-[9px] font-bold uppercase tracking-widest ${
+                        isPatch
+                          ? "text-[#6EE7B7]"
+                          : isInspect
+                            ? "text-[#FFC93C]"
+                            : "text-[#FFB86B]"
+                      }`}
+                    >
+                      {isPlay ? "BUG →" : isInspect ? "SYNC" : "← LIVE"}
+                    </span>
+                  </div>
+
+                  {/* Mobile vertical connector */}
+                  <div className="flex items-center gap-2 sm:hidden">
+                    <span className="h-px w-8 bg-white/15" />
+                    <span
+                      className={`font-mono text-[10px] font-bold uppercase tracking-widest ${
+                        isPatch
+                          ? "text-[#6EE7B7]"
+                          : isInspect
+                            ? "text-[#FFC93C]"
+                            : "text-[#FFB86B]"
+                      }`}
+                    >
+                      {isPlay
+                        ? "Bug sent ↓"
+                        : isInspect
+                          ? "Synced ↕"
+                          : "Patch beamed ↑"}
+                    </span>
+                    <span className="h-px w-8 bg-white/15" />
+                  </div>
+                </div>
+
+                {/* 3. Miniature ILMUplay Studio Editor + Live Mentor */}
+                <div
+                  className={`overflow-hidden rounded-2xl border bg-[#191D42] transition-all duration-300 ${
+                    isInspect
+                      ? "border-[#FFC93C]/60 shadow-[0_0_28px_rgba(255,201,60,0.14)]"
+                      : isPatch
+                        ? "border-[#2BBFA3]/65 shadow-[0_0_28px_rgba(43,191,163,0.18)]"
+                        : "border-white/12"
+                  }`}
+                >
+                  {/* Clean Studio Header Bar */}
+                  <div className="flex items-center justify-between border-b border-white/10 bg-[#141838] px-3.5 py-2">
+                    <div className="flex items-center gap-2">
+                      <span
+                        aria-hidden="true"
+                        className="flex h-4.5 w-4.5 items-center justify-center rounded-md bg-[#6450D2] text-white"
+                      >
+                        <Puzzle size={10} />
+                      </span>
+                      <span className="font-mono text-[11px] font-bold text-white/80">
+                        mission-02
+                      </span>
+                      <span className="hidden text-[10px] font-semibold text-white/35 sm:inline">
+                        Blocks · JS
+                      </span>
+                    </div>
+
+                    <span
+                      className={`rounded-full px-2 py-0.5 text-[10px] font-extrabold uppercase tracking-wider ${
+                        isPatch
+                          ? "bg-[#22A06B]/25 text-[#6EE7B7]"
+                          : isInspect
+                            ? "bg-[#FFC93C]/20 text-[#FFC93C]"
+                            : "bg-[#E45858]/20 text-[#FF9E9E]"
+                      }`}
+                    >
+                      {isPatch ? "Patched" : isInspect ? "Spotlight" : "Bug #2"}
+                    </span>
+                  </div>
+
+                  {/* Blockly Workspace Preview */}
+                  <div className="p-3.5 sm:p-4">
+                    <div className="space-y-1.5">
+                      {/* Event hat block */}
+                      <div className="inline-flex items-center gap-1.5 rounded-t-xl rounded-br-xl border border-white/15 bg-[#236B93] px-3 py-1.5 font-display text-xs font-extrabold text-white shadow-sm">
+                        <Coins size={12} className="text-[#FFC93C]" aria-hidden="true" />
+                        when coin collected
+                      </div>
+
+                      {/* Action block with live interactive editable value pill */}
+                      <div className="flex flex-wrap items-center gap-2 pl-3">
+                        <div
+                          className={`inline-flex items-center gap-2 rounded-xl border-2 px-3 py-1.5 font-display text-xs font-extrabold text-white shadow-md transition-all sm:text-[13px] ${
+                            isInspect
+                              ? "border-[#FFC93C] bg-[#6450D2] shadow-[0_0_20px_rgba(255,201,60,0.32)]"
+                              : isPatch
+                                ? "border-[#34D399]/75 bg-[#1F6E5D]"
+                                : "border-white/20 bg-[#6450D2]"
+                          }`}
+                        >
+                          <span>change score by</span>
+                          <button
+                            type="button"
+                            onClick={() => selectStage(isPatch ? "play" : "patch")}
+                            aria-label={
+                              isPatch
+                                ? "Reset value to 0"
+                                : "Patch value from 0 to 1"
+                            }
+                            className={`inline-flex min-w-7 cursor-pointer items-center justify-center rounded-lg px-2 py-0.5 font-mono text-sm font-black transition-all ${
+                              isPatch
+                                ? "bg-[#34D399] text-[#09291E]"
+                                : isInspect
+                                  ? "bg-white text-[#BE123C] ring-2 ring-[#FFC93C]"
+                                  : "bg-[#FFE4E6] text-[#BE123C]"
+                            }`}
+                          >
+                            {isPatch ? "1" : "0"}
+                          </button>
+                        </div>
+
+                        {isInspect && (
+                          <span className="inline-flex items-center rounded-full bg-[#FFC93C] px-2.5 py-0.5 font-display text-[10px] font-black text-[#15193D] shadow-sm">
+                            ← Edit here
+                          </span>
+                        )}
+                      </div>
+                    </div>
+                  </div>
+
+                  {/* Fixed-height Mentor / Status Dock (zero layout jump) */}
+                  <div className="flex min-h-[78px] items-center border-t border-white/10 bg-[#141838]/90 px-3.5 py-2.5">
+                    <AnimatePresence mode="wait">
+                      {isPlay ? (
+                        <motion.div
+                          key="dock-play"
+                          initial={{ opacity: 0, y: 4 }}
+                          animate={{ opacity: 1, y: 0 }}
+                          exit={{ opacity: 0, y: -4 }}
+                          transition={{ duration: 0.2 }}
+                          className="flex w-full items-center justify-between gap-3"
+                        >
+                          <div className="min-w-0">
+                            <p className="text-xs font-extrabold text-white/90">
+                              Bug snapshot received
+                            </p>
+                            <p className="text-[11px] font-medium text-white/50">
+                              Paused on Go · Ready to inspect
+                            </p>
+                          </div>
+                          <button
+                            type="button"
+                            onClick={() => selectStage("inspect")}
+                            className="shrink-0 cursor-pointer rounded-full border border-[#FFC93C]/35 bg-[#FFC93C]/12 px-3 py-1 text-[11px] font-extrabold text-[#FFC93C] transition-colors hover:bg-[#FFC93C]/22"
+                          >
+                            Ask Mentor →
+                          </button>
+                        </motion.div>
+                      ) : (
+                        <motion.div
+                          key={isPatch ? "dock-patch" : "dock-inspect"}
+                          initial={{ opacity: 0, y: 4 }}
+                          animate={{ opacity: 1, y: 0 }}
+                          exit={{ opacity: 0, y: -4 }}
+                          transition={{ duration: 0.2 }}
+                          className="flex w-full items-center gap-3"
+                        >
+                          <div className="flex h-[52px] w-[46px] shrink-0 items-center justify-center overflow-hidden rounded-xl border border-white/12 bg-[#1D224D]">
+                            {mounted && (
+                              <MentorAvatar
+                                emotion={isPatch ? "celebrate" : "explaining"}
+                                gesture={isPatch ? "cheer" : "pointing"}
+                                size={44}
+                              />
+                            )}
+                          </div>
+                          <div className="min-w-0 flex-1">
+                            <p className="text-[10px] font-extrabold uppercase tracking-wider text-white/45">
+                              ILMU Mentor
+                            </p>
+                            <p
+                              className={`text-xs font-bold leading-snug ${
+                                isPatch ? "text-[#6EE7B7]" : "text-white/90"
+                              }`}
+                            >
+                              {isPatch
+                                ? "Beamed to Go! Coins now add +1."
+                                : "0 adds nothing — set it to 1."}
+                            </p>
+                          </div>
+                          {isInspect && (
+                            <button
+                              type="button"
+                              onClick={() => selectStage("patch")}
+                              className="shrink-0 cursor-pointer rounded-full bg-[#2BBFA3] px-3 py-1 text-[11px] font-black text-[#0B2320] transition-transform hover:scale-105"
+                            >
+                              Patch →
+                            </button>
+                          )}
+                        </motion.div>
+                      )}
+                    </AnimatePresence>
+                  </div>
+                </div>
+              </div>
+            </div>
+          </RiseIn>
         </div>
       </div>
     </section>
