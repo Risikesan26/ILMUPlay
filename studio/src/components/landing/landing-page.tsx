@@ -1,7 +1,7 @@
 "use client";
 
 import Link from "next/link";
-import { useState, useCallback, useEffect, useRef } from "react";
+import { useState, useCallback } from "react";
 import { motion, useReducedMotion as useFramerReducedMotion } from "framer-motion";
 import {
   Play,
@@ -15,8 +15,6 @@ import {
   Puzzle,
   Zap,
   ChevronDown,
-  Volume2,
-  VolumeX,
 } from "lucide-react";
 import { Logo, WauHeroArt, GameArt } from "@/components/artwork";
 import { games, conceptLabels } from "@/lib/game-data";
@@ -106,200 +104,6 @@ function LandingNav() {
 // SECTION 1 — Immersive Illustrated Hero World
 // ---------------------------------------------------------------------------
 
-const HERO_TYPED_LINES = [
-  "Play on Go, hit a bug, and patch the real code live.",
-  "Switch smoothly between visual Blocks and JavaScript.",
-  "ILMU Mentor spotlights where to change and explains why.",
-];
-
-/** Synthesizes a soft, tactile mechanical keyboard click via Web Audio API. */
-function playKeyClick(ctx: AudioContext | null) {
-  if (!ctx || ctx.state !== "running") return;
-  try {
-    const now = ctx.currentTime;
-    // Short filtered noise transient (keycap click)
-    const bufferSize = Math.floor(ctx.sampleRate * 0.012);
-    const buffer = ctx.createBuffer(1, bufferSize, ctx.sampleRate);
-    const data = buffer.getChannelData(0);
-    for (let i = 0; i < bufferSize; i += 1) {
-      data[i] = (Math.random() * 2 - 1) * Math.exp(-i / (bufferSize * 0.25));
-    }
-
-    const noise = ctx.createBufferSource();
-    noise.buffer = buffer;
-
-    const filter = ctx.createBiquadFilter();
-    filter.type = "bandpass";
-    filter.frequency.setValueAtTime(2200 + Math.random() * 900, now);
-    filter.Q.setValueAtTime(1.8, now);
-
-    const gain = ctx.createGain();
-    gain.gain.setValueAtTime(0.08, now);
-    gain.gain.exponentialRampToValueAtTime(0.001, now + 0.012);
-
-    noise.connect(filter);
-    filter.connect(gain);
-    gain.connect(ctx.destination);
-    noise.start(now);
-
-    // Subtle low tactile thock
-    const osc = ctx.createOscillator();
-    const oscGain = ctx.createGain();
-    osc.type = "triangle";
-    osc.frequency.setValueAtTime(165 + Math.random() * 25, now);
-    osc.frequency.exponentialRampToValueAtTime(65, now + 0.018);
-    oscGain.gain.setValueAtTime(0.045, now);
-    oscGain.gain.exponentialRampToValueAtTime(0.001, now + 0.018);
-    osc.connect(oscGain);
-    oscGain.connect(ctx.destination);
-    osc.start(now);
-    osc.stop(now + 0.02);
-  } catch {
-    // ignore audio synthesis errors
-  }
-}
-
-function HeroTypewriter({ reducedMotion }: { reducedMotion: boolean }) {
-  const [lineIndex, setLineIndex] = useState(0);
-  const [charCount, setCharCount] = useState(() =>
-    reducedMotion ? HERO_TYPED_LINES[0].length : 0,
-  );
-  const [phase, setPhase] = useState<"typing" | "holding" | "deleting">("typing");
-  const [soundOn, setSoundOn] = useState(true);
-  const audioCtxRef = useRef<AudioContext | null>(null);
-  const soundOnRef = useRef(soundOn);
-  soundOnRef.current = soundOn;
-
-  const ensureAudioUnlocked = useCallback(() => {
-    if (typeof window === "undefined") return;
-    try {
-      const AudioCtor =
-        window.AudioContext ||
-        (window as unknown as { webkitAudioContext?: typeof AudioContext }).webkitAudioContext;
-      if (!AudioCtor) return;
-      if (!audioCtxRef.current) {
-        audioCtxRef.current = new AudioCtor();
-      }
-      if (audioCtxRef.current.state === "suspended") {
-        void audioCtxRef.current.resume().catch(() => undefined);
-      }
-    } catch {
-      // AudioContext unavailable
-    }
-  }, []);
-
-  // Unlock Web Audio cleanly on first user interaction (browser autoplay policy)
-  useEffect(() => {
-    if (reducedMotion) return;
-    ensureAudioUnlocked();
-    const unlock = () => ensureAudioUnlocked();
-    window.addEventListener("pointerdown", unlock, { passive: true });
-    window.addEventListener("keydown", unlock, { passive: true });
-    return () => {
-      window.removeEventListener("pointerdown", unlock);
-      window.removeEventListener("keydown", unlock);
-      if (audioCtxRef.current) {
-        void audioCtxRef.current.close().catch(() => undefined);
-        audioCtxRef.current = null;
-      }
-    };
-  }, [ensureAudioUnlocked, reducedMotion]);
-
-  // Typing / holding / erasing loop with key click on each typed character
-  useEffect(() => {
-    if (reducedMotion) {
-      setCharCount(HERO_TYPED_LINES[0].length);
-      return;
-    }
-
-    const fullLine = HERO_TYPED_LINES[lineIndex];
-    let delay = 36;
-
-    if (phase === "typing") {
-      if (charCount >= fullLine.length) {
-        const holdTimer = window.setTimeout(() => setPhase("deleting"), 2600);
-        return () => window.clearTimeout(holdTimer);
-      }
-      delay = 32 + Math.floor(Math.random() * 18);
-      const t = window.setTimeout(() => {
-        const nextChar = fullLine[charCount];
-        if (soundOnRef.current && nextChar && nextChar !== " ") {
-          playKeyClick(audioCtxRef.current);
-        }
-        setCharCount((c) => c + 1);
-      }, delay);
-      return () => window.clearTimeout(t);
-    }
-
-    if (phase === "deleting") {
-      if (charCount <= 0) {
-        setLineIndex((i) => (i + 1) % HERO_TYPED_LINES.length);
-        setPhase("typing");
-        return;
-      }
-      const t = window.setTimeout(() => setCharCount((c) => c - 1), 16);
-      return () => window.clearTimeout(t);
-    }
-  }, [charCount, lineIndex, phase, reducedMotion]);
-
-  const currentText = reducedMotion
-    ? HERO_TYPED_LINES[0]
-    : HERO_TYPED_LINES[lineIndex].slice(0, charCount);
-
-  return (
-    <div className="mx-auto mt-3.5 flex max-w-xl items-center justify-center gap-2">
-      <div
-        onClick={() => {
-          ensureAudioUnlocked();
-          if (!reducedMotion) {
-            setSoundOn(true);
-            setCharCount(0);
-            setPhase("typing");
-          }
-        }}
-        title="Click to replay typing with sound"
-        className="inline-flex min-h-[3.25rem] cursor-pointer items-center gap-2 rounded-2xl border border-white/12 bg-[#111535]/70 px-4 py-2 font-mono text-xs font-semibold text-white/85 shadow-inner backdrop-blur sm:min-h-[2.75rem] sm:text-sm"
-      >
-        <span className="select-none font-black text-[#2BBFA3]" aria-hidden="true">
-          &gt;
-        </span>
-        <span className="text-left leading-snug">
-          {currentText}
-          {!reducedMotion && (
-            <span
-              aria-hidden="true"
-              className="ml-0.5 inline-block h-3.5 w-[2px] animate-pulse bg-[#FFC93C] align-middle"
-            />
-          )}
-        </span>
-      </div>
-
-      {!reducedMotion && (
-        <button
-          type="button"
-          onClick={() => {
-            ensureAudioUnlocked();
-            setSoundOn((prev) => {
-              const next = !prev;
-              if (next) playKeyClick(audioCtxRef.current);
-              return next;
-            });
-          }}
-          aria-label={soundOn ? "Mute typing click sound" : "Enable typing click sound"}
-          title={soundOn ? "Typing sound on" : "Typing sound off"}
-          className={`flex h-8 w-8 shrink-0 cursor-pointer items-center justify-center rounded-xl border transition-colors ${
-            soundOn
-              ? "border-[#2BBFA3]/40 bg-[#2BBFA3]/15 text-[#6EE7B7] hover:bg-[#2BBFA3]/25"
-              : "border-white/15 bg-white/5 text-white/45 hover:bg-white/10 hover:text-white/75"
-          }`}
-        >
-          {soundOn ? <Volume2 size={14} aria-hidden="true" /> : <VolumeX size={14} aria-hidden="true" />}
-        </button>
-      )}
-    </div>
-  );
-}
-
 function HeroWorld({
   reducedMotion,
   isMobile,
@@ -350,20 +154,13 @@ function HeroWorld({
           initial={{ opacity: 0, y: 20 }}
           animate={{ opacity: 1, y: 0 }}
           transition={{ duration: 0.75, delay: 0.35, ease: easeOutExpo }}
-          className="mx-auto mt-5 max-w-lg text-base font-semibold text-white/90 sm:text-lg"
+          className="mx-auto mt-5 max-w-md text-base font-semibold text-white/85 sm:text-lg"
         >
-          Turn broken game rules into hands-on coding missions in{" "}
+          Patch live game bugs in{" "}
           <span className="font-extrabold text-[#7DD3FC]">Blocks</span> or{" "}
-          <span className="font-extrabold text-[#FFC93C]">JavaScript</span>.
+          <span className="font-extrabold text-[#FFC93C]">JavaScript</span> with
+          ILMU Mentor.
         </motion.p>
-
-        <motion.div
-          initial={{ opacity: 0, y: 14 }}
-          animate={{ opacity: 1, y: 0 }}
-          transition={{ duration: 0.65, delay: 0.45, ease: easeOutExpo }}
-        >
-          <HeroTypewriter reducedMotion={reducedMotion} />
-        </motion.div>
 
         <motion.div
           initial={{ opacity: 0, scale: 0.94 }}
