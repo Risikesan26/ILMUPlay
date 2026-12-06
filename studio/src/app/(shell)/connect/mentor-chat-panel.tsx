@@ -118,13 +118,6 @@ function reactionOf(reply: { emotion?: string; animation?: string; speakingStyle
   };
 }
 
-function labelForEngine(generatedBy?: string): string {
-  if (generatedBy?.startsWith("rag+llm") || generatedBy?.startsWith("llm") || generatedBy === "llm") {
-    return "RAG AI";
-  }
-  return "RAG Mentor";
-}
-
 export function MentorChatPanel({
   bug,
   code,
@@ -144,7 +137,6 @@ export function MentorChatPanel({
   const [speaking, setSpeaking] = useState(false);
   const [hintCount, setHintCount] = useState(0);
   const [error, setError] = useState<string | null>(null);
-  const [engineLabel, setEngineLabel] = useState<string>("RAG Mentor");
   const [reaction, setReaction] = useState<{
     emotion: MentorEmotion;
     gesture: MentorGesture;
@@ -237,9 +229,6 @@ export function MentorChatPanel({
         const reply = (await response.json()) as ChatReply;
         const react = reactionOf(reply);
         setReaction(react);
-        if (reply.generatedBy) {
-          setEngineLabel(labelForEngine(reply.generatedBy));
-        }
         const highlights = Array.isArray(reply.highlightBlockIds) ? reply.highlightBlockIds : [];
         if (highlights.length > 0) {
           onSpotlightBlocks?.(highlights);
@@ -311,9 +300,6 @@ export function MentorChatPanel({
         if (!reply?.message) return;
         const react = reactionOf(reply);
         setReaction(react);
-        if (reply.generatedBy) {
-          setEngineLabel(labelForEngine(reply.generatedBy));
-        }
         const highlights = Array.isArray(reply.highlightBlockIds) ? reply.highlightBlockIds : [];
         if (attemptEvent === "failed" && highlights.length > 0) {
           onSpotlightBlocks?.(highlights);
@@ -370,9 +356,6 @@ export function MentorChatPanel({
         style: "calm" as SpeakingStyle,
       };
       setReaction(react);
-      if (reply.generatedBy) {
-        setEngineLabel(labelForEngine(reply.generatedBy));
-      }
       const highlights = Array.isArray(reply.highlightBlockIds) ? reply.highlightBlockIds : [];
       if (highlights.length > 0) {
         onSpotlightBlocks?.(highlights);
@@ -454,7 +437,7 @@ export function MentorChatPanel({
                     : "bg-turquoise"
               }`}
             />
-            {thinking ? "Thinking…" : speaking ? "Speaking…" : engineLabel}
+            {thinking ? "Thinking…" : speaking ? "Speaking…" : "Online"}
           </p>
         </div>
         <button
