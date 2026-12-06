@@ -408,12 +408,12 @@ export function MentorChatPanel({
       initial={{ opacity: 0, y: 10 }}
       animate={{ opacity: 1, y: 0 }}
       transition={{ duration: 0.25 }}
-      className="flex h-[548px] flex-col overflow-hidden rounded-3xl border border-navy/10 bg-white shadow-[0_10px_28px_rgba(27,36,64,0.07)] sm:h-[578px]"
+      className="flex max-h-[520px] flex-col overflow-hidden rounded-3xl border border-navy/10 bg-white shadow-[0_10px_28px_rgba(27,36,64,0.07)] lg:sticky lg:top-4"
       aria-label="ILMU Mentor chat"
       data-testid="mentor-chat-panel"
     >
       {/* Clean Minimal Header */}
-      <div className="flex items-center gap-2.5 bg-[#1B1F47] px-4 py-2.5 text-white">
+      <div className="flex items-center gap-2.5 bg-[#1B1F47] px-3.5 py-2.5 text-white">
         <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-white/10">
           <MentorAvatar
             size={36}
@@ -464,15 +464,15 @@ export function MentorChatPanel({
         </button>
       </div>
 
-      {/* Messages */}
+      {/* Messages — hugs content naturally and scrolls once chat grows */}
       <div
         ref={listRef}
-        className="flex-1 space-y-2.5 overflow-y-auto bg-[#FAF9FF] p-3.5"
+        className="min-h-0 flex-1 space-y-2.5 overflow-y-auto bg-[#FAF9FF] p-3"
         data-testid="mentor-chat-messages"
       >
         {bubbles.length === 0 && (
           <p
-            className="rounded-2xl bg-white px-3.5 py-3 text-sm font-medium leading-relaxed text-navy/80 ring-1 ring-navy/5"
+            className="rounded-2xl bg-white px-3.5 py-2.5 text-sm font-medium leading-relaxed text-navy/80 ring-1 ring-navy/5"
             data-testid="mentor-chat-greeting"
           >
             Need help? Tap <strong className="text-tangerine-deep">Where to change &amp; why</strong>{" "}
@@ -515,57 +515,58 @@ export function MentorChatPanel({
         )}
       </div>
 
-      {/* Just 2 Clean Quick Actions */}
-      <div className="flex items-center gap-2 border-t border-navy/5 bg-white px-3.5 py-2.5">
-        <button
-          type="button"
-          className="inline-flex flex-1 cursor-pointer items-center justify-center gap-1.5 rounded-full bg-tangerine px-3 py-1.5 text-xs font-extrabold text-white shadow-xs transition-all hover:brightness-105 disabled:opacity-50"
-          disabled={thinking}
-          onClick={() => void send("Where should I change and why?", "quick")}
-          data-testid="mentor-quick-where-why"
-        >
-          <Compass className="h-3.5 w-3.5" aria-hidden />
-          Where to change &amp; why
-        </button>
-        <button
-          type="button"
-          className="inline-flex cursor-pointer items-center gap-1 rounded-full bg-lavender-light px-3 py-1.5 text-xs font-extrabold text-primary transition-colors hover:bg-primary/15 disabled:opacity-50"
-          disabled={thinking}
-          onClick={() => void requestHint()}
-          data-testid="mentor-chat-hint"
-        >
-          <Lightbulb className="h-3.5 w-3.5" aria-hidden />
-          Hint
-        </button>
-      </div>
+      {/* Unified Compact Controls + Input */}
+      <div className="space-y-2 border-t border-navy/5 bg-white p-3">
+        <div className="flex items-center gap-2">
+          <button
+            type="button"
+            className="inline-flex flex-1 cursor-pointer items-center justify-center gap-1.5 rounded-full bg-tangerine px-3 py-1.5 text-xs font-extrabold text-white shadow-xs transition-all hover:brightness-105 disabled:opacity-50"
+            disabled={thinking}
+            onClick={() => void send("Where should I change and why?", "quick")}
+            data-testid="mentor-quick-where-why"
+          >
+            <Compass className="h-3.5 w-3.5" aria-hidden />
+            Where to change &amp; why
+          </button>
+          <button
+            type="button"
+            className="inline-flex cursor-pointer items-center gap-1 rounded-full bg-lavender-light px-3 py-1.5 text-xs font-extrabold text-primary transition-colors hover:bg-primary/15 disabled:opacity-50"
+            disabled={thinking}
+            onClick={() => void requestHint()}
+            data-testid="mentor-chat-hint"
+          >
+            <Lightbulb className="h-3.5 w-3.5" aria-hidden />
+            Hint
+          </button>
+        </div>
 
-      {/* Input */}
-      <form
-        className="flex items-center gap-2 border-t border-navy/5 bg-white p-3"
-        onSubmit={(event) => {
-          event.preventDefault();
-          void send(question);
-        }}
-      >
-        <input
-          className="input !rounded-xl !py-2 !text-sm"
-          value={question}
-          onChange={(event) => setQuestion(event.target.value)}
-          placeholder="Ask anything…"
-          aria-label="Ask ILMU Mentor a question"
-          maxLength={800}
-          disabled={thinking}
-          data-testid="mentor-chat-input"
-        />
-        <button
-          type="submit"
-          className="btn-primary !rounded-xl !px-3.5 !py-2.5"
-          disabled={thinking || !question.trim()}
-          aria-label="Send question"
+        <form
+          className="flex items-center gap-2"
+          onSubmit={(event) => {
+            event.preventDefault();
+            void send(question);
+          }}
         >
-          {thinking ? <Loader2 className="h-4 w-4 animate-spin" aria-hidden /> : <Send className="h-4 w-4" aria-hidden />}
-        </button>
-      </form>
+          <input
+            className="input !rounded-xl !py-2 !text-sm"
+            value={question}
+            onChange={(event) => setQuestion(event.target.value)}
+            placeholder="Ask anything…"
+            aria-label="Ask ILMU Mentor a question"
+            maxLength={800}
+            disabled={thinking}
+            data-testid="mentor-chat-input"
+          />
+          <button
+            type="submit"
+            className="btn-primary !rounded-xl !px-3.5 !py-2.5"
+            disabled={thinking || !question.trim()}
+            aria-label="Send question"
+          >
+            {thinking ? <Loader2 className="h-4 w-4 animate-spin" aria-hidden /> : <Send className="h-4 w-4" aria-hidden />}
+          </button>
+        </form>
+      </div>
     </motion.aside>
   );
 }
