@@ -2,6 +2,7 @@
 
 from pathlib import Path
 
+from pydantic import AliasChoices, Field
 from pydantic_settings import BaseSettings, SettingsConfigDict
 
 BASE_DIR = Path(__file__).resolve().parents[1]
@@ -22,12 +23,21 @@ class Settings(BaseSettings):
     app_version: str = "0.1.0"
 
     # --- LLM ---------------------------------------------------------------
-    # Any OpenAI-compatible endpoint (OpenAI, Azure-compatible gateways,
-    # LM Studio, Ollama with an OpenAI adapter, etc.).
+    # Default: ILMU OpenAI-compatible gateway (https://api.ilmu.ai/v1 · ilmu-glm-5.3).
+    # Also works with any OpenAI-compatible or Anthropic-compatible endpoint.
     llm_provider: str = "openai"          # openai | anthropic
-    llm_api_key: str = ""                 # required for real AI responses
-    llm_base_url: str = "https://api.openai.com/v1"
-    llm_model: str = "gpt-4o-mini"
+    llm_api_key: str = Field(
+        default="",
+        validation_alias=AliasChoices("ILMU_API_KEY", "LLM_API_KEY"),
+    )
+    llm_base_url: str = Field(
+        default="https://api.ilmu.ai/v1",
+        validation_alias=AliasChoices("LLM_BASE_URL", "ILMU_API_BASE_URL"),
+    )
+    llm_model: str = Field(
+        default="ilmu-glm-5.3",
+        validation_alias=AliasChoices("LLM_MODEL", "ILMU_MODEL"),
+    )
     llm_temperature: float = 0.4
     llm_timeout_seconds: float = 45.0
 

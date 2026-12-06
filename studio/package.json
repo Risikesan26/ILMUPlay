@@ -7,8 +7,8 @@
     "build": "next build",
     "start": "next start",
     "lint": "eslint",
-    "predev": "node scripts/prepare-blockly.mjs",
-    "prebuild": "node scripts/prepare-blockly.mjs"
+    "predev": "node scripts/prepare-blockly.mjs && node scripts/build-rag-kb.mjs",
+    "prebuild": "node scripts/prepare-blockly.mjs && node scripts/build-rag-kb.mjs"
   },
   "dependencies": {
     "@monaco-editor/react": "^4.7.0",

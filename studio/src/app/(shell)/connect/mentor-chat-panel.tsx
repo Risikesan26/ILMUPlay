@@ -1,27 +1,21 @@
 "use client";
 
 /**
- * mentor-chat-panel.tsx — the conversational ILMU Mentor inside the mission
- * workbench's right column.
+ * mentor-chat-panel.tsx — Minimal, calm RAG-powered ILMU Mentor panel.
  *
- * Compact chat panel: animated avatar on top (expression/gesture driven by
- * the backend's per-reply emotion and animation), bubbles below, quick
- * question chips ("Where should I change & why?", etc.), a hint action, and
- * mute/replay. Replies carry live `highlightBlockIds` that visually spotlight
- * the exact target block(s) in the Block Coding workspace.
+ * One clear place for explanations ("Where to change & why" + "Hint" + free
+ * chat), paired with automatic visual highlighting on the left Block Coding
+ * workspace so there is zero duplicated text.
  */
 
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { motion } from "framer-motion";
 import {
-  ChevronDown,
-  ChevronUp,
   Compass,
   Lightbulb,
   Loader2,
   RotateCcw,
   Send,
-  Sparkles,
   Volume2,
   VolumeX,
 } from "lucide-react";
@@ -36,13 +30,9 @@ export interface MentorChatPanelProps {
   attempts: number;
   editorMode?: "blocks" | "text";
   ageGroup?: "9-11" | "12-15";
-  /** Pairing session token — keys the mentor's session-scoped hint context. */
   sessionKey?: string;
-  /** Outcome of the latest Run Code submission, for adaptive hints. */
   attemptEvent?: "failed" | "solved" | null;
-  /** Incrementing trigger fired when the student clicks "Mentor: Show Where & Why" in Code Lab. */
   guideTrigger?: number;
-  /** Callback to visually spotlight target block(s) in the Block Coding workspace. */
   onSpotlightBlocks?: (blockIds: string[]) => void;
 }
 
@@ -62,7 +52,6 @@ interface Bubble {
   text: string;
   reaction?: { emotion: MentorEmotion; gesture: MentorGesture; style: SpeakingStyle };
   hintLevel?: number;
-  highlightBlockIds?: string[];
 }
 
 const ANIMATION_TO_GESTURE: Record<string, MentorGesture> = {
@@ -129,21 +118,12 @@ function reactionOf(reply: { emotion?: string; animation?: string; speakingStyle
   };
 }
 
-function labelForEngine(generatedBy?: string, healthMode?: string): string {
-  if (generatedBy?.startsWith("llm") || generatedBy === "llm" || healthMode === "rag_llm" || healthMode === "direct_llm") {
-    return "Live AI";
+function labelForEngine(generatedBy?: string): string {
+  if (generatedBy?.startsWith("rag+llm") || generatedBy?.startsWith("llm") || generatedBy === "llm") {
+    return "RAG AI";
   }
-  if (generatedBy === "retrieval_fallback" || healthMode === "rag_retrieval") {
-    return "RAG Guide";
-  }
-  return "Smart Guide";
+  return "RAG Mentor";
 }
-
-const QUICK_QUESTIONS = [
-  { text: "Where should I change & why?", featured: true },
-  { text: "Why is this not working?", featured: false },
-  { text: "Can you explain more?", featured: false },
-];
 
 export function MentorChatPanel({
   bug,
@@ -162,10 +142,9 @@ export function MentorChatPanel({
   const [thinking, setThinking] = useState(false);
   const [muted, setMuted] = useState(false);
   const [speaking, setSpeaking] = useState(false);
-  const [collapsed, setCollapsed] = useState(false);
   const [hintCount, setHintCount] = useState(0);
   const [error, setError] = useState<string | null>(null);
-  const [engineLabel, setEngineLabel] = useState<string>("Smart Guide");
+  const [engineLabel, setEngineLabel] = useState<string>("RAG Mentor");
   const [reaction, setReaction] = useState<{
     emotion: MentorEmotion;
     gesture: MentorGesture;
@@ -186,23 +165,6 @@ export function MentorChatPanel({
     return () => voice.destroy();
   }, [voice]);
 
-  // Check Mentor engine status once on mount so the header badge reflects live state
-  useEffect(() => {
-    let active = true;
-    void fetch("/api/go-mentor/health")
-      .then((res) => (res.ok ? res.json() : null))
-      .then((data: { mode?: string } | null) => {
-        if (active && data?.mode) {
-          setEngineLabel(labelForEngine(undefined, data.mode));
-        }
-      })
-      .catch(() => undefined);
-    return () => {
-      active = false;
-    };
-  }, []);
-
-  // Reset conversation when moving to a new bug
   useEffect(() => {
     setBubbles([]);
     setHintCount(0);
@@ -210,7 +172,6 @@ export function MentorChatPanel({
     historyRef.current = [];
   }, [bug.id]);
 
-  // Keep latest messages scrolled into view
   useEffect(() => {
     listRef.current?.scrollTo({ top: listRef.current.scrollHeight, behavior: "smooth" });
   }, [bubbles, thinking]);
@@ -241,7 +202,6 @@ export function MentorChatPanel({
     async (questionText: string, via: "chat" | "quick" | "guide" = "chat") => {
       const text = questionText.trim();
       if (!text || thinking) return;
-      setCollapsed(false);
       setThinking(true);
       setError(null);
       if (via === "chat") setQuestion("");
@@ -286,13 +246,7 @@ export function MentorChatPanel({
         }
         setBubbles((prev) => [
           ...prev,
-          {
-            id: `m-${Date.now()}`,
-            role: "mentor",
-            text: reply.message,
-            reaction: react,
-            highlightBlockIds: highlights.length > 0 ? highlights : undefined,
-          },
+          { id: `m-${Date.now()}`, role: "mentor", text: reply.message, reaction: react },
         ]);
         pushHistory("mentor", reply.message);
         speakReply(reply.message, react);
@@ -306,7 +260,7 @@ export function MentorChatPanel({
     [ageGroup, attempts, bug, code, editorMode, hintCount, onSpotlightBlocks, sessionKey, speakReply, thinking, voice],
   );
 
-  // Triggered when the student clicks "Mentor: Show Where & Why" in the Block/JS Code Lab
+  // Triggered when the student clicks "Show Where & Why" in Code Lab header
   const lastGuideTrigger = useRef(guideTrigger);
   useEffect(() => {
     if (guideTrigger <= lastGuideTrigger.current) return;
@@ -314,8 +268,7 @@ export function MentorChatPanel({
     void send("Where should I change and why?", "guide");
   }, [guideTrigger, send]);
 
-  // Relay Run Code outcomes so ILMU Mentor reacts live: on a failed attempt,
-  // proactively show where & why to adjust and spotlight the remaining buggy block(s).
+  // React cleanly when a submission fails or passes
   const lastRelayed = useRef<string | null>(null);
   useEffect(() => {
     if (!attemptEvent) return;
@@ -367,13 +320,7 @@ export function MentorChatPanel({
         }
         setBubbles((prev) => [
           ...prev,
-          {
-            id: `evt-${Date.now()}`,
-            role: "mentor",
-            text: reply.message,
-            reaction: react,
-            highlightBlockIds: attemptEvent === "failed" && highlights.length > 0 ? highlights : undefined,
-          },
+          { id: `evt-${Date.now()}`, role: "mentor", text: reply.message, reaction: react },
         ]);
         pushHistory("mentor", reply.message);
         speakReply(reply.message, react);
@@ -438,7 +385,6 @@ export function MentorChatPanel({
           text: reply.message,
           reaction: react,
           hintLevel: reply.hintLevel,
-          highlightBlockIds: highlights.length > 0 ? highlights : undefined,
         },
       ]);
       pushHistory("mentor", reply.message);
@@ -467,73 +413,40 @@ export function MentorChatPanel({
         style: lastMentor.reaction.style,
       });
     } else {
-      speakReply(
-        "Hey there! I'm ILMU Mentor, your coding buddy. Not sure which block to adjust? Tap Where should I change and why, and I'll light it up for you!",
-        { emotion: "happy", style: "warm" },
-      );
+      speakReply("Need help? Tap Where to change and why, or ask me any coding question!", {
+        emotion: "happy",
+        style: "warm",
+      });
     }
   };
 
-  // -- collapsed state -----------------------------------------------------------
-
-  if (collapsed) {
-    return (
-      <button
-        type="button"
-        onClick={() => setCollapsed(false)}
-        className="card mentor-companion flex w-full items-center gap-3 px-4 py-3 text-left"
-        aria-label="Reopen ILMU Mentor chat"
-        data-testid="mentor-chat-collapsed"
-      >
-        <MentorAvatar size={38} emotion={reaction.emotion} gesture="idle" />
-        <div className="min-w-0 flex-1">
-          <p className="font-display text-sm font-bold text-navy">ILMU Mentor</p>
-          <p className="truncate text-xs text-navy/60">
-            {bubbles.length > 0
-              ? bubbles[bubbles.length - 1].text
-              : "Tap to ask where to adjust the blocks & why"}
-          </p>
-        </div>
-        <ChevronUp className="h-4 w-4 shrink-0 text-navy/40" aria-hidden />
-      </button>
-    );
-  }
-
-  // -- expanded panel ---------------------------------------------------------------
-
   return (
     <motion.aside
-      initial={{ opacity: 0, y: 14 }}
+      initial={{ opacity: 0, y: 10 }}
       animate={{ opacity: 1, y: 0 }}
-      transition={{ duration: 0.35, delay: 0.1 }}
-      className="flex max-h-[640px] flex-col overflow-hidden rounded-[1.75rem] border-2 border-navy/10 bg-white shadow-[0_14px_34px_rgba(27,36,64,0.08)]"
+      transition={{ duration: 0.25 }}
+      className="flex h-[548px] flex-col overflow-hidden rounded-3xl border border-navy/10 bg-white shadow-[0_10px_28px_rgba(27,36,64,0.07)] sm:h-[578px]"
       aria-label="ILMU Mentor chat"
       data-testid="mentor-chat-panel"
     >
-      {/* Arcade Character Header */}
-      <div className="relative flex items-center gap-3 overflow-hidden bg-gradient-to-r from-[#1B1F47] via-[#282E6B] to-[#1B1F47] px-4 py-3 text-white">
-        <div className="relative flex h-12 w-12 shrink-0 items-center justify-center rounded-2xl border border-white/15 bg-white/10">
+      {/* Clean Minimal Header */}
+      <div className="flex items-center gap-2.5 bg-[#1B1F47] px-4 py-2.5 text-white">
+        <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-white/10">
           <MentorAvatar
-            size={42}
+            size={36}
             emotion={reaction.emotion}
             gesture={reaction.gesture}
             speaking={speaking}
           />
         </div>
         <div className="min-w-0 flex-1">
-          <p className="flex flex-wrap items-center gap-1.5 font-display text-sm font-black text-white">
-            ILMU Mentor
-            <Sparkles size={12} className="text-[#FFC93C]" aria-hidden="true" />
+          <p className="font-display text-sm font-black leading-tight text-white">ILMU Mentor</p>
+          <p
+            data-testid="mentor-engine-badge"
+            className="mt-0.5 flex items-center gap-1.5 text-[11px] font-semibold text-white/70"
+          >
             <span
-              data-testid="mentor-engine-badge"
-              className="rounded-full border border-emerald-400/35 bg-emerald-400/15 px-2 py-0.5 text-[9px] font-extrabold uppercase tracking-wider text-emerald-300"
-            >
-              {engineLabel}
-            </span>
-          </p>
-          <p className="flex items-center gap-1.5 text-[11px] font-semibold text-white/75">
-            <span
-              className={`h-2 w-2 rounded-full ${
+              className={`h-1.5 w-1.5 rounded-full ${
                 speaking
                   ? "animate-pulse bg-[#6EE7B7]"
                   : thinking
@@ -541,101 +454,76 @@ export function MentorChatPanel({
                     : "bg-turquoise"
               }`}
             />
-            {thinking ? "Finding the buggy block…" : speaking ? "Speaking aloud…" : "Online · Ready to guide"}
+            {thinking ? "Thinking…" : speaking ? "Speaking…" : engineLabel}
           </p>
         </div>
         <button
           type="button"
-          className="cursor-pointer rounded-xl bg-white/10 p-2 text-white/80 transition-colors hover:bg-white/20 hover:text-white"
+          className="cursor-pointer rounded-lg bg-white/10 p-1.5 text-white/80 transition-colors hover:bg-white/20 hover:text-white"
           onClick={replayLast}
           aria-label="Replay last reply"
           title="Replay"
         >
-          <RotateCcw className="h-4 w-4" aria-hidden />
+          <RotateCcw className="h-3.5 w-3.5" aria-hidden />
         </button>
         <button
           type="button"
-          className={`cursor-pointer rounded-xl p-2 transition-colors ${
+          className={`cursor-pointer rounded-lg p-1.5 transition-colors ${
             muted
-              ? "bg-white/10 text-white/60 hover:bg-white/20"
+              ? "bg-white/10 text-white/55 hover:bg-white/20"
               : "bg-[#2BBFA3]/25 text-[#6EE7B7] hover:bg-[#2BBFA3]/35"
           }`}
           onClick={toggleMute}
           aria-label={muted ? "Unmute voice" : "Mute voice"}
           title={muted ? "Voice Off" : "Voice On"}
         >
-          {muted ? <VolumeX className="h-4 w-4" aria-hidden /> : <Volume2 className="h-4 w-4" aria-hidden />}
-        </button>
-        <button
-          type="button"
-          className="cursor-pointer rounded-xl bg-white/10 p-2 text-white/80 transition-colors hover:bg-white/20 hover:text-white"
-          onClick={() => {
-            voice.stop();
-            setSpeaking(false);
-            setCollapsed(true);
-          }}
-          aria-label="Minimise ILMU Mentor"
-          title="Minimise"
-        >
-          <ChevronDown className="h-4 w-4" aria-hidden />
+          {muted ? <VolumeX className="h-3.5 w-3.5" aria-hidden /> : <Volume2 className="h-3.5 w-3.5" aria-hidden />}
         </button>
       </div>
 
-      {/* messages */}
+      {/* Messages */}
       <div
         ref={listRef}
-        className="flex-1 space-y-3 overflow-y-auto bg-gradient-to-b from-[#FAF8FF] to-white p-4"
+        className="flex-1 space-y-2.5 overflow-y-auto bg-[#FAF9FF] p-3.5"
         data-testid="mentor-chat-messages"
       >
         {bubbles.length === 0 && (
-          <div
-            className="rounded-2xl border border-primary/15 bg-white p-3.5 text-sm font-medium leading-relaxed text-navy shadow-xs"
+          <p
+            className="rounded-2xl bg-white px-3.5 py-3 text-sm font-medium leading-relaxed text-navy/80 ring-1 ring-navy/5"
             data-testid="mentor-chat-greeting"
           >
-            Hey there! I&apos;m <strong className="text-primary">ILMU Mentor</strong>. Hard to spot which{" "}
-            {editorMode === "blocks" ? "block" : "line"} to adjust? Tap{" "}
-            <strong className="text-tangerine-deep">Where should I change &amp; why?</strong> below and
-            I&apos;ll light it up and explain!
-          </div>
+            Need help? Tap <strong className="text-tangerine-deep">Where to change &amp; why</strong>{" "}
+            below or ask me anything.
+          </p>
         )}
         {bubbles.map((bubble) => (
           <motion.div
             key={bubble.id}
-            initial={{ opacity: 0, y: 8, scale: 0.97 }}
-            animate={{ opacity: 1, y: 0, scale: 1 }}
-            transition={{ duration: 0.22 }}
-            className={`mentor-chat-line max-w-[90%] rounded-2xl px-3.5 py-2.5 text-sm leading-relaxed shadow-xs ${
+            initial={{ opacity: 0, y: 6 }}
+            animate={{ opacity: 1, y: 0 }}
+            transition={{ duration: 0.18 }}
+            className={`mentor-chat-line max-w-[90%] rounded-2xl px-3.5 py-2.5 text-sm leading-relaxed ${
               bubble.role === "student"
                 ? "ml-auto bg-primary font-semibold text-white"
-                : "border border-primary/10 bg-white font-medium text-navy"
+                : "bg-white font-medium text-navy ring-1 ring-navy/8"
             }`}
           >
             {bubble.hintLevel !== undefined && (
-              <p className="mb-1 text-[10px] font-extrabold uppercase tracking-wider text-tangerine-deep">
-                Hint Level {bubble.hintLevel}
+              <p className="mb-0.5 text-[10px] font-extrabold uppercase tracking-wider text-tangerine-deep">
+                Hint {bubble.hintLevel}
               </p>
             )}
             <p>{bubble.text}</p>
-            {bubble.role === "mentor" && bubble.highlightBlockIds && bubble.highlightBlockIds.length > 0 && onSpotlightBlocks && (
-              <button
-                type="button"
-                onClick={() => onSpotlightBlocks(bubble.highlightBlockIds!)}
-                className="mt-2 inline-flex cursor-pointer items-center gap-1 rounded-full border border-amber-300 bg-amber-50 px-2.5 py-1 text-[11px] font-extrabold text-amber-900 transition-colors hover:bg-amber-100"
-              >
-                <Compass size={12} aria-hidden="true" />
-                {editorMode === "blocks" ? "Spotlight block in Code Lab" : "Show target line"}
-              </button>
-            )}
           </motion.div>
         ))}
         {thinking && (
           <div className="flex items-center gap-2 text-xs font-bold text-primary/70" role="status">
             <Loader2 className="h-3.5 w-3.5 animate-spin" aria-hidden />
-            Mentor is inspecting your {editorMode === "blocks" ? "blocks" : "code"}…
+            Thinking…
           </div>
         )}
         {error && (
-          <div role="alert" className="rounded-2xl bg-error-light p-2.5 text-xs font-semibold text-error">
+          <div role="alert" className="rounded-xl bg-error-light p-2.5 text-xs font-semibold text-error">
             {error}{" "}
             <button type="button" className="underline" onClick={() => setError(null)}>
               Dismiss
@@ -644,37 +532,31 @@ export function MentorChatPanel({
         )}
       </div>
 
-      {/* quick questions + hint */}
-      <div className="flex flex-wrap gap-1.5 border-t border-navy/5 bg-white px-3.5 py-2.5">
-        {QUICK_QUESTIONS.map((q) => (
-          <button
-            key={q.text}
-            type="button"
-            className={`cursor-pointer rounded-full px-3 py-1.5 text-[11px] font-extrabold transition-colors disabled:opacity-50 ${
-              q.featured
-                ? "inline-flex items-center gap-1 bg-gradient-to-r from-[#F4711C] to-[#FF9436] text-white shadow-xs hover:brightness-105"
-                : "border border-primary/15 bg-lavender-light text-primary hover:bg-primary/15"
-            }`}
-            disabled={thinking}
-            onClick={() => void send(q.text, "quick")}
-            data-testid={q.featured ? "mentor-quick-where-why" : undefined}
-          >
-            {q.featured && <Compass className="h-3.5 w-3.5" aria-hidden />}
-            {q.text}
-          </button>
-        ))}
+      {/* Just 2 Clean Quick Actions */}
+      <div className="flex items-center gap-2 border-t border-navy/5 bg-white px-3.5 py-2.5">
         <button
           type="button"
-          className="ml-auto inline-flex cursor-pointer items-center gap-1 rounded-full bg-tangerine/15 px-3 py-1.5 text-[11px] font-extrabold text-tangerine-deep transition-colors hover:bg-tangerine/25 disabled:opacity-50"
+          className="inline-flex flex-1 cursor-pointer items-center justify-center gap-1.5 rounded-full bg-tangerine px-3 py-1.5 text-xs font-extrabold text-white shadow-xs transition-all hover:brightness-105 disabled:opacity-50"
+          disabled={thinking}
+          onClick={() => void send("Where should I change and why?", "quick")}
+          data-testid="mentor-quick-where-why"
+        >
+          <Compass className="h-3.5 w-3.5" aria-hidden />
+          Where to change &amp; why
+        </button>
+        <button
+          type="button"
+          className="inline-flex cursor-pointer items-center gap-1 rounded-full bg-lavender-light px-3 py-1.5 text-xs font-extrabold text-primary transition-colors hover:bg-primary/15 disabled:opacity-50"
           disabled={thinking}
           onClick={() => void requestHint()}
           data-testid="mentor-chat-hint"
         >
-          <Lightbulb className="h-3.5 w-3.5" aria-hidden /> Get a hint
+          <Lightbulb className="h-3.5 w-3.5" aria-hidden />
+          Hint
         </button>
       </div>
 
-      {/* input */}
+      {/* Input */}
       <form
         className="flex items-center gap-2 border-t border-navy/5 bg-white p-3"
         onSubmit={(event) => {
@@ -686,7 +568,7 @@ export function MentorChatPanel({
           className="input !rounded-xl !py-2 !text-sm"
           value={question}
           onChange={(event) => setQuestion(event.target.value)}
-          placeholder="Ask ILMU Mentor…"
+          placeholder="Ask anything…"
           aria-label="Ask ILMU Mentor a question"
           maxLength={800}
           disabled={thinking}

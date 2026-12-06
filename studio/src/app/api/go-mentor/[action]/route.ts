@@ -5,6 +5,14 @@ import {
   normalizeMissionKey,
   type MissionDiagnosis,
 } from "@/lib/mission-guide";
+import {
+  detectQuestionConcepts,
+  formatRagContext,
+  getRagChunkCount,
+  retrieveKnowledge,
+  summarizeChunkForStudent,
+  type RetrievedKnowledge,
+} from "@/lib/mentor-rag";
 
 export const runtime = "nodejs";
 
@@ -38,8 +46,79 @@ export interface MentorSpotlightItem {
   isFixed: boolean;
 }
 
+interface LlmConfig {
+  apiKey: string;
+  baseUrl: string;
+  isAnthropic: boolean;
+  provider: "ilmu" | "anthropic" | "gemini" | "openai";
+  model: string;
+  host: string;
+}
+
+const DEFAULT_ILMU_BASE_URL = "https://api.ilmu.ai/v1";
+const DEFAULT_ILMU_MODEL = "ilmu-glm-5.3";
+
 function clampText(value: unknown, max = 600): string {
   return typeof value === "string" ? value.trim().slice(0, max) : "";
+}
+
+function resolveLlmConfig(): LlmConfig | null {
+  const apiKey = (process.env.ILMU_API_KEY || process.env.LLM_API_KEY || "").trim();
+  if (!apiKey) return null;
+
+  const rawEnvBase = (process.env.LLM_BASE_URL || process.env.ILMU_API_BASE_URL || "").trim();
+  const explicitProvider = (process.env.LLM_PROVIDER || "").trim().toLowerCase();
+  const looksGeminiKey = apiKey.startsWith("AIza");
+  const looksAnthropicKey = apiKey.startsWith("sk-ant-");
+  const looksOpenAiKey = apiKey.startsWith("sk-proj-");
+
+  // Default to ILMU OpenAI-compatible API (https://api.ilmu.ai/v1 · ilmu-glm-5.3)
+  let baseUrl = rawEnvBase;
+  if (!baseUrl) {
+    if (looksGeminiKey) {
+      baseUrl = "https://generativelanguage.googleapis.com/v1beta/openai";
+    } else if (looksAnthropicKey || explicitProvider === "anthropic") {
+      baseUrl = "https://api.anthropic.com";
+    } else if (looksOpenAiKey) {
+      baseUrl = "https://api.openai.com/v1";
+    } else {
+      baseUrl = DEFAULT_ILMU_BASE_URL;
+    }
+  }
+
+  // Normalize accidental full endpoint URLs pasted into env vars
+  baseUrl = baseUrl
+    .replace(/\/+$/, "")
+    .replace(/\/chat\/completions$/i, "")
+    .replace(/\/v1\/messages$/i, "");
+
+  const isAnthropic =
+    explicitProvider === "anthropic" ||
+    baseUrl.toLowerCase().includes("anthropic") ||
+    (looksAnthropicKey && !rawEnvBase);
+
+  const isGemini = !isAnthropic && (looksGeminiKey || baseUrl.toLowerCase().includes("googleapis.com"));
+  const isIlmu = !isAnthropic && !isGemini && baseUrl.toLowerCase().includes("ilmu.ai");
+  const provider: LlmConfig["provider"] = isAnthropic
+    ? "anthropic"
+    : isGemini
+      ? "gemini"
+      : isIlmu
+        ? "ilmu"
+        : "openai";
+
+  const model =
+    (process.env.LLM_MODEL || process.env.ILMU_MODEL || "").trim() ||
+    (isGemini ? "gemini-2.0-flash" : provider === "openai" ? "gpt-4o-mini" : DEFAULT_ILMU_MODEL);
+
+  let host = "unknown";
+  try {
+    host = new URL(baseUrl).host;
+  } catch {
+    host = "invalid-url";
+  }
+
+  return { apiKey, baseUrl, isAnthropic, provider, model, host };
 }
 
 function buildSpotlightPayload(
@@ -47,7 +126,6 @@ function buildSpotlightPayload(
   editorMode: "blocks" | "text",
 ): { highlightBlockIds: string[]; spotlights: MentorSpotlightItem[] } {
   if (!diagnosis) return { highlightBlockIds: [], spotlights: [] };
-  // Spotlight only still-buggy blocks when some remain; if all look fixed, keep all editable targets visible
   const activeIds =
     diagnosis.unfixedBlockIds.length > 0
       ? diagnosis.unfixedBlockIds
@@ -67,6 +145,15 @@ function buildSpotlightPayload(
   return { highlightBlockIds: activeIds, spotlights };
 }
 
+function toRagSources(results: RetrievedKnowledge[]) {
+  return results.map((r) => ({
+    doc: r.chunk.sourceDoc,
+    title: r.chunk.title,
+    concept: r.chunk.concept,
+    score: r.score,
+  }));
+}
+
 function buildWhereAndWhyMessage(
   diagnosis: MissionDiagnosis,
   editorMode: "blocks" | "text",
@@ -74,35 +161,41 @@ function buildWhereAndWhyMessage(
   const unfixed = diagnosis.targets.filter((t) => !t.isFixed);
   if (unfixed.length === 0) {
     return editorMode === "blocks"
-      ? "Every glowing block looks set to a working value already! Hit Beam Fix to Console to test it on your game."
-      : "Your code already looks set up for the fix! Hit Beam Fix to Console to test it on your game.";
+      ? "Every highlighted block looks ready! Hit Beam Fix to Console to test it on your game."
+      : "Your code already looks set up for the fix! Hit Beam Fix to Console to test it.";
   }
 
   if (unfixed.length === 1) {
     const t = unfixed[0];
     const alreadyDoneNote =
-      diagnosis.fixedBlockIds.length > 0
-        ? "Nice work — you already fixed the first part! "
-        : "";
+      diagnosis.fixedBlockIds.length > 0 ? "Nice — you already fixed the first part! " : "";
     const where = editorMode === "blocks" ? t.whereBlocks : t.whereJs;
     return `${alreadyDoneNote}${where} ${t.why}`;
   }
 
-  // Multi-block mission (e.g. Mission 1 UP + DOWN)
   const guide = MISSION_GUIDES[diagnosis.missionKey];
   if (editorMode === "blocks") {
     const locations = unfixed
       .map((t) => (t.parentLabel ? `"${t.parentLabel}"` : `"${t.blockLabel}"`))
       .join(" and ");
-    return `I've lit up the two blocks to change: tap the white boxes inside ${locations}. ${guide.whySummary}`;
+    return `Look inside ${locations} — I lit up the two white boxes to change. ${guide.whySummary}`;
   }
-  return `Look at the two lines inside if (up) and if (down) in applyVerticalMove. ${guide.whySummary}`;
+  return `Look at the two lines inside if (up) and if (down). ${guide.whySummary}`;
 }
 
-function buildSmartGuideReply(
+function isConceptQuestion(q: string): boolean {
+  return (
+    /\b(what is|what are|what does|what do|what's|meaning of|define|difference between|how does a|how do .* work)\b/i.test(q) ||
+    (/\b(nan|undefined|boolean|variable|loop|function|operator|coordinate|event|collision|syntax)\b/i.test(q) &&
+      !/\b(where|which block|change|adjust|fix|not working|fail)\b/i.test(q))
+  );
+}
+
+function buildRagGuideReply(
   action: string,
   payload: MentorPayload,
   diagnosis: MissionDiagnosis | null,
+  ragResults: RetrievedKnowledge[],
 ) {
   const editorMode: "blocks" | "text" = payload.editorMode === "text" ? "text" : "blocks";
   const missionKey = normalizeMissionKey(payload.missionId);
@@ -111,14 +204,15 @@ function buildSmartGuideReply(
   const concept = clampText(payload.programmingConcept, 60) || guide?.conceptLabel || mission?.programmingConcept || "coding";
   const title = clampText(payload.missionTitle, 120) || guide?.title || mission?.title || "this mission";
   const expected = clampText(payload.expected, 300) || guide?.goalSummary || mission?.expectedBehaviour || "";
-  const observed = clampText(payload.observed, 300) || guide?.bugSummary || mission?.bugDescription || "";
   const spotlight = buildSpotlightPayload(diagnosis, editorMode);
+  const ragSources = toRagSources(ragResults);
 
   if (action === "lessonIntro") {
     const goalText = expected ? ` Goal: ${expected}` : "";
     return {
       topic: concept,
-      generatedBy: "smart_code_guide",
+      generatedBy: "rag_guide",
+      ragSources,
       dialogues: [
         {
           id: 1,
@@ -140,17 +234,16 @@ function buildSmartGuideReply(
     const hintList = guide ? guide.hints[editorMode] : (mission?.hints.map((h) => h.text) ?? []);
     const idx = Math.max(0, Math.min(Math.max(0, hintList.length - 1), Number(payload.hintsRequested) || 0));
 
-    // If student already fixed part of a multi-part mission, give targeted next-block guidance!
     let hintText: string;
     if (diagnosis && diagnosis.fixedBlockIds.length > 0 && diagnosis.unfixedBlockIds.length > 0 && idx >= 1) {
       hintText = buildWhereAndWhyMessage(diagnosis, editorMode);
     } else if (diagnosis && diagnosis.allTargetsFixed) {
-      hintText = "Your editable blocks already match a working fix! Tap Beam Fix to Console to run the test.";
+      hintText = "Your editable blocks already match a working fix! Tap Beam Fix to Console to test it.";
     } else {
       hintText =
         hintList[idx] ??
-        (expected
-          ? `Compare your code with the goal: ${expected}`
+        (ragResults[0]
+          ? summarizeChunkForStudent(ragResults[0].chunk)
           : "Look closely at the highlighted block and check its value or operator.");
     }
 
@@ -158,7 +251,8 @@ function buildSmartGuideReply(
       message: hintText,
       hintLevel: idx + 1,
       isAnswerRevealed: idx + 1 >= 3,
-      generatedBy: "smart_code_guide",
+      generatedBy: "rag_guide",
+      ragSources,
       ...spotlight,
     };
   }
@@ -166,12 +260,13 @@ function buildSmartGuideReply(
   // mentorChat / sendMessage
   if (payload.attemptEvent === "solved") {
     return {
-      message: `Steady lah! You fixed "${title}" and nailed ${concept}. Ready to tackle the next bug?`,
+      message: `Steady lah! You fixed "${title}" and nailed ${concept}. Ready for the next mission?`,
       emotion: "celebrating",
       animation: "cheer",
       speakingStyle: "enthusiastic",
       responseType: "celebration",
-      generatedBy: "smart_code_guide",
+      generatedBy: "rag_guide",
+      ragSources,
       highlightBlockIds: [],
       spotlights: spotlight.spotlights,
     };
@@ -184,41 +279,35 @@ function buildSmartGuideReply(
       animation: "point",
       speakingStyle: "warm",
       responseType: "guidance",
-      generatedBy: "smart_code_guide",
+      generatedBy: "rag_guide",
+      ragSources,
       ...spotlight,
     };
   }
 
-  const q = clampText(payload.studentQuestion, 400).toLowerCase();
+  const q = clampText(payload.studentQuestion, 400);
+  const qLower = q.toLowerCase();
   const hintsRequested = Math.max(0, Number(payload.hintsRequested) || 0);
 
   // Greeting / small talk
-  if (/^(hi|hey|hello|hai|yo)\b/.test(q) && q.length < 30) {
+  if (/^(hi|hey|hello|hai|yo)\b/.test(qLower) && qLower.length < 30) {
     return {
-      message: `Hey! I'm ILMU Mentor. Stuck finding the right block in "${title}"? Tap "Where should I change & why?" and I'll light it up for you!`,
+      message: `Hey! I'm ILMU Mentor. Tap "Where to change & why" to light up the buggy block, or ask me any coding question!`,
       emotion: "happy",
       animation: "greeting",
       speakingStyle: "warm",
       responseType: "smalltalk",
-      generatedBy: "smart_code_guide",
+      generatedBy: "rag_guide",
+      ragSources: [],
       highlightBlockIds: [],
       spotlights: spotlight.spotlights,
     };
   }
 
-  // Explicit "where to change / show me / highlight / adjust / stuck / struggling"
+  // Explicit "where to change / show me / highlight / adjust / stuck"
   if (
     diagnosis &&
-    (q.includes("where") ||
-      q.includes("which block") ||
-      q.includes("adjust") ||
-      q.includes("change") ||
-      q.includes("show me") ||
-      q.includes("highlight") ||
-      q.includes("stuck") ||
-      q.includes("struggl") ||
-      q.includes("spot") ||
-      q.includes("find"))
+    /\b(where|which block|adjust|change|show me|highlight|stuck|struggl|spot|find|first|start)\b/i.test(qLower)
   ) {
     return {
       message: buildWhereAndWhyMessage(diagnosis, editorMode),
@@ -226,75 +315,78 @@ function buildSmartGuideReply(
       animation: "point",
       speakingStyle: "warm",
       responseType: "guidance",
-      generatedBy: "smart_code_guide",
+      generatedBy: "rag_guide",
+      ragSources,
       ...spotlight,
     };
   }
 
-  // "What should I look at first?"
-  if (q.includes("first") || q.includes("start") || q.includes("look")) {
-    const msg = diagnosis
-      ? buildWhereAndWhyMessage(diagnosis, editorMode)
-      : guide?.hints[editorMode][0] ??
-        `Start by checking the highlighted block in "${title}" and tracing what it does.`;
+  // Conceptual question -> answer directly from the retrieved RAG KB chunk!
+  if (isConceptQuestion(q) && ragResults.length > 0) {
+    // Prefer a general concept doc chunk over a mission doc when answering "what is X?"
+    const generalHit = ragResults.find((r) => !r.chunk.isMissionDoc) ?? ragResults[0];
+    const explanation = summarizeChunkForStudent(generalHit.chunk);
+    const askedConcepts = detectQuestionConcepts(q);
+    const sameConcept =
+      guide && (askedConcepts.length === 0 || askedConcepts.includes(guide.concept));
+
     return {
-      message: msg,
+      message: sameConcept
+        ? `${explanation} Want me to light up where ${guide?.concept ?? "this"} is used in your blocks?`
+        : explanation,
       emotion: "curious",
-      animation: "point",
+      animation: "explain",
       speakingStyle: "warm",
-      responseType: "guidance",
-      generatedBy: "smart_code_guide",
-      ...spotlight,
+      responseType: "explanation",
+      generatedBy: "rag_guide",
+      ragSources,
+      highlightBlockIds: [],
+      spotlights: spotlight.spotlights,
     };
   }
 
   // "Why is this not working?"
-  if (q.includes("why") || q.includes("not working") || q.includes("fail") || q.includes("bug") || q.includes("wrong")) {
-    const msg = diagnosis
-      ? (() => {
-          const firstUnfixed = diagnosis.targets.find((t) => !t.isFixed);
-          if (firstUnfixed) {
-            return `${firstUnfixed.why} ${editorMode === "blocks" ? firstUnfixed.whereBlocks : firstUnfixed.whereJs}`;
-          }
-          return "Your current block values already look right! Tap Beam Fix to Console to verify on your game.";
-        })()
-      : observed && expected
-        ? `Right now, ${observed.toLowerCase()} What we want is: ${expected}`
-        : "Check the highlighted block — its value or sign is doing the opposite of what the game needs.";
+  if (/\b(why|not working|fail|bug|wrong|broken)\b/i.test(qLower)) {
+    const firstUnfixed = diagnosis?.targets.find((t) => !t.isFixed);
+    const msg = firstUnfixed
+      ? `${firstUnfixed.why} ${editorMode === "blocks" ? firstUnfixed.whereBlocks : firstUnfixed.whereJs}`
+      : ragResults[0]
+        ? summarizeChunkForStudent(ragResults[0].chunk)
+        : "Your current block values already look right! Tap Beam Fix to Console to test it.";
     return {
       message: msg,
       emotion: "thinking",
       animation: "explain",
       speakingStyle: "calm",
       responseType: "explanation",
-      generatedBy: "smart_code_guide",
+      generatedBy: "rag_guide",
+      ragSources,
       ...spotlight,
     };
   }
 
-  // "Explain more" / deeper clue
-  if (q.includes("explain") || q.includes("more") || q.includes("detail") || q.includes("how")) {
-    const hintList = guide ? guide.hints[editorMode] : [];
-    const deeper = hintList[Math.min(2, Math.max(1, hintsRequested))] ?? guide?.whySummary;
-    const msg =
-      deeper ??
-      (diagnosis ? buildWhereAndWhyMessage(diagnosis, editorMode) : `This mission focuses on ${concept}. ${expected}`.trim());
+  // General freeform question: ground in top RAG chunk if strong match, else mission guide
+  if (ragResults.length > 0 && ragResults[0].score >= 2.2) {
+    const explanation = summarizeChunkForStudent(ragResults[0].chunk);
     return {
-      message: msg,
+      message: explanation,
       emotion: "encouraging",
       animation: "explain",
       speakingStyle: "warm",
       responseType: "explanation",
-      generatedBy: "smart_code_guide",
-      ...spotlight,
+      generatedBy: "rag_guide",
+      ragSources,
+      highlightBlockIds: [],
+      spotlights: spotlight.spotlights,
     };
   }
 
-  // Default contextual reply grounded in live code diagnosis
   const defaultMsg = diagnosis
     ? buildWhereAndWhyMessage(diagnosis, editorMode)
     : guide?.hints[editorMode][Math.min(2, hintsRequested)] ??
-      `Good question! Focus on ${concept} here — ${expected || "check the highlighted block to see what's causing the bug."}`;
+      (ragResults[0]
+        ? summarizeChunkForStudent(ragResults[0].chunk)
+        : `Focus on ${concept} here — check the highlighted block to see what's causing the bug.`);
 
   return {
     message: defaultMsg,
@@ -302,31 +394,98 @@ function buildSmartGuideReply(
     animation: "point",
     speakingStyle: "warm",
     responseType: "guidance",
-    generatedBy: "smart_code_guide",
+    generatedBy: "rag_guide",
+    ragSources,
     ...spotlight,
   };
+}
+
+async function invokeLlmMessages(
+  cfg: LlmConfig,
+  systemPrompt: string,
+  chatMessages: { role: "user" | "assistant"; content: string }[],
+  maxTokens: number,
+  timeoutMs: number,
+): Promise<{ content: string | null; status: number | null; error?: string }> {
+  try {
+    if (cfg.isAnthropic) {
+      const root = cfg.baseUrl.endsWith("/v1") ? cfg.baseUrl.slice(0, -3) : cfg.baseUrl;
+      const endpoint = `${root}/v1/messages`;
+      const makeCall = (authHeader: Record<string, string>) =>
+        fetch(endpoint, {
+          method: "POST",
+          headers: {
+            "Content-Type": "application/json",
+            "anthropic-version": "2023-06-01",
+            ...authHeader,
+          },
+          body: JSON.stringify({
+            model: cfg.model,
+            max_tokens: maxTokens,
+            temperature: 0.5,
+            system: systemPrompt,
+            messages: chatMessages,
+          }),
+          signal: AbortSignal.timeout(timeoutMs),
+        });
+
+      let response = await makeCall({ "x-api-key": cfg.apiKey });
+      if (response.status === 401 || response.status === 403) {
+        response = await makeCall({ Authorization: `Bearer ${cfg.apiKey}` });
+      }
+      if (!response.ok) {
+        const errText = (await response.text().catch(() => "")).slice(0, 140);
+        return { content: null, status: response.status, error: `HTTP ${response.status}: ${errText || response.statusText}` };
+      }
+      const data = (await response.json()) as {
+        content?: { type?: string; text?: string }[];
+      };
+      const content = data.content?.map((b) => b.text ?? "").join("").trim() || null;
+      return { content, status: response.status };
+    }
+
+    const response = await fetch(`${cfg.baseUrl}/chat/completions`, {
+      method: "POST",
+      headers: {
+        "Content-Type": "application/json",
+        Authorization: `Bearer ${cfg.apiKey}`,
+      },
+      body: JSON.stringify({
+        model: cfg.model,
+        messages: [{ role: "system", content: systemPrompt }, ...chatMessages],
+        temperature: 0.5,
+        max_tokens: maxTokens,
+      }),
+      signal: AbortSignal.timeout(timeoutMs),
+    });
+
+    if (!response.ok) {
+      const errText = (await response.text().catch(() => "")).slice(0, 140);
+      return { content: null, status: response.status, error: `HTTP ${response.status}: ${errText || response.statusText}` };
+    }
+
+    const data = (await response.json()) as {
+      choices?: { message?: { content?: string } }[];
+    };
+    const content = data.choices?.[0]?.message?.content?.trim() || null;
+    return { content, status: response.status };
+  } catch (err) {
+    return {
+      content: null,
+      status: null,
+      error: err instanceof Error ? err.message.slice(0, 120) : "LLM request failed",
+    };
+  }
 }
 
 async function callDirectLlm(
   action: string,
   payload: MentorPayload,
   diagnosis: MissionDiagnosis | null,
+  ragResults: RetrievedKnowledge[],
 ): Promise<Record<string, unknown> | null> {
-  const apiKey = process.env.LLM_API_KEY || process.env.ILMU_API_KEY;
-  if (!apiKey) return null;
-
-  const baseUrl = (
-    process.env.LLM_BASE_URL ||
-    process.env.ILMU_API_BASE_URL ||
-    "https://api.openai.com/v1"
-  ).replace(/\/$/, "");
-  const isAnthropic =
-    (process.env.LLM_PROVIDER || "").toLowerCase() === "anthropic" ||
-    baseUrl.toLowerCase().includes("anthropic");
-  const model =
-    process.env.LLM_MODEL ||
-    process.env.ILMU_MODEL ||
-    (isAnthropic ? "ilmu-glm-5.3" : "gpt-4o-mini");
+  const cfg = resolveLlmConfig();
+  if (!cfg) return null;
 
   const editorMode: "blocks" | "text" = payload.editorMode === "text" ? "text" : "blocks";
   const age = clampText(payload.ageGroup, 16) || "9-11";
@@ -348,19 +507,21 @@ async function callDirectLlm(
         .join("\n")
     : "";
 
+  const ragContext = formatRagContext(ragResults.slice(0, 3));
+
   const systemPrompt = [
-    `You are ILMU Mentor, a warm, upbeat Malaysian coding buddy for a ${age}-year-old student debugging a Malaysian kite game (Wau Adventure) inside ILMUplay Studio.`,
-    "Your reply will be read aloud by a human voice, so write naturally the way a friendly human coach talks — use contractions (you're, don't, let's), natural spoken rhythm, and warm everyday phrasing (light Malaysian warmth is great, never overdone).",
-    "Keep every reply SHORT (2 to 3 conversational sentences). Avoid bullet points, markdown symbols, emojis, or dumping raw code syntax.",
+    `You are ILMU Mentor, a warm, friendly Malaysian coding buddy for a ${age}-year-old student debugging Wau Adventure inside ILMUplay Studio.`,
+    "Write naturally like a kind human coach (spoken aloud via TTS). Keep every reply SHORT (1 to 3 clear sentences). No bullet lists, markdown symbols, or emojis.",
     editorMode === "blocks"
-      ? "The student is currently in BLOCK CODING mode (Scratch-style blocks). ALWAYS refer to the exact visual block name and white box/dropdown they need to tap (e.g. 'inside if UP button is pressed, tap the white box on set dy to...') AND clearly explain WHY that block causes the bug. The UI will visually highlight the block(s) you point to!"
-      : "The student is currently in JAVASCRIPT mode. Point to the exact function/line to check AND clearly explain WHY it causes the bug.",
-    "Guide them clearly to WHERE to look and WHY it's broken without just dumping the finished answer verbatim on the first nudge (unless they ask for Hint Level 3).",
+      ? "The student is in BLOCK CODING mode (Scratch-style blocks with white editable boxes). When guiding their fix, name the exact block & white box to tap AND explain WHY it fixes the bug. The UI highlights the block automatically!"
+      : "The student is in JAVASCRIPT mode. Name the exact line to check AND explain WHY.",
+    "Ground your explanations in the retrieved RAG knowledge base excerpts below.",
     `Mission: "${title}" | Concept: ${concept} | Editor Mode: ${editorMode}`,
     objective ? `Objective: ${objective}` : "",
-    observed ? `What happened: ${observed}` : "",
-    expected ? `What should happen: ${expected}` : "",
+    observed ? `Bug: ${observed}` : "",
+    expected ? `Goal: ${expected}` : "",
     blockDiagnosticContext ? `Live editable block inspection:\n${blockDiagnosticContext}` : "",
+    ragContext ? `Retrieved Knowledge Base (RAG):\n${ragContext}` : "",
     code ? `Student's current code:\n${code}` : "",
   ]
     .filter(Boolean)
@@ -371,13 +532,13 @@ async function callDirectLlm(
   if (action === "lessonIntro") {
     chatMessages.push({
       role: "user",
-      content: `Give a 2-line mission intro for "${title}". Return ONLY valid JSON: {"dialogues":[{"text":"...","emotion":"happy"},{"text":"...","emotion":"encouraging"}]}. Keep each line under 160 characters.`,
+      content: `Give a 2-line mission intro for "${title}". Return ONLY valid JSON: {"dialogues":[{"text":"...","emotion":"happy"},{"text":"...","emotion":"encouraging"}]}. Keep each line under 150 characters.`,
     });
   } else if (action === "requestHint") {
     const level = Math.min(3, hintsRequested + 1);
     chatMessages.push({
       role: "user",
-      content: `Give a Level ${level} hint (1=point to the right area and explain why, 2=pinpoint the exact buggy block/line and explain why, 3=clear clue explaining what value/change fixes it). Reply in 2 short sentences.`,
+      content: `Give a Level ${level} hint (1=point to the right area & why, 2=pinpoint the exact buggy block & why, 3=clear clue explaining the fix). Reply in 1-2 short sentences.`,
     });
   } else {
     for (const turn of (payload.conversationHistory ?? []).slice(-6)) {
@@ -394,56 +555,20 @@ async function callDirectLlm(
     });
   }
 
-  let content: string | undefined;
-
-  if (isAnthropic) {
-    const root = baseUrl.endsWith("/v1") ? baseUrl.slice(0, -3) : baseUrl;
-    const response = await fetch(`${root}/v1/messages`, {
-      method: "POST",
-      headers: {
-        "Content-Type": "application/json",
-        "x-api-key": apiKey,
-        "anthropic-version": "2023-06-01",
-      },
-      body: JSON.stringify({
-        model,
-        max_tokens: 260,
-        temperature: 0.55,
-        system: systemPrompt,
-        messages: chatMessages,
-      }),
-      signal: AbortSignal.timeout(20_000),
-    });
-    if (!response.ok) return null;
-    const data = (await response.json()) as {
-      content?: { type?: string; text?: string }[];
-    };
-    content = data.content?.map((b) => b.text ?? "").join("").trim();
-  } else {
-    const response = await fetch(`${baseUrl}/chat/completions`, {
-      method: "POST",
-      headers: {
-        "Content-Type": "application/json",
-        Authorization: `Bearer ${apiKey}`,
-      },
-      body: JSON.stringify({
-        model,
-        messages: [{ role: "system", content: systemPrompt }, ...chatMessages],
-        temperature: 0.55,
-        max_tokens: 260,
-      }),
-      signal: AbortSignal.timeout(20_000),
-    });
-    if (!response.ok) return null;
-    const data = (await response.json()) as {
-      choices?: { message?: { content?: string } }[];
-    };
-    content = data.choices?.[0]?.message?.content?.trim();
+  const { content, error } = await invokeLlmMessages(cfg, systemPrompt, chatMessages, 512, 18_000);
+  if (!content) {
+    if (error) console.warn(`[ILMU Mentor] Direct LLM (${cfg.provider} @ ${cfg.host}, model=${cfg.model}) failed: ${error}`);
+    return null;
   }
 
-  if (!content) return null;
-
   const spotlight = buildSpotlightPayload(diagnosis, editorMode);
+  const ragSources = toRagSources(ragResults);
+  const qLower = clampText(payload.studentQuestion, 400).toLowerCase();
+  const shouldHighlight =
+    payload.attemptEvent !== "solved" &&
+    (action === "requestHint" ||
+      payload.attemptEvent === "failed" ||
+      !isConceptQuestion(qLower));
 
   if (action === "lessonIntro") {
     try {
@@ -452,7 +577,8 @@ async function callDirectLlm(
       if (Array.isArray(parsed.dialogues) && parsed.dialogues.length > 0) {
         return {
           topic: concept,
-          generatedBy: `llm:${model}`,
+          generatedBy: `rag+llm:${cfg.model}`,
+          ragSources,
           dialogues: parsed.dialogues.slice(0, 2).map((d, i) => ({
             id: i + 1,
             text: clampText(d.text, 240) || "Let's check the code and fix this bug!",
@@ -472,7 +598,8 @@ async function callDirectLlm(
       message: content,
       hintLevel: Math.min(3, hintsRequested + 1),
       isAnswerRevealed: Math.min(3, hintsRequested + 1) >= 3,
-      generatedBy: `llm:${model}`,
+      generatedBy: `rag+llm:${cfg.model}`,
+      ragSources,
       ...spotlight,
     };
   }
@@ -480,24 +607,26 @@ async function callDirectLlm(
   return {
     message: content,
     emotion: payload.attemptEvent === "solved" ? "celebrating" : "encouraging",
-    animation: payload.attemptEvent === "solved" ? "cheer" : "point",
+    animation: payload.attemptEvent === "solved" ? "cheer" : shouldHighlight ? "point" : "explain",
     speakingStyle: payload.attemptEvent === "solved" ? "enthusiastic" : "warm",
     responseType: payload.attemptEvent === "solved" ? "celebration" : "guidance",
-    generatedBy: `llm:${model}`,
-    ...(payload.attemptEvent === "solved"
-      ? { highlightBlockIds: [], spotlights: spotlight.spotlights }
-      : spotlight),
+    generatedBy: `rag+llm:${cfg.model}`,
+    ragSources,
+    ...(shouldHighlight ? spotlight : { highlightBlockIds: [], spotlights: spotlight.spotlights }),
   };
 }
 
-export async function GET(_request: Request, context: { params: Promise<{ action: string }> }) {
+export async function GET(request: Request, context: { params: Promise<{ action: string }> }) {
   const { action } = await context.params;
   if (action !== "health") {
     return Response.json({ error: "Not found." }, { status: 404 });
   }
 
+  const url = new URL(request.url);
+  const runProbe = url.searchParams.get("probe") === "1";
+
   const proxyUrl = process.env.ILMU_MENTOR_URL;
-  const hasLlmKey = Boolean(process.env.LLM_API_KEY || process.env.ILMU_API_KEY);
+  const llmCfg = resolveLlmConfig();
   let proxyReachable = false;
   let proxyLlmConnected = false;
 
@@ -516,21 +645,49 @@ export async function GET(_request: Request, context: { params: Promise<{ action
     }
   }
 
+  let llmReachable: boolean | null = null;
+  let llmStatus: number | null = null;
+  let llmError: string | undefined;
+
+  if (runProbe && llmCfg) {
+    const probe = await invokeLlmMessages(
+      llmCfg,
+      "Reply with OK.",
+      [{ role: "user", content: "ping" }],
+      8,
+      8_000,
+    );
+    llmReachable = Boolean(probe.content);
+    llmStatus = probe.status;
+    llmError = probe.error;
+  }
+
+  const ragChunks = getRagChunkCount();
   const mode = proxyReachable
     ? proxyLlmConnected
       ? "rag_llm"
       : "rag_retrieval"
-    : hasLlmKey
-      ? "direct_llm"
-      : "smart_code_guide";
+    : llmCfg && llmReachable !== false
+      ? "rag_llm"
+      : "rag_guide";
 
   return Response.json(
     {
       status: "ok",
       mode,
+      ragActive: ragChunks > 0,
+      ragChunks,
       proxyConfigured: Boolean(proxyUrl),
       proxyReachable,
-      llmConfigured: hasLlmKey || proxyLlmConnected,
+      llmConfigured: Boolean(llmCfg) || proxyLlmConnected,
+      ...(llmCfg
+        ? {
+            llmProvider: llmCfg.provider,
+            llmHost: llmCfg.host,
+            llmModel: llmCfg.model,
+          }
+        : {}),
+      ...(runProbe ? { llmReachable, llmStatus, ...(llmError ? { llmError } : {}) } : {}),
       blockSpotlightSupported: true,
     },
     { headers: { "Cache-Control": "no-store" } },
@@ -557,6 +714,37 @@ export async function POST(request: Request, context: { params: Promise<{ action
   const diagnosis = diagnoseMissionCode(payload.missionId, payload.currentCode);
   const spotlight = buildSpotlightPayload(diagnosis, editorMode);
 
+  // Run native RAG retrieval over all 103 KB chunks on every request.
+  // When the student asks a standalone concept question (e.g. "what is a loop?"
+  // while on the variables mission), query on their question directly so the
+  // mission's concept doesn't drown out what they actually asked.
+  const studentQ = clampText(payload.studentQuestion, 300);
+  const askedConcepts = detectQuestionConcepts(studentQ);
+  const missionConcept = clampText(payload.programmingConcept, 80).toLowerCase();
+  const isCrossConceptQuestion =
+    studentQ.length > 0 &&
+    (isConceptQuestion(studentQ) ||
+      (askedConcepts.length > 0 && Boolean(missionConcept) && !askedConcepts.includes(missionConcept)));
+
+  const ragQuery = isCrossConceptQuestion
+    ? studentQ
+    : [
+        studentQ,
+        missionConcept,
+        clampText(payload.observed, 160),
+        clampText(payload.expected, 160),
+        diagnosis?.title ?? "",
+      ]
+        .filter(Boolean)
+        .join(" ");
+
+  const ragResults = retrieveKnowledge({
+    query: ragQuery,
+    conceptHint: isCrossConceptQuestion ? askedConcepts[0] ?? null : payload.programmingConcept,
+    missionId: isCrossConceptQuestion ? null : payload.missionId,
+    topK: 4,
+  });
+
   // 1. Optional external Python FastAPI RAG mentor proxy
   const base = process.env.ILMU_MENTOR_URL;
   if (base) {
@@ -569,10 +757,9 @@ export async function POST(request: Request, context: { params: Promise<{ action
       });
       if (result.ok) {
         const proxyJson = (await result.json()) as Record<string, unknown>;
-        // Enrich RAG/LLM proxy replies with live block spotlight data so the
-        // Block Coding canvas always visually highlights the exact target block(s).
         const enriched = {
           ...proxyJson,
+          ragSources: toRagSources(ragResults),
           ...(payload.attemptEvent === "solved"
             ? { highlightBlockIds: [], spotlights: spotlight.spotlights }
             : spotlight),
@@ -583,22 +770,22 @@ export async function POST(request: Request, context: { params: Promise<{ action
         });
       }
     } catch {
-      // Fall through to direct LLM or built-in live code-aware guide
+      // Fall through to native RAG + direct LLM
     }
   }
 
-  // 2. Direct LLM (OpenAI-compatible OR Anthropic-compatible e.g. api.ilmu.ai/anthropic)
+  // 2. Native RAG + Direct LLM (OpenAI / Anthropic / Gemini / ILMU Gateway)
   try {
-    const llmReply = await callDirectLlm(action, payload, diagnosis);
+    const llmReply = await callDirectLlm(action, payload, diagnosis, ragResults);
     if (llmReply) {
       return Response.json(llmReply, { headers: { "Cache-Control": "no-store" } });
     }
   } catch {
-    // Fall through to built-in live code-aware guide
+    // Fall through to native RAG + live code-aware guide
   }
 
-  // 3. Built-in live code-aware mission guide (always accurate & available, no key needed)
-  return Response.json(buildSmartGuideReply(action, payload, diagnosis), {
+  // 3. Native RAG + Live Code-Aware Guide (always accurate & available, 103 KB chunks)
+  return Response.json(buildRagGuideReply(action, payload, diagnosis, ragResults), {
     headers: { "Cache-Control": "no-store" },
   });
 }

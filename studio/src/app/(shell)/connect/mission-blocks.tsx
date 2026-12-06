@@ -2,8 +2,8 @@
 
 import * as Blockly from "blockly";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
-import { ArrowLeft, Check, Compass, HelpCircle, Puzzle, Sparkles, X } from "lucide-react";
-import { diagnoseMissionCode, type TargetDiagnostic } from "@/lib/mission-guide";
+import { ArrowLeft, Check, Puzzle } from "lucide-react";
+import { diagnoseMissionCode } from "@/lib/mission-guide";
 
 // ---------------------------------------------------------------------------
 // Detailed Scratch-style Block Coding for all 5 Wau Adventure missions.
@@ -744,21 +744,15 @@ export default function MissionBlocks({
   onChange,
   spotlightActive = false,
   spotlightBlockIds = [],
-  onRequestMentorGuide,
-  onDismissSpotlight,
 }: {
   mission: string;
   starter: string;
   values: string[];
   onChange: (code: string) => void;
-  /** When true, ILMU Mentor visibly spotlights the target editable block(s) and explains why. */
+  /** When true, ILMU Mentor visibly spotlights the target editable block(s). */
   spotlightActive?: boolean;
   /** Optional explicit block IDs returned by ILMU Mentor; defaults to still-buggy blocks. */
   spotlightBlockIds?: string[];
-  /** Triggered when the student clicks "Mentor: Where do I change?" in the Block Coding toolbar. */
-  onRequestMentorGuide?: () => void;
-  /** Dismisses the active spotlight overlay. */
-  onDismissSpotlight?: () => void;
 }) {
   const host = useRef<HTMLDivElement>(null);
   const workspaceRef = useRef<Blockly.WorkspaceSvg | null>(null);
@@ -770,16 +764,13 @@ export default function MissionBlocks({
     commit.current = onChange;
   }, [onChange]);
 
-  const program = MISSION_PROGRAMS[mission] ?? [];
-  const categories = collectCategories(program);
-
   // Live per-block diagnostics (updates immediately whenever the student edits a pill!)
   const diagnosis = useMemo(
     () => diagnoseMissionCode(mission, undefined, values),
     [mission, values],
   );
 
-  // Selected target chip inside the Mentor Spotlight banner
+  // Selected target chip (used for multi-block missions like Mission 1)
   const [focusedBlockId, setFocusedBlockId] = useState<string | null>(null);
   const [pointers, setPointers] = useState<PointerMarker[]>([]);
 
@@ -791,19 +782,6 @@ export default function MissionBlocks({
     if (spotlightBlockIds.length > 0) return spotlightBlockIds;
     return diagnosis.targets.map((t) => t.blockId);
   }, [spotlightActive, diagnosis, spotlightBlockIds]);
-
-  const activeTarget: TargetDiagnostic | null = useMemo(() => {
-    if (!diagnosis || diagnosis.targets.length === 0) return null;
-    if (focusedBlockId) {
-      const found = diagnosis.targets.find((t) => t.blockId === focusedBlockId);
-      if (found) return found;
-    }
-    return (
-      diagnosis.targets.find((t) => !t.isFixed) ??
-      diagnosis.targets[0] ??
-      null
-    );
-  }, [diagnosis, focusedBlockId]);
 
   // Keep focused target synced when mission changes or student fixes the currently focused block
   useEffect(() => {
@@ -1064,150 +1042,53 @@ export default function MissionBlocks({
     setPointers([]);
   }, [spotlightActive, activeTargetIds, diagnosis, focusedBlockId]);
 
-  const unfixedCount = diagnosis?.unfixedBlockIds.length ?? 0;
-
   return (
-    <div className="space-y-2.5">
-      {/* Category Legend Strip + Direct ILMU Mentor Spotlight Trigger */}
-      <div className="flex flex-wrap items-center justify-between gap-2 px-0.5">
-        <div className="flex flex-wrap items-center gap-2.5">
-          {categories.map((cat) => (
-            <span key={cat} className="inline-flex items-center gap-1 text-[11px] font-extrabold text-navy/70">
-              <span
-                className="h-2.5 w-2.5 rounded-full shadow-2xs"
-                style={{ backgroundColor: CATEGORY_META[cat].color }}
-                aria-hidden="true"
-              />
-              {CATEGORY_META[cat].label}
-            </span>
-          ))}
-        </div>
-
-        <button
-          type="button"
-          onClick={() => {
-            if (spotlightActive && onDismissSpotlight) {
-              onDismissSpotlight();
-            } else {
-              onRequestMentorGuide?.();
-            }
-          }}
-          data-testid="block-mentor-guide-btn"
-          className={`inline-flex cursor-pointer items-center gap-1.5 rounded-full px-3 py-1 text-[11px] font-black transition-all ${
-            spotlightActive
-              ? "border border-amber-400 bg-amber-100 text-amber-950 shadow-xs hover:bg-amber-200/80"
-              : "bg-gradient-to-r from-[#F4711C] to-[#FF9436] text-white shadow-[0_3px_10px_rgba(244,113,28,0.3)] hover:brightness-105"
-          }`}
-        >
-          <Sparkles size={12} aria-hidden="true" />
-          {spotlightActive ? "Hide Block Spotlight" : "Mentor: Show Where & Why"}
-        </button>
-      </div>
-
-      {/* Interactive ILMU Mentor Spotlight Callout Banner */}
-      {spotlightActive && diagnosis && activeTarget && (
+    <div className="space-y-2">
+      {/* Slim 1-line jump pills ONLY for multi-block missions when spotlight is active */}
+      {spotlightActive && diagnosis && diagnosis.targets.length > 1 && (
         <div
-          role="region"
-          aria-label="ILMU Mentor Block Spotlight"
           data-testid="block-mentor-spotlight"
-          className={`rounded-2xl border-2 p-3.5 shadow-sm transition-colors ${
-            diagnosis.allTargetsFixed
-              ? "border-emerald-300 bg-gradient-to-r from-emerald-50 to-teal-50/70 text-emerald-950"
-              : "border-amber-300 bg-gradient-to-r from-amber-50 via-[#FFF9EC] to-orange-50/70 text-navy"
-          }`}
+          className="flex flex-wrap items-center gap-1.5 rounded-xl bg-amber-50/90 px-3 py-1.5 ring-1 ring-amber-200"
         >
-          <div className="flex flex-wrap items-center justify-between gap-2">
-            <span className="inline-flex items-center gap-1.5 text-[11px] font-black uppercase tracking-wider text-tangerine-deep">
-              <Compass size={13} aria-hidden="true" />
-              {diagnosis.allTargetsFixed
-                ? "ILMU Mentor · All blocks look ready!"
-                : `ILMU Mentor Spotlight · ${unfixedCount} ${unfixedCount === 1 ? "block" : "blocks"} to adjust`}
-            </span>
-            {onDismissSpotlight && (
+          <span className="text-[11px] font-black text-tangerine-deep">
+            Jump to block:
+          </span>
+          {diagnosis.targets.map((target, index) => {
+            const selected = target.blockId === focusedBlockId;
+            return (
               <button
+                key={target.blockId}
                 type="button"
-                onClick={onDismissSpotlight}
-                aria-label="Close block spotlight"
-                className="inline-flex cursor-pointer items-center gap-1 rounded-full bg-white/80 px-2 py-0.5 text-[10px] font-extrabold text-navy/60 hover:bg-white hover:text-navy"
+                onClick={() => focusBlock(target.blockId)}
+                className={`inline-flex cursor-pointer items-center gap-1 rounded-lg px-2 py-0.5 text-[11px] font-extrabold transition-colors ${
+                  target.isFixed
+                    ? "bg-emerald-100 text-emerald-800"
+                    : selected
+                      ? "bg-tangerine text-white"
+                      : "bg-white text-navy ring-1 ring-amber-300 hover:bg-amber-100/60"
+                }`}
               >
-                <X size={11} aria-hidden="true" />
-                Hide
+                {target.isFixed ? <Check size={10} strokeWidth={3} /> : <span>{index + 1}.</span>}
+                <span>{target.shortLabel}</span>
               </button>
-            )}
-          </div>
-
-          {/* Clickable target step chips (jump straight to each editable block!) */}
-          <div className="mt-2 flex flex-wrap gap-1.5">
-            {diagnosis.targets.map((target, index) => {
-              const selected = target.blockId === activeTarget.blockId;
-              return (
-                <button
-                  key={target.blockId}
-                  type="button"
-                  onClick={() => focusBlock(target.blockId)}
-                  className={`inline-flex cursor-pointer items-center gap-1.5 rounded-xl border px-2.5 py-1 text-[11px] font-extrabold transition-all ${
-                    target.isFixed
-                      ? selected
-                        ? "border-emerald-500 bg-emerald-500 text-white shadow-xs"
-                        : "border-emerald-300 bg-emerald-100/90 text-emerald-900 hover:bg-emerald-200/70"
-                      : selected
-                        ? "border-tangerine bg-tangerine text-white shadow-xs"
-                        : "border-amber-300 bg-white text-navy hover:border-tangerine/60"
-                  }`}
-                >
-                  <span
-                    className={`flex h-4 w-4 items-center justify-center rounded-full text-[10px] font-black ${
-                      target.isFixed
-                        ? selected
-                          ? "bg-white/25 text-white"
-                          : "bg-emerald-600 text-white"
-                        : selected
-                          ? "bg-white/25 text-white"
-                          : "bg-amber-200 text-amber-950"
-                    }`}
-                  >
-                    {target.isFixed ? <Check size={10} strokeWidth={3} /> : index + 1}
-                  </span>
-                  <span>{target.shortLabel}:</span>
-                  <code className="rounded bg-black/10 px-1.5 py-0.5 font-mono text-[10px] font-black">
-                    {target.displayValue}
-                  </code>
-                </button>
-              );
-            })}
-          </div>
-
-          {/* Crystal-clear WHERE & WHY for the focused block */}
-          <div className="mt-2.5 space-y-1 rounded-xl bg-white/90 px-3 py-2 text-xs leading-relaxed shadow-2xs">
-            <p className="font-bold text-navy">
-              <span className="mr-1.5 inline-flex items-center rounded bg-amber-100 px-1.5 py-0.5 text-[10px] font-black uppercase text-amber-900">
-                Where
-              </span>
-              {activeTarget.whereBlocks}
-            </p>
-            <p className="font-semibold text-navy/80">
-              <span className="mr-1.5 inline-flex items-center rounded bg-primary/10 px-1.5 py-0.5 text-[10px] font-black uppercase text-primary">
-                Why
-              </span>
-              {activeTarget.why}
-            </p>
-          </div>
+            );
+          })}
         </div>
       )}
 
-      {/* Scratch-Style Interactive Blockly Canvas + Live-Tracked Pointer Badges */}
+      {/* Clean Scratch-Style Interactive Blockly Canvas + Floating Pointer Badge */}
       <div className="relative">
         <div
           ref={host}
           aria-label="Mission block coding workspace"
-          className={`w-full overflow-hidden rounded-2xl border-2 bg-[#F6F8FF] transition-all ${
+          className={`h-[390px] w-full overflow-hidden rounded-2xl border-2 bg-[#F6F8FF] transition-colors sm:h-[420px] ${
             spotlightActive
-              ? "h-[300px] border-amber-400 shadow-[0_0_0_3px_rgba(255,201,60,0.25)] sm:h-[330px]"
-              : "h-[380px] border-navy/10 sm:h-[420px]"
+              ? "border-amber-400 shadow-[0_0_0_3px_rgba(255,201,60,0.22)]"
+              : "border-navy/10"
           }`}
         />
 
-        {/* Floating non-blocking pointer pills anchored directly beside target white boxes */}
+        {/* Floating non-blocking pointer pill anchored beside the target white box */}
         {spotlightActive && pointers.length > 0 && (
           <div className="pointer-events-none absolute inset-0 overflow-hidden rounded-2xl" aria-hidden="true">
             {pointers.map((marker) => (
@@ -1230,17 +1111,6 @@ export default function MissionBlocks({
             ))}
           </div>
         )}
-      </div>
-
-      <div className="flex flex-wrap items-center justify-between gap-2 px-1 text-[11px] font-bold text-navy/60">
-        <p className="flex items-center gap-1.5">
-          <Puzzle size={12} className="shrink-0 text-primary" aria-hidden="true" />
-          Tap any gold-outlined white box to adjust a value, then beam your fix!
-        </p>
-        <span className="inline-flex items-center gap-1 text-[11px] font-bold text-primary/80">
-          <HelpCircle size={12} aria-hidden="true" />
-          Hover any block to peek its JS
-        </span>
       </div>
     </div>
   );

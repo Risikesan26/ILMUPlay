@@ -89,11 +89,11 @@ export function MissionWorkbench({
     sessionStorage.setItem(draftKey(bug.id), source);
   }, [bug.id]);
 
-  // Reset spotlight when moving to another bug
+  // Reset spotlight when moving to another bug or toggling back to Mini-Toy
   useEffect(() => {
     setSpotlightActive(false);
     setSpotlightBlockIds([]);
-  }, [bug.id]);
+  }, [bug.id, lessonStage]);
 
   const handleRequestMentorGuide = useCallback(() => {
     setSpotlightActive(true);
@@ -414,14 +414,14 @@ function DebugStage({
 
   return (
     <>
-    <section className="overflow-hidden rounded-[1.75rem] border-2 border-navy/10 bg-white shadow-[0_12px_28px_rgba(27,36,64,0.08)]">
-      {/* Clean Code Lab Header — equal priority for Block Coding & JavaScript */}
-      <div className="flex flex-wrap items-center justify-between gap-2 border-b border-navy/10 bg-[#1B1F47] px-5 py-3 text-white">
-        <div className="flex items-center gap-2.5">
+    <section className="overflow-hidden rounded-3xl border border-navy/10 bg-white shadow-[0_10px_28px_rgba(27,36,64,0.07)]">
+      {/* Clean Code Lab Header — Blocks/JS switch + single Highlight toggle */}
+      <div className="flex flex-wrap items-center justify-between gap-2 border-b border-navy/10 bg-[#1B1F47] px-4 py-2.5 text-white">
+        <div className="flex items-center gap-2">
           <span className="flex h-7 w-7 items-center justify-center rounded-lg bg-white/15 text-[#FFC93C]" aria-hidden="true">
             {mode === "blocks" ? <Puzzle size={15} /> : <Code2 size={15} />}
           </span>
-          <h2 className="font-display text-sm font-black tracking-wide text-white sm:text-base">
+          <h2 className="font-display text-sm font-black tracking-wide text-white">
             {solved
               ? mode === "blocks"
                 ? "Your Working Blocks"
@@ -430,52 +430,70 @@ function DebugStage({
           </h2>
         </div>
 
-        <div
-          role="group"
-          aria-label="Coding mode"
-          className="flex items-center rounded-full border border-white/15 bg-white/10 p-0.5"
-        >
-          <button
-            type="button"
-            className={`inline-flex cursor-pointer items-center gap-1.5 rounded-full px-3 py-1 text-xs font-extrabold transition-all ${
-              mode === "blocks" ? "bg-white text-[#1B1F47] shadow-sm" : "text-white/75 hover:text-white"
-            }`}
-            aria-pressed={mode === "blocks"}
-            onClick={() => {
-              if (!currentBlocks) {
-                setError("This draft has custom JavaScript outside the visual blocks. Keep editing in JavaScript, or click Reset to switch back to Block Coding.");
-              } else {
+        <div className="flex flex-wrap items-center gap-2">
+          {!solved && (
+            <button
+              type="button"
+              onClick={() => (spotlightActive ? onDismissSpotlight() : onRequestMentorGuide())}
+              data-testid="block-mentor-guide-btn"
+              className={`inline-flex cursor-pointer items-center gap-1 rounded-full px-3 py-1 text-[11px] font-extrabold transition-all ${
+                spotlightActive
+                  ? "bg-[#FFC93C] text-[#1B1F47]"
+                  : "bg-white/12 text-[#FFE58F] hover:bg-white/20"
+              }`}
+            >
+              <Sparkles size={12} aria-hidden="true" />
+              {spotlightActive ? "Highlighted" : "Show Bug"}
+            </button>
+          )}
+
+          <div
+            role="group"
+            aria-label="Coding mode"
+            className="flex items-center rounded-full border border-white/15 bg-white/10 p-0.5"
+          >
+            <button
+              type="button"
+              className={`inline-flex cursor-pointer items-center gap-1 rounded-full px-2.5 py-1 text-xs font-extrabold transition-all ${
+                mode === "blocks" ? "bg-white text-[#1B1F47] shadow-sm" : "text-white/75 hover:text-white"
+              }`}
+              aria-pressed={mode === "blocks"}
+              onClick={() => {
+                if (!currentBlocks) {
+                  setError("This draft has custom JavaScript outside the visual blocks. Keep editing in JavaScript, or click Reset to switch back to Block Coding.");
+                } else {
+                  setError("");
+                  setPeekPartner(false);
+                  setMode("blocks");
+                  updateSettings({ preferredEditor: "blocks" });
+                }
+              }}
+            >
+              <Puzzle size={12} aria-hidden="true" />
+              Blocks
+            </button>
+            <button
+              type="button"
+              className={`inline-flex cursor-pointer items-center gap-1 rounded-full px-2.5 py-1 text-xs font-extrabold transition-all ${
+                mode === "text" ? "bg-white text-[#1B1F47] shadow-sm" : "text-white/75 hover:text-white"
+              }`}
+              aria-pressed={mode === "text"}
+              onClick={() => {
                 setError("");
                 setPeekPartner(false);
-                setMode("blocks");
-                updateSettings({ preferredEditor: "blocks" });
-              }
-            }}
-          >
-            <Puzzle size={12} aria-hidden="true" />
-            Block Coding
-          </button>
-          <button
-            type="button"
-            className={`inline-flex cursor-pointer items-center gap-1.5 rounded-full px-3 py-1 text-xs font-extrabold transition-all ${
-              mode === "text" ? "bg-white text-[#1B1F47] shadow-sm" : "text-white/75 hover:text-white"
-            }`}
-            aria-pressed={mode === "text"}
-            onClick={() => {
-              setError("");
-              setPeekPartner(false);
-              setMode("text");
-              updateSettings({ preferredEditor: "text" });
-            }}
-          >
-            <Code2 size={12} aria-hidden="true" />
-            JavaScript
-          </button>
+                setMode("text");
+                updateSettings({ preferredEditor: "text" });
+              }}
+            >
+              <Code2 size={12} aria-hidden="true" />
+              JS
+            </button>
+          </div>
         </div>
       </div>
 
-      {/* Editor Surface — preserves student's chosen mode (Blocks OR JS) even when solved */}
-      <div className="space-y-3.5 p-4 sm:p-5">
+      {/* Editor Surface — clean, spacious, zero duplicate cards */}
+      <div className="space-y-3 p-4">
         {mode === "blocks" && currentBlocks ? (
           solved ? (
             <MissionBlocksPreview mission={bug.mission} values={currentBlocks} solved />
@@ -489,88 +507,33 @@ function DebugStage({
                 onChange={update}
                 spotlightActive={spotlightActive}
                 spotlightBlockIds={spotlightBlockIds}
-                onRequestMentorGuide={onRequestMentorGuide}
-                onDismissSpotlight={onDismissSpotlight}
               />
               {peekPartner && (
-                <div className="space-y-1">
-                  <p className="flex items-center gap-1.5 px-1 text-[11px] font-extrabold uppercase tracking-wider text-primary">
-                    <Code2 size={12} aria-hidden="true" />
-                    Matching JavaScript
-                  </p>
-                  <pre className="max-h-36 overflow-auto rounded-xl bg-[#121633] p-3 font-mono text-xs leading-5 text-emerald-200">
-                    {code}
-                  </pre>
-                </div>
+                <pre className="max-h-36 overflow-auto rounded-xl bg-[#121633] p-3 font-mono text-xs leading-5 text-emerald-200">
+                  {code}
+                </pre>
               )}
             </>
           )
         ) : (
           <>
-            {!solved && (
-              <div className="flex flex-wrap items-center justify-between gap-2 px-0.5">
-                <span className="text-[11px] font-bold text-navy/60">
-                  Edit the JavaScript below, then beam your fix to your console.
-                </span>
-                <button
-                  type="button"
-                  onClick={() => (spotlightActive ? onDismissSpotlight() : onRequestMentorGuide())}
-                  className={`inline-flex cursor-pointer items-center gap-1.5 rounded-full px-3 py-1 text-[11px] font-black transition-all ${
-                    spotlightActive
-                      ? "border border-amber-400 bg-amber-100 text-amber-950 hover:bg-amber-200/80"
-                      : "bg-gradient-to-r from-[#F4711C] to-[#FF9436] text-white shadow-xs hover:brightness-105"
-                  }`}
-                >
-                  <Sparkles size={12} aria-hidden="true" />
-                  {spotlightActive ? "Hide Code Spotlight" : "Mentor: Show Where & Why"}
-                </button>
-              </div>
-            )}
-
             {!solved && spotlightActive && jsDiagnosis && (
               <div
                 role="region"
                 aria-label="ILMU Mentor JavaScript Spotlight"
-                className="space-y-2 rounded-2xl border-2 border-amber-300 bg-gradient-to-r from-amber-50 via-[#FFF9EC] to-orange-50/70 p-3.5 text-xs text-navy shadow-sm"
+                className="flex flex-wrap items-center gap-1.5 rounded-xl bg-amber-50 px-3 py-1.5 text-xs ring-1 ring-amber-200"
               >
-                <div className="flex items-center justify-between gap-2">
-                  <span className="inline-flex items-center gap-1.5 text-[11px] font-black uppercase tracking-wider text-tangerine-deep">
-                    <Compass size={13} aria-hidden="true" />
-                    ILMU Mentor · Where to Change &amp; Why
-                  </span>
-                  <button
-                    type="button"
-                    onClick={onDismissSpotlight}
-                    className="inline-flex cursor-pointer items-center gap-1 rounded-full bg-white/80 px-2 py-0.5 text-[10px] font-extrabold text-navy/60 hover:bg-white hover:text-navy"
-                  >
-                    <X size={11} aria-hidden="true" />
-                    Hide
-                  </button>
-                </div>
+                <Compass size={13} className="shrink-0 text-tangerine-deep" aria-hidden="true" />
+                <span className="font-extrabold text-tangerine-deep">Check:</span>
                 {jsDiagnosis.targets.map((target) => (
-                  <div key={target.blockId} className="space-y-1 rounded-xl bg-white/90 px-3 py-2 shadow-2xs">
-                    <div className="flex flex-wrap items-center justify-between gap-1.5">
-                      <span className="font-extrabold text-navy">
-                        <span className="mr-1.5 rounded bg-amber-100 px-1.5 py-0.5 text-[10px] font-black uppercase text-amber-900">
-                          Where
-                        </span>
-                        {target.whereJs}
-                      </span>
-                      <code
-                        className={`rounded-lg px-2 py-0.5 font-mono text-[11px] font-black ${
-                          target.isFixed ? "bg-emerald-100 text-emerald-800" : "bg-navy/5 text-navy"
-                        }`}
-                      >
-                        {target.jsLine}
-                      </code>
-                    </div>
-                    <p className="font-semibold text-navy/80">
-                      <span className="mr-1.5 rounded bg-primary/10 px-1.5 py-0.5 text-[10px] font-black uppercase text-primary">
-                        Why
-                      </span>
-                      {target.why}
-                    </p>
-                  </div>
+                  <code
+                    key={target.blockId}
+                    className={`rounded-md px-2 py-0.5 font-mono text-[11px] font-black ${
+                      target.isFixed ? "bg-emerald-100 text-emerald-800" : "bg-white text-navy ring-1 ring-amber-300"
+                    }`}
+                  >
+                    {target.jsLine}
+                  </code>
                 ))}
               </div>
             )}
@@ -583,7 +546,7 @@ function DebugStage({
               readOnly={solved}
               value={code}
               onChange={(event) => update(event.target.value)}
-              className="min-h-56 w-full rounded-2xl border-2 border-navy/10 bg-[#121633] p-4 font-mono text-sm leading-6 text-[#E2E8F0] focus:border-primary focus:outline-none"
+              className="min-h-[380px] w-full rounded-2xl border-2 border-navy/10 bg-[#121633] p-4 font-mono text-sm leading-6 text-[#E2E8F0] focus:border-primary focus:outline-none"
             />
             {!solved && peekPartner && currentBlocks && (
               <MissionBlocksPreview

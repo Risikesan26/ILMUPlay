@@ -13,11 +13,11 @@ const VOICE = process.env.MENTOR_TTS_VOICE || "en-SG-LunaNeural";
 const OUT_DIR = join(process.cwd(), "public", "audio");
 
 const INTROS = {
-  m1: "Eh, hold on! Pressing UP is making your kite fly DOWN instead! Try the mini sky below to see why minus flies up, then let's fix it in Code Lab.",
-  m2: "Alamak, you caught the gold coins, but your score didn't budge! Tap Grab Coin below to see how a variable updates, then fix it with Blocks or JavaScript.",
-  m3: "Whoa, your kite just flew straight through the storm cloud! Test the crash gate below to spot the backwards condition, then let's repair it in Code Lab.",
-  m4: "Hmm, the sky feels a bit empty, only one obstacle showed up! Try switching the loop from one to five times below, then beam the fix to your console.",
-  m5: "Your shield is glowing nicely, but crashes are still costing lives! Test what the shield function returns below, then let's fix it in Code Lab.",
+  m1: "Pressing UP makes your kite dive DOWN! Test the signs below, then fix it in Code Lab.",
+  m2: "You caught the coins, but your score stayed at 0! Test the block below to see why.",
+  m3: "Your kite flew straight through the obstacle! Flip the condition below to see why.",
+  m4: "Only one obstacle appeared in the sky! Try changing the repeat count below.",
+  m5: "Your shield is glowing, yet hits still cost lives! Test what the return block sends back.",
 };
 
 function escapeXml(text) {
