@@ -26,6 +26,10 @@
 
 constexpr int W = 320, H = 240, TILE = 16;
 
+// Built-in Wi-Fi credentials (auto-connects on boot — no Serial Monitor needed)
+constexpr const char* DEFAULT_WIFI_SSID = "Risikesan";
+constexpr const char* DEFAULT_WIFI_PASS = "risi2605";
+
 // RGB565 brand palette matching ILMUplay Go + Studio
 constexpr uint16_t GOLD        = 0xFE46;  // #FFCA31
 constexpr uint16_t CREAM       = 0xFF7A;  // #FFEED5
@@ -455,7 +459,7 @@ void renderTile(Tile& t) {
 
     t.roundBox(18, 148, 284, 48, INK);
     char infoLine[44];
-    snprintf(infoLine, sizeof(infoLine), "Wi-Fi: %s", WiFi.status() == WL_CONNECTED ? "Connected" : "Offline (set via USB)");
+    snprintf(infoLine, sizeof(infoLine), "Wi-Fi: %s", WiFi.status() == WL_CONNECTED ? "Connected" : "Connecting...");
     t.label(24, 155, infoLine, WiFi.status() == WL_CONNECTED ? EMERALD : GOLD, 1);
     if (confirmResetArmed) {
       t.label(24, 173, "Press SW AGAIN to reset all 5 tasks!", CORAL, 1);
@@ -1062,8 +1066,9 @@ void setup() {
   WiFi.mode(WIFI_STA);
   // Use one retry timer, including networks that were absent during boot.
   WiFi.setAutoReconnect(false);
-  wifiSsid = saved.getString("ssid", "");
-  wifiPassword = saved.getString("password", "");
+  // Always connect using the hardcoded Wi-Fi credentials on boot
+  wifiSsid = DEFAULT_WIFI_SSID;
+  wifiPassword = DEFAULT_WIFI_PASS;
   attemptWiFi(millis());
 
   logSerial("ILMUplay Handheld booted -> " + studioBase);

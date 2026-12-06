@@ -1,8 +1,9 @@
 "use client";
 
 import * as Blockly from "blockly";
-import { useEffect, useRef } from "react";
-import { Check, Puzzle } from "lucide-react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { ArrowLeft, Check, Compass, HelpCircle, Puzzle, Sparkles, X } from "lucide-react";
+import { diagnoseMissionCode, type TargetDiagnostic } from "@/lib/mission-guide";
 
 // ---------------------------------------------------------------------------
 // Detailed Scratch-style Block Coding for all 5 Wau Adventure missions.
@@ -486,13 +487,16 @@ function PreviewBlockNode({
   mission,
   node,
   values,
+  highlightIds,
 }: {
   mission: string;
   node: BlockNode;
   values: string[];
+  highlightIds?: Set<string>;
 }) {
   const color = CATEGORY_META[node.category].color;
   const hasField = node.patchIndex !== undefined;
+  const isHighlighted = Boolean(highlightIds?.has(node.id));
   const [before, after = ""] = hasField ? node.label.split("%1") : [node.label, ""];
   const rawVal = hasField ? (values[node.patchIndex!] ?? "") : "";
   const shownVal = hasField ? displayLabelForValue(mission, node.patchIndex!, rawVal) : "";
@@ -509,15 +513,28 @@ function PreviewBlockNode({
       <div
         style={{ backgroundColor: color }}
         title={node.jsHint}
-        className={`inline-flex flex-wrap items-center gap-1.5 border border-black/15 px-3.5 py-2 font-display text-xs font-extrabold text-white shadow-xs sm:text-[13px] ${headerRadius}`}
+        className={`inline-flex flex-wrap items-center gap-1.5 border px-3.5 py-2 font-display text-xs font-extrabold text-white shadow-xs sm:text-[13px] ${headerRadius} ${
+          isHighlighted
+            ? "border-[#FFC93C] ring-2 ring-[#FFC93C] shadow-[0_0_16px_rgba(255,201,60,0.65)]"
+            : "border-black/15"
+        }`}
       >
         <span>{before.trim()}</span>
         {hasField && (
-          <span className="rounded-lg bg-white px-2.5 py-0.5 font-mono text-xs font-black text-navy shadow-inner ring-2 ring-white/50">
+          <span
+            className={`rounded-lg bg-white px-2.5 py-0.5 font-mono text-xs font-black text-navy shadow-inner ring-2 ${
+              isHighlighted ? "ring-[#F4711C]" : "ring-white/50"
+            }`}
+          >
             {shownVal}
           </span>
         )}
         {after.trim() && <span>{after.trim()}</span>}
+        {isHighlighted && (
+          <span className="ml-1 rounded-full bg-[#FFC93C] px-2 py-0.5 text-[10px] font-black text-[#1B1F47]">
+            Change here
+          </span>
+        )}
       </div>
 
       {node.kind === "container" && node.children && node.children.length > 0 && (
@@ -526,7 +543,13 @@ function PreviewBlockNode({
           className="ml-3 flex flex-col items-start gap-1 border-l-[6px] py-1.5 pl-2.5"
         >
           {node.children.map((child) => (
-            <PreviewBlockNode key={child.id} mission={mission} node={child} values={values} />
+            <PreviewBlockNode
+              key={child.id}
+              mission={mission}
+              node={child}
+              values={values}
+              highlightIds={highlightIds}
+            />
           ))}
         </div>
       )}
@@ -551,13 +574,16 @@ export function MissionBlocksPreview({
   mission,
   values,
   solved = false,
+  highlightBlockIds = [],
 }: {
   mission: string;
   values: string[];
   solved?: boolean;
+  highlightBlockIds?: string[];
 }) {
   const program = MISSION_PROGRAMS[mission] ?? [];
   const categories = collectCategories(program);
+  const highlightSet = useMemo(() => new Set(highlightBlockIds), [highlightBlockIds]);
 
   return (
     <div
@@ -586,7 +612,13 @@ export function MissionBlocksPreview({
 
       <div className="flex flex-col items-start gap-1">
         {program.map((node) => (
-          <PreviewBlockNode key={node.id} mission={mission} node={node} values={values} />
+          <PreviewBlockNode
+            key={node.id}
+            mission={mission}
+            node={node}
+            values={values}
+            highlightIds={solved ? undefined : highlightSet}
+          />
         ))}
       </div>
 
@@ -697,18 +729,40 @@ function registerBlockDefs(mission: string, nodes: BlockNode[], patches: Patch[]
   }
 }
 
+type PointerMarker = {
+  blockId: string;
+  label: string;
+  isFixed: boolean;
+  left: number;
+  top: number;
+};
+
 export default function MissionBlocks({
   mission,
   starter,
   values,
   onChange,
+  spotlightActive = false,
+  spotlightBlockIds = [],
+  onRequestMentorGuide,
+  onDismissSpotlight,
 }: {
   mission: string;
   starter: string;
   values: string[];
   onChange: (code: string) => void;
+  /** When true, ILMU Mentor visibly spotlights the target editable block(s) and explains why. */
+  spotlightActive?: boolean;
+  /** Optional explicit block IDs returned by ILMU Mentor; defaults to still-buggy blocks. */
+  spotlightBlockIds?: string[];
+  /** Triggered when the student clicks "Mentor: Where do I change?" in the Block Coding toolbar. */
+  onRequestMentorGuide?: () => void;
+  /** Dismisses the active spotlight overlay. */
+  onDismissSpotlight?: () => void;
 }) {
   const host = useRef<HTMLDivElement>(null);
+  const workspaceRef = useRef<Blockly.WorkspaceSvg | null>(null);
+  const blockMapRef = useRef<Map<string, Blockly.BlockSvg>>(new Map());
   const latestValues = useRef(values);
   latestValues.current = values;
   const commit = useRef(onChange);
@@ -718,6 +772,130 @@ export default function MissionBlocks({
 
   const program = MISSION_PROGRAMS[mission] ?? [];
   const categories = collectCategories(program);
+
+  // Live per-block diagnostics (updates immediately whenever the student edits a pill!)
+  const diagnosis = useMemo(
+    () => diagnoseMissionCode(mission, undefined, values),
+    [mission, values],
+  );
+
+  // Selected target chip inside the Mentor Spotlight banner
+  const [focusedBlockId, setFocusedBlockId] = useState<string | null>(null);
+  const [pointers, setPointers] = useState<PointerMarker[]>([]);
+
+  // Active target IDs to spotlight: prefer still-buggy blocks so fixed ones turn green
+  const activeTargetIds = useMemo(() => {
+    if (!spotlightActive || !diagnosis) return [] as string[];
+    const unfixed = diagnosis.unfixedBlockIds;
+    if (unfixed.length > 0) return unfixed;
+    if (spotlightBlockIds.length > 0) return spotlightBlockIds;
+    return diagnosis.targets.map((t) => t.blockId);
+  }, [spotlightActive, diagnosis, spotlightBlockIds]);
+
+  const activeTarget: TargetDiagnostic | null = useMemo(() => {
+    if (!diagnosis || diagnosis.targets.length === 0) return null;
+    if (focusedBlockId) {
+      const found = diagnosis.targets.find((t) => t.blockId === focusedBlockId);
+      if (found) return found;
+    }
+    return (
+      diagnosis.targets.find((t) => !t.isFixed) ??
+      diagnosis.targets[0] ??
+      null
+    );
+  }, [diagnosis, focusedBlockId]);
+
+  // Keep focused target synced when mission changes or student fixes the currently focused block
+  useEffect(() => {
+    if (!diagnosis) return;
+    const stillUnfixed = diagnosis.targets.find((t) => !t.isFixed);
+    if (stillUnfixed) {
+      setFocusedBlockId((prev) => {
+        if (prev && diagnosis.targets.some((t) => t.blockId === prev && !t.isFixed)) {
+          return prev;
+        }
+        return stillUnfixed.blockId;
+      });
+    } else if (diagnosis.targets[0]) {
+      setFocusedBlockId((prev) => prev ?? diagnosis.targets[0].blockId);
+    }
+  }, [diagnosis]);
+
+  const recomputePointers = useCallback(() => {
+    const hostEl = host.current;
+    if (!hostEl || !spotlightActive || !diagnosis) {
+      setPointers([]);
+      return;
+    }
+    const hostRect = hostEl.getBoundingClientRect();
+    if (hostRect.width === 0 || hostRect.height === 0) return;
+
+    const next: PointerMarker[] = [];
+    for (const [idx, target] of diagnosis.targets.entries()) {
+      const blk = blockMapRef.current.get(target.blockId);
+      if (!blk) continue;
+      const fieldEl = blk.getField("VALUE")?.getSvgRoot();
+      const rootEl = blk.getSvgRoot();
+      const pathEl = rootEl?.querySelector(":scope > path.blocklyPath");
+      const anchorRect =
+        fieldEl?.getBoundingClientRect() ??
+        pathEl?.getBoundingClientRect() ??
+        rootEl?.getBoundingClientRect();
+      if (!anchorRect || anchorRect.width === 0) continue;
+
+      const relTop = anchorRect.top - hostRect.top + anchorRect.height / 2;
+
+      // Place badge neatly outside the right edge of the block's top row so it
+      // never overlaps trailing labels like "then" or "(coin points)".
+      let rowRight = anchorRect.right;
+      if (rootEl) {
+        const directEls = rootEl.querySelectorAll(":scope > g.blocklyEditableField, :scope > g > text, :scope > text");
+        directEls.forEach((el) => {
+          const r = el.getBoundingClientRect();
+          if (r.width > 0 && Math.abs((r.top + r.height / 2) - (anchorRect.top + anchorRect.height / 2)) < 22) {
+            if (r.right > rowRight) rowRight = r.right;
+          }
+        });
+      }
+      const relRight = rowRight - hostRect.left + 16;
+
+      // Only show badge while inside the visible canvas viewport
+      if (relTop < 14 || relTop > hostRect.height - 14) continue;
+
+      const clampedLeft = Math.min(Math.max(relRight, 16), Math.max(16, hostRect.width - 134));
+      const badgeLabel = target.isFixed
+        ? "Looks good!"
+        : diagnosis.targets.length > 1
+          ? `Edit #${idx + 1}`
+          : "Edit here";
+
+      next.push({
+        blockId: target.blockId,
+        label: badgeLabel,
+        isFixed: target.isFixed,
+        left: clampedLeft,
+        top: relTop,
+      });
+    }
+    setPointers(next);
+  }, [spotlightActive, diagnosis]);
+
+  const recomputeRef = useRef(recomputePointers);
+  recomputeRef.current = recomputePointers;
+
+  const focusBlock = useCallback((blockId: string) => {
+    setFocusedBlockId(blockId);
+    const ws = workspaceRef.current;
+    const blk = blockMapRef.current.get(blockId);
+    if (ws && blk) {
+      try {
+        ws.centerOnBlock(blk.id, true);
+      } catch {
+        // ignore if workspace is mid-dispose
+      }
+      window.requestAnimationFrame(() => recomputeRef.current());
+    }
+  }, []);
 
   useEffect(() => {
     if (!host.current) return;
@@ -736,8 +914,10 @@ export default function MissionBlocks({
       move: { scrollbars: { horizontal: true, vertical: true }, drag: true, wheel: false },
       zoom: { controls: true, wheel: false, startScale: 0.9, maxScale: 1.35, minScale: 0.55, scaleSpeed: 1.15 },
     });
+    workspaceRef.current = workspace;
 
     const patchBlocks: (Blockly.BlockSvg | null)[] = patches.map(() => null);
+    const blockMap = new Map<string, Blockly.BlockSvg>();
 
     const buildStack = (list: BlockNode[]): Blockly.BlockSvg | null => {
       let first: Blockly.BlockSvg | null = null;
@@ -748,6 +928,7 @@ export default function MissionBlocks({
         const block = workspace.newBlock(type) as Blockly.BlockSvg;
         block.setDeletable(false);
         block.setMovable(false);
+        blockMap.set(node.id, block);
 
         if (node.patchIndex !== undefined) {
           const val = latestValues.current[node.patchIndex];
@@ -758,6 +939,10 @@ export default function MissionBlocks({
         }
 
         block.initSvg();
+
+        if (node.patchIndex !== undefined) {
+          block.getSvgRoot()?.classList.add("ilmu-block-editable");
+        }
 
         if (node.kind === "container" && node.children && node.children.length > 0) {
           const childHead = buildStack(node.children);
@@ -778,6 +963,7 @@ export default function MissionBlocks({
     };
 
     const rootBlock = buildStack(nodes);
+    blockMapRef.current = blockMap;
     if (rootBlock) {
       rootBlock.moveBy(16, 14);
       workspace.render();
@@ -796,11 +982,16 @@ export default function MissionBlocks({
         }
         workspace.scrollCenter();
       }
+      window.requestAnimationFrame(() => recomputeRef.current());
     };
 
     const rafId = window.requestAnimationFrame(fitWorkspace);
 
     workspace.addChangeListener((event) => {
+      if (event.type === Blockly.Events.VIEWPORT_CHANGE) {
+        recomputeRef.current();
+        return;
+      }
       if (event.type !== Blockly.Events.BLOCK_CHANGE) return;
       const normStarter = starter.replace(/\r\n/g, "\n");
       const source = patches.reduce((code, patch, index) => {
@@ -809,22 +1000,76 @@ export default function MissionBlocks({
         return code.replace(patch.line, changeLine(mission, index, patch.line, nextVal));
       }, normStarter);
       commit.current(source);
+      window.requestAnimationFrame(() => recomputeRef.current());
     });
 
-    const resize = new ResizeObserver(() => Blockly.svgResize(workspace));
+    const resize = new ResizeObserver(() => {
+      Blockly.svgResize(workspace);
+      recomputeRef.current();
+    });
     resize.observe(host.current);
 
     return () => {
       window.cancelAnimationFrame(rafId);
       resize.disconnect();
+      blockMapRef.current = new Map();
+      workspaceRef.current = null;
       workspace.dispose();
     };
   }, [mission, starter]);
 
+  // Apply SVG spotlight / fixed / muted classes dynamically without rebuilding Blockly
+  useEffect(() => {
+    const map = blockMapRef.current;
+    if (map.size === 0) return;
+
+    const spotlightSet = new Set(activeTargetIds);
+    const fixedSet = new Set(diagnosis?.fixedBlockIds ?? []);
+    const allEditableSet = new Set(diagnosis?.targets.map((t) => t.blockId) ?? []);
+
+    for (const [nodeId, block] of map.entries()) {
+      const root = block.getSvgRoot();
+      if (!root) continue;
+      root.classList.remove("ilmu-block-spotlight", "ilmu-block-fixed", "ilmu-block-muted");
+
+      if (!spotlightActive) continue;
+
+      if (spotlightSet.has(nodeId) && !fixedSet.has(nodeId)) {
+        root.classList.add("ilmu-block-spotlight");
+      } else if (allEditableSet.has(nodeId) && fixedSet.has(nodeId)) {
+        root.classList.add("ilmu-block-fixed");
+      } else {
+        root.classList.add("ilmu-block-muted");
+      }
+    }
+
+    if (spotlightActive) {
+      const primaryId =
+        (focusedBlockId && spotlightSet.has(focusedBlockId) ? focusedBlockId : null) ??
+        activeTargetIds[0] ??
+        diagnosis?.targets[0]?.blockId;
+      const ws = workspaceRef.current;
+      const targetBlk = primaryId ? map.get(primaryId) : undefined;
+      if (ws && targetBlk) {
+        try {
+          ws.centerOnBlock(targetBlk.id, true);
+        } catch {
+          // ignore
+        }
+      }
+      const raf = window.requestAnimationFrame(() => recomputeRef.current());
+      return () => window.cancelAnimationFrame(raf);
+    }
+
+    setPointers([]);
+  }, [spotlightActive, activeTargetIds, diagnosis, focusedBlockId]);
+
+  const unfixedCount = diagnosis?.unfixedBlockIds.length ?? 0;
+
   return (
-    <div className="space-y-2">
-      {/* Category Legend Strip */}
-      <div className="flex flex-wrap items-center justify-between gap-2 px-1">
+    <div className="space-y-2.5">
+      {/* Category Legend Strip + Direct ILMU Mentor Spotlight Trigger */}
+      <div className="flex flex-wrap items-center justify-between gap-2 px-0.5">
         <div className="flex flex-wrap items-center gap-2.5">
           {categories.map((cat) => (
             <span key={cat} className="inline-flex items-center gap-1 text-[11px] font-extrabold text-navy/70">
@@ -837,22 +1082,166 @@ export default function MissionBlocks({
             </span>
           ))}
         </div>
-        <span className="text-[11px] font-bold text-primary">
+
+        <button
+          type="button"
+          onClick={() => {
+            if (spotlightActive && onDismissSpotlight) {
+              onDismissSpotlight();
+            } else {
+              onRequestMentorGuide?.();
+            }
+          }}
+          data-testid="block-mentor-guide-btn"
+          className={`inline-flex cursor-pointer items-center gap-1.5 rounded-full px-3 py-1 text-[11px] font-black transition-all ${
+            spotlightActive
+              ? "border border-amber-400 bg-amber-100 text-amber-950 shadow-xs hover:bg-amber-200/80"
+              : "bg-gradient-to-r from-[#F4711C] to-[#FF9436] text-white shadow-[0_3px_10px_rgba(244,113,28,0.3)] hover:brightness-105"
+          }`}
+        >
+          <Sparkles size={12} aria-hidden="true" />
+          {spotlightActive ? "Hide Block Spotlight" : "Mentor: Show Where & Why"}
+        </button>
+      </div>
+
+      {/* Interactive ILMU Mentor Spotlight Callout Banner */}
+      {spotlightActive && diagnosis && activeTarget && (
+        <div
+          role="region"
+          aria-label="ILMU Mentor Block Spotlight"
+          data-testid="block-mentor-spotlight"
+          className={`rounded-2xl border-2 p-3.5 shadow-sm transition-colors ${
+            diagnosis.allTargetsFixed
+              ? "border-emerald-300 bg-gradient-to-r from-emerald-50 to-teal-50/70 text-emerald-950"
+              : "border-amber-300 bg-gradient-to-r from-amber-50 via-[#FFF9EC] to-orange-50/70 text-navy"
+          }`}
+        >
+          <div className="flex flex-wrap items-center justify-between gap-2">
+            <span className="inline-flex items-center gap-1.5 text-[11px] font-black uppercase tracking-wider text-tangerine-deep">
+              <Compass size={13} aria-hidden="true" />
+              {diagnosis.allTargetsFixed
+                ? "ILMU Mentor · All blocks look ready!"
+                : `ILMU Mentor Spotlight · ${unfixedCount} ${unfixedCount === 1 ? "block" : "blocks"} to adjust`}
+            </span>
+            {onDismissSpotlight && (
+              <button
+                type="button"
+                onClick={onDismissSpotlight}
+                aria-label="Close block spotlight"
+                className="inline-flex cursor-pointer items-center gap-1 rounded-full bg-white/80 px-2 py-0.5 text-[10px] font-extrabold text-navy/60 hover:bg-white hover:text-navy"
+              >
+                <X size={11} aria-hidden="true" />
+                Hide
+              </button>
+            )}
+          </div>
+
+          {/* Clickable target step chips (jump straight to each editable block!) */}
+          <div className="mt-2 flex flex-wrap gap-1.5">
+            {diagnosis.targets.map((target, index) => {
+              const selected = target.blockId === activeTarget.blockId;
+              return (
+                <button
+                  key={target.blockId}
+                  type="button"
+                  onClick={() => focusBlock(target.blockId)}
+                  className={`inline-flex cursor-pointer items-center gap-1.5 rounded-xl border px-2.5 py-1 text-[11px] font-extrabold transition-all ${
+                    target.isFixed
+                      ? selected
+                        ? "border-emerald-500 bg-emerald-500 text-white shadow-xs"
+                        : "border-emerald-300 bg-emerald-100/90 text-emerald-900 hover:bg-emerald-200/70"
+                      : selected
+                        ? "border-tangerine bg-tangerine text-white shadow-xs"
+                        : "border-amber-300 bg-white text-navy hover:border-tangerine/60"
+                  }`}
+                >
+                  <span
+                    className={`flex h-4 w-4 items-center justify-center rounded-full text-[10px] font-black ${
+                      target.isFixed
+                        ? selected
+                          ? "bg-white/25 text-white"
+                          : "bg-emerald-600 text-white"
+                        : selected
+                          ? "bg-white/25 text-white"
+                          : "bg-amber-200 text-amber-950"
+                    }`}
+                  >
+                    {target.isFixed ? <Check size={10} strokeWidth={3} /> : index + 1}
+                  </span>
+                  <span>{target.shortLabel}:</span>
+                  <code className="rounded bg-black/10 px-1.5 py-0.5 font-mono text-[10px] font-black">
+                    {target.displayValue}
+                  </code>
+                </button>
+              );
+            })}
+          </div>
+
+          {/* Crystal-clear WHERE & WHY for the focused block */}
+          <div className="mt-2.5 space-y-1 rounded-xl bg-white/90 px-3 py-2 text-xs leading-relaxed shadow-2xs">
+            <p className="font-bold text-navy">
+              <span className="mr-1.5 inline-flex items-center rounded bg-amber-100 px-1.5 py-0.5 text-[10px] font-black uppercase text-amber-900">
+                Where
+              </span>
+              {activeTarget.whereBlocks}
+            </p>
+            <p className="font-semibold text-navy/80">
+              <span className="mr-1.5 inline-flex items-center rounded bg-primary/10 px-1.5 py-0.5 text-[10px] font-black uppercase text-primary">
+                Why
+              </span>
+              {activeTarget.why}
+            </p>
+          </div>
+        </div>
+      )}
+
+      {/* Scratch-Style Interactive Blockly Canvas + Live-Tracked Pointer Badges */}
+      <div className="relative">
+        <div
+          ref={host}
+          aria-label="Mission block coding workspace"
+          className={`w-full overflow-hidden rounded-2xl border-2 bg-[#F6F8FF] transition-all ${
+            spotlightActive
+              ? "h-[300px] border-amber-400 shadow-[0_0_0_3px_rgba(255,201,60,0.25)] sm:h-[330px]"
+              : "h-[380px] border-navy/10 sm:h-[420px]"
+          }`}
+        />
+
+        {/* Floating non-blocking pointer pills anchored directly beside target white boxes */}
+        {spotlightActive && pointers.length > 0 && (
+          <div className="pointer-events-none absolute inset-0 overflow-hidden rounded-2xl" aria-hidden="true">
+            {pointers.map((marker) => (
+              <div
+                key={marker.blockId}
+                style={{ left: `${marker.left}px`, top: `${marker.top}px` }}
+                className={`ilmu-pointer-badge absolute inline-flex items-center gap-1 rounded-full border px-2.5 py-1 text-[11px] font-black shadow-md ${
+                  marker.isFixed
+                    ? "border-emerald-300 bg-emerald-600 text-white"
+                    : "border-[#FFE58F] bg-[#1B1F47] text-[#FFE58F]"
+                }`}
+              >
+                {marker.isFixed ? (
+                  <Check size={11} strokeWidth={3} />
+                ) : (
+                  <ArrowLeft size={12} strokeWidth={3} className="text-[#FFC93C]" />
+                )}
+                <span>{marker.label}</span>
+              </div>
+            ))}
+          </div>
+        )}
+      </div>
+
+      <div className="flex flex-wrap items-center justify-between gap-2 px-1 text-[11px] font-bold text-navy/60">
+        <p className="flex items-center gap-1.5">
+          <Puzzle size={12} className="shrink-0 text-primary" aria-hidden="true" />
+          Tap any gold-outlined white box to adjust a value, then beam your fix!
+        </p>
+        <span className="inline-flex items-center gap-1 text-[11px] font-bold text-primary/80">
+          <HelpCircle size={12} aria-hidden="true" />
           Hover any block to peek its JS
         </span>
       </div>
-
-      {/* Scratch-Style Interactive Blockly Canvas */}
-      <div
-        ref={host}
-        aria-label="Mission block coding workspace"
-        className="h-[380px] w-full overflow-hidden rounded-2xl border-2 border-navy/10 bg-[#F6F8FF] sm:h-[420px]"
-      />
-
-      <p className="flex items-center gap-1.5 px-1 text-[11px] font-bold text-navy/60">
-        <Puzzle size={12} className="shrink-0 text-primary" aria-hidden="true" />
-        Read the connected blocks from top to bottom, tap any white value to fix the bug, then beam your fix!
-      </p>
     </div>
   );
 }

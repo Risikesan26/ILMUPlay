@@ -190,6 +190,7 @@ class MentorChatRequest(BaseModel):
     sessionKey: Optional[str] = Field(default=None, max_length=128)
     # optional learning event markers fed to the session context
     attemptEvent: Optional[Literal["failed", "solved"]] = Field(default=None)
+    editorMode: Optional[Literal["blocks", "text"]] = Field(default=None)
     conversationHistory: List[ConversationTurn] = Field(
         default_factory=list,
         max_length=20,

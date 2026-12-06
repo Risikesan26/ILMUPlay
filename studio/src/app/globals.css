@@ -274,6 +274,78 @@ h4,
   font-size: 12px;
 }
 
+/* ILMU Mentor Blockly Spotlight — guides students directly to editable/buggy blocks */
+.blocklySvg g.ilmu-block-editable > path.blocklyPath {
+  transition: opacity 0.25s ease, filter 0.25s ease, stroke-width 0.25s ease;
+}
+
+.blocklySvg g.ilmu-block-editable .blocklyEditableField {
+  cursor: pointer;
+}
+
+.blocklySvg g.ilmu-block-editable > .blocklyEditableField > rect.blocklyFieldRect {
+  fill: #FFFFFF !important;
+  stroke: #FFC93C;
+  stroke-width: 2px;
+}
+
+.blocklySvg g.ilmu-block-editable > .blocklyEditableField > text.blocklyText,
+.blocklySvg g.ilmu-block-editable > .blocklyEditableField > text.blocklyDropdownText {
+  fill: #191936 !important;
+  font-weight: 800 !important;
+}
+
+.blocklySvg g.ilmu-block-editable > .blocklyEditableField .blocklyDropdownArrow {
+  fill: #191936 !important;
+}
+
+.blocklySvg g.ilmu-block-muted > path.blocklyPath {
+  opacity: 0.45;
+  transition: opacity 0.25s ease;
+}
+
+.blocklySvg g.ilmu-block-spotlight > path.blocklyPath {
+  stroke: #FFC93C !important;
+  stroke-width: 4px !important;
+  opacity: 1 !important;
+  animation: ilmu-block-glow 1.5s ease-in-out infinite;
+}
+
+.blocklySvg g.ilmu-block-spotlight > .blocklyEditableField > rect.blocklyFieldRect {
+  fill: #FFFBEB !important;
+  stroke: #F4711C !important;
+  stroke-width: 3px !important;
+}
+
+.blocklySvg g.ilmu-block-fixed > path.blocklyPath {
+  stroke: #10B981 !important;
+  stroke-width: 3.5px !important;
+  opacity: 1 !important;
+  filter: drop-shadow(0 0 8px rgba(16, 185, 129, 0.7));
+}
+
+@keyframes ilmu-block-glow {
+  0%, 100% {
+    filter: drop-shadow(0 0 6px rgba(255, 201, 60, 0.85));
+  }
+  50% {
+    filter: drop-shadow(0 0 15px rgba(244, 113, 28, 0.95));
+  }
+}
+
+@keyframes ilmu-pointer-nudge {
+  0%, 100% {
+    transform: translate(0, -50%);
+  }
+  50% {
+    transform: translate(5px, -50%);
+  }
+}
+
+.ilmu-pointer-badge {
+  animation: ilmu-pointer-nudge 1.2s ease-in-out infinite;
+}
+
 /* Discovery-toy entrance: objects pop in as the loop "spawns" them. */
 @keyframes pop-in {
   0% { transform: scale(0) rotate(-12deg); opacity: 0; }

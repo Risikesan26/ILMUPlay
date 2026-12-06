@@ -51,6 +51,7 @@ class TutorContext:
     question: str | None = None
     conversation_history: list[tuple[str, str]] | None = None
     connected_go: bool = False
+    editor_mode: str | None = None
 
 
 # ---------------------------------------------------------------------------
@@ -247,6 +248,7 @@ def chat(ctx: TutorContext) -> MentorResponse:
             previous_hints=ctx.previous_hints,
             question=ctx.question,
             conversation_history=ctx.conversation_history,
+            editor_mode=ctx.editor_mode,
         ),
     )
     answer = llm_client.generate(system, user)
@@ -280,6 +282,7 @@ def hint(ctx: TutorContext, level: int, session_ctx: SessionContext | None = Non
             actual_behaviour=ctx.actual_behaviour,
             previous_hints=ctx.previous_hints,
             question=None,
+            editor_mode=ctx.editor_mode,
         ),
         session_context=_session_context_block(session_ctx),
         hint_level=level,
@@ -606,6 +609,7 @@ def chat_conversational(ctx: TutorContext, session_ctx: "SessionContext | None" 
                 previous_hints=ctx.previous_hints,
                 question=None,  # the student message is quoted in the template
                 conversation_history=ctx.conversation_history,
+                editor_mode=ctx.editor_mode,
             ),
             session_context=_session_context_block(session_ctx),
             question=ctx.question or "",

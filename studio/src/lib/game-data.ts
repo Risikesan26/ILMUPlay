@@ -61,26 +61,40 @@ export const missions: Mission[] = [
     id: "mission-01",
     gameId: "wau-adventure",
     order: 1,
-    title: "Wrong Direction",
+    title: "The Confused Kite",
     description:
-      "You tilt left, the wau dives right! The wind isn't confused — the movement code is using the wrong sign.",
-    objective: "Make the wau move in the same direction you steer.",
+      "You press UP, the wau dives DOWN! The wind isn't confused — the vertical movement code has its signs swapped.",
+    objective: "Make the wau climb UP when you press UP and drop DOWN when you press DOWN.",
     programmingConcept: "operators",
     bugDescription:
-      "The character moves in the opposite direction because the movement code subtracts instead of adds.",
-    expectedBehaviour: "Pressing left moves the wau left, pressing right moves it right.",
-    initialCode: `function moveRight() {
-    let step = 10;
-    if (step > 0) {
-        x -= 10;
-    }
-    return x;
+      "Pressing UP makes the kite move down instead of up because the signs on speed are swapped.",
+    expectedBehaviour: "UP moves the kite toward the top of the screen; DOWN moves it toward the bottom.",
+    initialCode: `function applyVerticalMove(up, down, speed) {
+  let dy = 0;
+  let maxStep = speed;
+
+  if (maxStep < 0) {
+    maxStep = 0;
+  }
+
+  if (up && down) {
+    return 0;
+  }
+
+  if (up) {
+    dy = speed;
+  }
+  if (down) {
+    dy = -speed;
+  }
+
+  return dy;
 }`,
 
     hints: [
-      { text: "Steer the wau and watch which way it actually moves. Is it mirroring you?" },
-      { text: "Open the moveRight function. What does the -= operator do to x?" },
-      { text: "Moving right should grow x. Which operator makes a number bigger?" },
+      { text: "On a screen, y = 0 is the top. Moving up means making y smaller, and moving down makes y bigger." },
+      { text: "Look inside the if (up) and if (down) blocks. They set dy — which sign moves toward the top of the screen?" },
+      { text: "Inside if (up), set dy to -speed so y shrinks upward. Inside if (down), set dy to speed so y grows downward." },
     ],
     xpReward: 50,
     difficulty: "beginner",
@@ -91,29 +105,30 @@ export const missions: Mission[] = [
     id: "mission-02",
     gameId: "wau-adventure",
     order: 2,
-    title: "The Missing Point",
+    title: "The Missing Score",
     description:
-      "Your wau glides beautifully and collects coins — but the score board never moves. Something in the coin-collecting code is quietly eating your points.",
+      "Your wau glides beautifully and collects gold coins — but the score never moves. Something in the coin-collecting block is adding nothing.",
     objective: "Collect a coin and make the score increase by 1.",
     programmingConcept: "variables",
     bugDescription:
-      "Collecting a coin does not increase the score. The code adds 0 instead of 1.",
+      "Collecting a coin does not increase the score because the code adds 0 instead of 1.",
     expectedBehaviour: "Every collected coin adds 1 point to the score.",
-    initialCode: `function collectCoin() {
-    let startingScore = score;
-    if (startingScore < 0) {
-        score = 0;
-    }
+    initialCode: `function onCoinCollected(score) {
+  let startingScore = score;
+  if (startingScore < 0) {
+    score = 0;
+  }
 
-    score += 0;
+  score += 0;
 
-    return score;
+  let updatedScore = score;
+  return updatedScore;
 }`,
 
     hints: [
-      { text: "Play the game and collect a coin. Watch the score closely — what number does it show?" },
-      { text: "Look inside the collectCoin function. Which line changes the score variable?" },
-      { text: "Adding zero keeps a number exactly the same. What should the wau add to the score each time?" },
+      { text: "A variable is like a box that remembers your total. Every coin should add something into the score box." },
+      { text: "Look inside onCoinCollected for the change score block (score += 0). Adding 0 never changes a number!" },
+      { text: "Change score += 0 to score += 1 so every collected coin adds 1 point." },
     ],
     xpReward: 60,
     difficulty: "beginner",
@@ -124,28 +139,32 @@ export const missions: Mission[] = [
     id: "mission-03",
     gameId: "wau-adventure",
     order: 3,
-    title: "The Invisible Barrier",
+    title: "The Invisible Collision",
     description:
-      "Mountains, towers, even the giant durian cart — your wau flies straight through them all. The collision check is letting everything pass.",
-    objective: "Make obstacles actually block the wau on collision.",
+      "Storm clouds and towers — your wau flies straight through them without losing a life. The collision condition is backwards.",
+    objective: "Make touching an obstacle while unprotected cost 1 life.",
     programmingConcept: "conditions",
     bugDescription:
-      "The character passes through obstacles because the collision condition is wrong: it only triggers when the wau and the obstacle are NOT touching.",
-    expectedBehaviour: "When the wau touches an obstacle, the collision is detected.",
-    initialCode: `function checkObstacle() {
-    let hitDetected = false;
-    if (isTouching == "no") {
-        hitDetected = true;
-    }
-    if (hitDetected) {
-        hitObstacle();
-    }
+      "The kite passes through obstacles because the if condition uses !isColliding (NOT colliding).",
+    expectedBehaviour: "Touching an obstacle while unprotected costs one life.",
+    initialCode: `function shouldLoseLife(isColliding, shielded) {
+  let hitDetected = false;
+  let canTakeDamage = !shielded;
+
+  if (!isColliding) {
+    hitDetected = true;
+  }
+
+  if (hitDetected && canTakeDamage) {
+    return true;
+  }
+  return false;
 }`,
 
     hints: [
-      { text: "Fly into an obstacle on purpose. Does the game react at all?" },
-      { text: "Read the if condition inside checkObstacle. When is isTouching equal to \"no\" — before or after a crash?" },
-      { text: "A collision means the wau IS touching. Compare isTouching to \"yes\" instead." },
+      { text: "The ! symbol flips true and false. Read the first if condition out loud: 'if NOT colliding…'" },
+      { text: "Right now if (!isColliding) marks hitDetected = true only when you are NOT touching an obstacle!" },
+      { text: "Change the condition from !isColliding to isColliding (or isColliding && !shielded) so real crashes count." },
     ],
     xpReward: 80,
     difficulty: "intermediate",
@@ -156,27 +175,30 @@ export const missions: Mission[] = [
     id: "mission-04",
     gameId: "wau-adventure",
     order: 4,
-    title: "Missing Obstacles",
+    title: "The Lonely Obstacle",
     description:
-      "One obstacle floats past, and then… nothing. The sky is empty forever. The code that should keep obstacles coming only ever makes one.",
-    objective: "Make obstacles keep respawning so the game stays challenging.",
+      "One lonely obstacle floats past, and then the sky is empty! The loop that spawns the opening wave stops after just 1 pass.",
+    objective: "Make the opening wave spawn exactly 5 obstacles.",
     programmingConcept: "loops",
     bugDescription:
-      "Obstacles do not respawn because the repetition loop is set to run only once.",
-    expectedBehaviour: "Obstacles continuously respawn as old ones leave the screen.",
-    initialCode: `function spawnObstacles() {
-    let spawned = 0;
-    repeat (1) {
-        spawnObstacle();
-        spawned += 1;
-    }
-    return spawned;
+      "Only 1 obstacle spawns at the start because the loop condition stops at i < 1 instead of i < 5.",
+    expectedBehaviour: "Exactly five obstacles appear in the opening wave.",
+    initialCode: `function spawnWaveObstacles() {
+  let spawnedCount = 0;
+  let firstSlot = 0;
+
+  for (let i = firstSlot; i < 1; i++) {
+    spawnObstacle(i);
+    spawnedCount += 1;
+  }
+
+  return spawnedCount;
 }`,
 
     hints: [
-      { text: "Play the game. How many obstacles appear before the sky goes empty?" },
-      { text: "Look at the repeat block inside spawnObstacles. What number controls how many times it repeats?" },
-      { text: "To keep obstacles coming, repeat needs more than one turn. Try a larger number like 10." },
+      { text: "A loop repeats its inner blocks until its counter hits the limit. How many times does this loop repeat right now?" },
+      { text: "Look at the loop block: while i < 1 stops after just 1 obstacle (slot 0)." },
+      { text: "Change the loop limit from 1 to 5 (i < 5) so 5 obstacles spawn in the wave." },
     ],
     xpReward: 90,
     difficulty: "intermediate",
@@ -187,30 +209,29 @@ export const missions: Mission[] = [
     id: "mission-05",
     gameId: "wau-adventure",
     order: 5,
-    title: "Broken Special Power",
+    title: "The Broken Shield",
     description:
-      "You found the legendary Wind Boost — but nothing happens when you use it. The power function exists… it just never gets called.",
-    objective: "Fix the special power so it activates when used.",
+      "Your shield glows brightly, yet crashes still cost a life! The shield function ignores its own answer and always returns false.",
+    objective: "Make an active shield block collision damage.",
     programmingConcept: "functions",
     bugDescription:
-      "The special ability does not work: the usePower function never calls the activateWindBoost function.",
-    expectedBehaviour: "Using the special power triggers the Wind Boost effect.",
-    initialCode: `function activateWindBoost() {
-    let boostAmount = 5;
-    speed += boostAmount;
-    return speed;
-}
+      "The shield glows, but collisions still cost lives because canBlockDamage always returns false.",
+    expectedBehaviour: "An active shield prevents collision damage; an inactive shield does not.",
+    initialCode: `function canBlockDamage(shieldActive) {
+  let shieldReady = shieldActive;
+  let blockDamage = false;
 
-function usePower() {
-    let bonusPoints = 1;
-    score += bonusPoints;
-    return score;
+  if (shieldReady) {
+    blockDamage = true;
+  }
+
+  return false;
 }`,
 
     hints: [
-      { text: "Trigger the special power in the game. What happens — anything at all?" },
-      { text: "There are two functions here. activateWindBoost has the boost… but is anyone calling it?" },
-      { text: "Inside usePower, add a call to activateWindBoost() so the boost actually runs." },
+      { text: "A function sends its answer back with return. Notice how blockDamage is set to true above when shieldReady is true." },
+      { text: "Look at the return block at the very bottom: return false always answers NO, ignoring the shield!" },
+      { text: "Change return false to return blockDamage (or return shieldActive) so your live shield status decides." },
     ],
     xpReward: 120,
     difficulty: "advanced",
@@ -231,14 +252,14 @@ export const achievements: Achievement[] = [
     id: "first-mission",
     name: "Sky Steerer",
     description: "Completed Wau Adventure Mission 01.",
-    requirement: "Complete Wrong Direction.",
+    requirement: "Complete The Confused Kite.",
     icon: "compass",
   },
   {
     id: "logic-explorer",
     name: "Coin Collector",
     description: "Solved a variables challenge.",
-    requirement: "Complete Mission 02: The Missing Point.",
+    requirement: "Complete Mission 02: The Missing Score.",
     icon: "coin",
   },
   {

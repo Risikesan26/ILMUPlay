@@ -109,6 +109,7 @@ class ContractMentorRequest(AdaptiveHintMixin):
     # extensions the mentor understands (optional, safe to omit)
     ageGroup: Literal["9-11", "12-15"] = "12-15"
     language: Literal["en", "ms"] = "en"
+    editorMode: Optional[Literal["blocks", "text"]] = None
     conversationHistory: List[dict] = Field(default_factory=list, max_length=40)
 
 
@@ -153,6 +154,7 @@ def _mission_context(req: ContractMentorRequest, previous_hints: Optional[List[s
         question=req.studentQuestion,
         conversation_history=history or None,
         connected_go=bool(req.missionTitle and req.expected and req.observed),
+        editor_mode=req.editorMode,
     )
 
 
@@ -302,6 +304,7 @@ async def contract_mentor_chat(req: MentorChatRequest) -> MentorChatResponse:
             question=req.studentQuestion,
             conversation_history=history or None,
             connected_go=bool(req.missionTitle and req.expected and req.observed),
+            editor_mode=req.editorMode,
         )
         return tutor_chat_conversational(ctx, session_ctx=session_ctx)
     except Exception as exc:  # noqa: BLE001

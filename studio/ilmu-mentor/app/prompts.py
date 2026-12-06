@@ -81,12 +81,20 @@ def build_context_block(
     previous_hints: list[str] | None,
     question: str | None,
     conversation_history: list[tuple[str, str]] | None = None,
+    editor_mode: str | None = None,
 ) -> str:
     lines = [f"GAME: {game_name}"]
     if mission:
         lines.append(f"CURRENT MISSION: {mission}")
     if programming_concept:
         lines.append(f"PROGRAMMING CONCEPT: {programming_concept}")
+    if editor_mode == "blocks":
+        lines.append(
+            "EDITOR MODE: Block Coding (Scratch-style connected blocks with white editable value pills). "
+            "Always point clearly to WHICH visual block and white value box to change, and explain WHY."
+        )
+    elif editor_mode == "text":
+        lines.append("EDITOR MODE: JavaScript text editor. Point clearly to which line/block to check and explain WHY.")
     if code:
         lines.append("STUDENT'S CURRENT CODE:\n```js\n" + code + "\n```")
     if expected_behaviour:

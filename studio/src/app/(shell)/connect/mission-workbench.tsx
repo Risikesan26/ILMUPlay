@@ -1,7 +1,7 @@
 "use client";
 
 import Link from "next/link";
-import { useCallback, useEffect, useRef, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { AnimatePresence, motion } from "framer-motion";
 import {
   AlertTriangle,
@@ -9,6 +9,7 @@ import {
   Bug,
   Check,
   Code2,
+  Compass,
   Eye,
   Play,
   Puzzle,
@@ -24,6 +25,7 @@ import { MentorChatPanel } from "./mentor-chat-panel";
 import { ConceptPowerCard, getConceptCard } from "@/components/concept-power-cards";
 import { exchange, draftKey, type Pair, type SessionState, type BugBrief } from "./session";
 import { getMission } from "@/lib/game-data";
+import { diagnoseMissionCode } from "@/lib/mission-guide";
 import { useProgress } from "@/lib/progress-store";
 import { useLearning } from "@/lib/learning-analytics";
 
@@ -77,10 +79,36 @@ export function MissionWorkbench({
   const [code, setCode] = useState(() => sessionStorage.getItem(draftKey(bug.id)) ?? bug.starter);
   const [attempts, setAttempts] = useState(0);
   const [attemptEvent, setAttemptEvent] = useState<"failed" | "solved" | null>(null);
+  const [editorMode, setEditorMode] = useState<"blocks" | "text">("blocks");
+  const [spotlightActive, setSpotlightActive] = useState(false);
+  const [spotlightBlockIds, setSpotlightBlockIds] = useState<string[]>([]);
+  const [guideTrigger, setGuideTrigger] = useState(0);
+
   const updateCode = useCallback((source: string) => {
     setCode(source);
     sessionStorage.setItem(draftKey(bug.id), source);
   }, [bug.id]);
+
+  // Reset spotlight when moving to another bug
+  useEffect(() => {
+    setSpotlightActive(false);
+    setSpotlightBlockIds([]);
+  }, [bug.id]);
+
+  const handleRequestMentorGuide = useCallback(() => {
+    setSpotlightActive(true);
+    setGuideTrigger((n) => n + 1);
+  }, []);
+
+  const handleSpotlightBlocks = useCallback((blockIds: string[]) => {
+    if (blockIds.length === 0) {
+      setSpotlightActive(false);
+      setSpotlightBlockIds([]);
+    } else {
+      setSpotlightActive(true);
+      setSpotlightBlockIds(blockIds);
+    }
+  }, []);
 
   const missionNum = Number(bug.mission.slice(1)) || 1;
   const solved = Boolean(state.result?.passed);
@@ -217,6 +245,11 @@ export function MissionWorkbench({
           reportLearning={reportLearning}
           code={code}
           updateCode={updateCode}
+          spotlightActive={spotlightActive}
+          spotlightBlockIds={spotlightBlockIds}
+          onRequestMentorGuide={handleRequestMentorGuide}
+          onDismissSpotlight={() => setSpotlightActive(false)}
+          onModeChange={setEditorMode}
           onAttempt={(passed) => {
             setAttempts((n) => n + 1);
             setAttemptEvent(passed ? "solved" : "failed");
@@ -226,9 +259,12 @@ export function MissionWorkbench({
           bug={bug}
           code={code}
           attempts={attempts}
+          editorMode={editorMode}
           ageGroup="9-11"
           sessionKey={pair.token}
           attemptEvent={attemptEvent}
+          guideTrigger={guideTrigger}
+          onSpotlightBlocks={handleSpotlightBlocks}
         />
       </div>
     </div>
@@ -240,7 +276,19 @@ export function MissionWorkbench({
 // ---------------------------------------------------------------------------
 
 function DebugStage({
-  pair, state, bug, learning, reportLearning, code, updateCode, onAttempt,
+  pair,
+  state,
+  bug,
+  learning,
+  reportLearning,
+  code,
+  updateCode,
+  spotlightActive,
+  spotlightBlockIds,
+  onRequestMentorGuide,
+  onDismissSpotlight,
+  onModeChange,
+  onAttempt,
 }: {
   pair: Pair;
   state: SessionState;
@@ -249,6 +297,11 @@ function DebugStage({
   reportLearning: (event: { type: string; mission: string; correct?: boolean; detail?: string }) => void;
   code: string;
   updateCode: (source: string) => void;
+  spotlightActive: boolean;
+  spotlightBlockIds: string[];
+  onRequestMentorGuide: () => void;
+  onDismissSpotlight: () => void;
+  onModeChange: (mode: "blocks" | "text") => void;
   onAttempt: (passed: boolean) => void;
 }) {
   const { settings, updateSettings, completeMission: recordCompletion } = useProgress();
@@ -265,6 +318,16 @@ function DebugStage({
   const autoOpenedCardFor = useRef<string | undefined>(undefined);
   const update = updateCode;
   const unlockedCard = getConceptCard(bug.mission);
+
+  const effectiveMode: "blocks" | "text" = mode === "blocks" && currentBlocks ? "blocks" : "text";
+  useEffect(() => {
+    onModeChange(effectiveMode);
+  }, [effectiveMode, onModeChange]);
+
+  const jsDiagnosis = useMemo(
+    () => diagnoseMissionCode(bug.mission, code, currentBlocks),
+    [bug.mission, code, currentBlocks],
+  );
 
   useEffect(() => {
     if (state.pending || (state.result && state.result.draftId !== previousResultId)) {
@@ -418,7 +481,17 @@ function DebugStage({
             <MissionBlocksPreview mission={bug.mission} values={currentBlocks} solved />
           ) : (
             <>
-              <MissionBlocks key={blockVersion} mission={bug.mission} starter={bug.starter} values={currentBlocks} onChange={update} />
+              <MissionBlocks
+                key={blockVersion}
+                mission={bug.mission}
+                starter={bug.starter}
+                values={currentBlocks}
+                onChange={update}
+                spotlightActive={spotlightActive}
+                spotlightBlockIds={spotlightBlockIds}
+                onRequestMentorGuide={onRequestMentorGuide}
+                onDismissSpotlight={onDismissSpotlight}
+              />
               {peekPartner && (
                 <div className="space-y-1">
                   <p className="flex items-center gap-1.5 px-1 text-[11px] font-extrabold uppercase tracking-wider text-primary">
@@ -434,6 +507,74 @@ function DebugStage({
           )
         ) : (
           <>
+            {!solved && (
+              <div className="flex flex-wrap items-center justify-between gap-2 px-0.5">
+                <span className="text-[11px] font-bold text-navy/60">
+                  Edit the JavaScript below, then beam your fix to your console.
+                </span>
+                <button
+                  type="button"
+                  onClick={() => (spotlightActive ? onDismissSpotlight() : onRequestMentorGuide())}
+                  className={`inline-flex cursor-pointer items-center gap-1.5 rounded-full px-3 py-1 text-[11px] font-black transition-all ${
+                    spotlightActive
+                      ? "border border-amber-400 bg-amber-100 text-amber-950 hover:bg-amber-200/80"
+                      : "bg-gradient-to-r from-[#F4711C] to-[#FF9436] text-white shadow-xs hover:brightness-105"
+                  }`}
+                >
+                  <Sparkles size={12} aria-hidden="true" />
+                  {spotlightActive ? "Hide Code Spotlight" : "Mentor: Show Where & Why"}
+                </button>
+              </div>
+            )}
+
+            {!solved && spotlightActive && jsDiagnosis && (
+              <div
+                role="region"
+                aria-label="ILMU Mentor JavaScript Spotlight"
+                className="space-y-2 rounded-2xl border-2 border-amber-300 bg-gradient-to-r from-amber-50 via-[#FFF9EC] to-orange-50/70 p-3.5 text-xs text-navy shadow-sm"
+              >
+                <div className="flex items-center justify-between gap-2">
+                  <span className="inline-flex items-center gap-1.5 text-[11px] font-black uppercase tracking-wider text-tangerine-deep">
+                    <Compass size={13} aria-hidden="true" />
+                    ILMU Mentor · Where to Change &amp; Why
+                  </span>
+                  <button
+                    type="button"
+                    onClick={onDismissSpotlight}
+                    className="inline-flex cursor-pointer items-center gap-1 rounded-full bg-white/80 px-2 py-0.5 text-[10px] font-extrabold text-navy/60 hover:bg-white hover:text-navy"
+                  >
+                    <X size={11} aria-hidden="true" />
+                    Hide
+                  </button>
+                </div>
+                {jsDiagnosis.targets.map((target) => (
+                  <div key={target.blockId} className="space-y-1 rounded-xl bg-white/90 px-3 py-2 shadow-2xs">
+                    <div className="flex flex-wrap items-center justify-between gap-1.5">
+                      <span className="font-extrabold text-navy">
+                        <span className="mr-1.5 rounded bg-amber-100 px-1.5 py-0.5 text-[10px] font-black uppercase text-amber-900">
+                          Where
+                        </span>
+                        {target.whereJs}
+                      </span>
+                      <code
+                        className={`rounded-lg px-2 py-0.5 font-mono text-[11px] font-black ${
+                          target.isFixed ? "bg-emerald-100 text-emerald-800" : "bg-navy/5 text-navy"
+                        }`}
+                      >
+                        {target.jsLine}
+                      </code>
+                    </div>
+                    <p className="font-semibold text-navy/80">
+                      <span className="mr-1.5 rounded bg-primary/10 px-1.5 py-0.5 text-[10px] font-black uppercase text-primary">
+                        Why
+                      </span>
+                      {target.why}
+                    </p>
+                  </div>
+                ))}
+              </div>
+            )}
+
             <textarea
               id="ipg-code-editor"
               aria-label="JavaScript game code"
@@ -445,7 +586,11 @@ function DebugStage({
               className="min-h-56 w-full rounded-2xl border-2 border-navy/10 bg-[#121633] p-4 font-mono text-sm leading-6 text-[#E2E8F0] focus:border-primary focus:outline-none"
             />
             {!solved && peekPartner && currentBlocks && (
-              <MissionBlocksPreview mission={bug.mission} values={currentBlocks} />
+              <MissionBlocksPreview
+                mission={bug.mission}
+                values={currentBlocks}
+                highlightBlockIds={spotlightActive ? spotlightBlockIds : []}
+              />
             )}
           </>
         )}
