@@ -54,6 +54,10 @@ String deviceToken;
 String networkStatus;
 String serialLine;
 String lastCheckedDraftId;
+String pendingDraftId;
+bool hasPendingResult = false;
+ValidationOut pendingResult{};
+int reportRetries = 0;
 
 char pairCode[7] = "000000";
 int digit = 0;
@@ -63,6 +67,7 @@ bool newBestAchieved = false;
 int centreX = 2048, centreY = 2048, signX = 1, signY = 1;
 bool swapAxes = false, dirtyAll = true, waitingInput = false;
 bool bugOpenedInStudio = false;
+bool bugForceOpen = false;
 bool studioOnline = false;
 bool confirmResetArmed = false;
 uint8_t fixedMask = 0;
@@ -645,11 +650,20 @@ void saveTokens(const String& sTok, const String& dTok) {
   saved.putString("devtoken", deviceToken);
 }
 
+void clearPendingSync() {
+  lastCheckedDraftId = "";
+  pendingDraftId = "";
+  hasPendingResult = false;
+  reportRetries = 0;
+}
+
 void clearPairing() {
   sessionToken = "";
   deviceToken = "";
   studioOnline = false;
   bugOpenedInStudio = false;
+  bugForceOpen = false;
+  clearPendingSync();
   saved.remove("token");
   saved.remove("devtoken");
 }
@@ -658,7 +672,8 @@ void applyLocalReset(bool notifyStudio) {
   fixedMask = 0;
   saved.putUChar("fixed", 0);
   bugOpenedInStudio = false;
-  lastCheckedDraftId = "";
+  bugForceOpen = false;
+  clearPendingSync();
   if (notifyStudio && sessionToken.length() && WiFi.status() == WL_CONNECTED) {
     int code = 0;
     Studio::sendResetProgress(studioBase, sessionToken, code);
@@ -735,6 +750,8 @@ void doPair() {
     status("Connected to Studio!");
     if (currentMission >= 1 && currentMission <= 5 && game.discovered == currentMission) {
       bugOpenedInStudio = false;
+      bugForceOpen = true;
+      clearPendingSync();
       select(View::Bug);
     } else {
       select(View::Cover);
@@ -766,6 +783,50 @@ void heartbeatStudio() {
   }
 }
 
+void completeCurrentMission() {
+  fixedMask |= uint8_t(1u << (currentMission - 1));
+  saved.putUChar("fixed", fixedMask);
+  bugOpenedInStudio = false;
+  bugForceOpen = false;
+  clearPendingSync();
+  status("Fix verified!");
+  select(View::Complete);
+}
+
+bool flushPendingResult() {
+  int repCode = 0;
+  const bool sent = Studio::reportResult(
+    studioBase, sessionToken, currentMission, pendingDraftId, pendingResult, repCode
+  );
+  if (sent || repCode == 409) {
+    lastCheckedDraftId = pendingDraftId;
+    const bool passed = pendingResult.passed;
+    const String fb = pendingResult.feedback;
+    hasPendingResult = false;
+    pendingDraftId = "";
+    reportRetries = 0;
+    if (passed) {
+      completeCurrentMission();
+    } else {
+      String msg = fb.length() > 64 ? fb.substring(0, 61) + "..." : fb;
+      status(msg.length() ? msg : "Not quite yet! Check Studio feedback.");
+    }
+    return true;
+  }
+  if (repCode == 401 && tryReconnectOn401()) {
+    status("Reconnected! Retrying result...");
+    return false;
+  }
+  ++reportRetries;
+  if (pendingResult.passed && reportRetries >= 5) {
+    logSerial("[Sync] Report failed 5x after local PASS; unlocking locally.");
+    completeCurrentMission();
+    return true;
+  }
+  status(String("Sending result (HTTP ") + String(repCode) + ")... retrying");
+  return false;
+}
+
 void syncMissionWithStudio() {
   if (WiFi.status() != WL_CONNECTED) {
     status("Wi-Fi offline. Reconnecting...");
@@ -780,26 +841,37 @@ void syncMissionWithStudio() {
   // 1. Ensure this bug brief is published to Studio
   if (!bugOpenedInStudio) {
     status("Sending mission to Studio...");
-    if (Studio::openBug(studioBase, sessionToken, currentMission, code)) {
+    present();
+    if (Studio::openBug(studioBase, sessionToken, currentMission, code, bugForceOpen)) {
       bugOpenedInStudio = true;
+      bugForceOpen = false;
       studioOnline = true;
-      lastCheckedDraftId = "";
-      status("Mission open in Studio. Waiting...");
+      status("Open in Studio! Fix & click Beam.");
+      present();
     } else if (code == 401 && tryReconnectOn401()) {
-      return;
+      status("Session refreshed. Retrying...");
     } else {
       studioOnline = false;
-      status("Studio unreachable. Retrying...");
-      return;
+      status(String("Open failed (HTTP ") + String(code) + "). Retrying...");
     }
+    return;
   }
 
-  // 2. Poll Studio for incoming code drafts or reset signals
+  // 2. If a validated result failed to report on the prior try, retry sending it first!
+  if (hasPendingResult) {
+    flushPendingResult();
+    return;
+  }
+
+  // 3. Poll Studio for incoming code drafts or reset signals
   Studio::StateReply st;
   if (!Studio::pollState(studioBase, sessionToken, st, code)) {
-    if (code == 401 && tryReconnectOn401()) return;
+    if (code == 401 && tryReconnectOn401()) {
+      status("Session refreshed. Syncing...");
+      return;
+    }
     studioOnline = false;
-    status("Connection hiccup. Retrying...");
+    status(String("Sync retry (HTTP ") + String(code) + ")...");
     return;
   }
   studioOnline = true;
@@ -810,25 +882,27 @@ void syncMissionWithStudio() {
   }
 
   if (st.hasDraft && st.draftId != lastCheckedDraftId) {
-    lastCheckedDraftId = st.draftId;
-    status("Testing your fix on console...");
+    status("Draft received! Testing fix...");
     present();
 
-    ValidationOut val;
-    MissionCheck::validate(currentMission, st.draftSource, val);
+    pendingResult = ValidationOut{};
+    MissionCheck::validate(currentMission, st.draftSource, pendingResult);
+    pendingDraftId = st.draftId;
+    hasPendingResult = true;
+    reportRetries = 0;
 
-    int repCode = 0;
-    Studio::reportResult(studioBase, sessionToken, currentMission, st.draftId, val, repCode);
+    logSerial(String("[Sync] M") + String(currentMission)
+              + " draft=" + pendingDraftId
+              + " -> " + (pendingResult.passed ? "PASS" : "FAIL")
+              + " (" + String(pendingResult.passedTests) + "/" + String(pendingResult.totalTests) + ") "
+              + pendingResult.feedback);
 
-    if (val.passed) {
-      fixedMask |= uint8_t(1u << (currentMission - 1));
-      saved.putUChar("fixed", fixedMask);
-      bugOpenedInStudio = false;
-      status("Fix verified!");
-      select(View::Complete);
-    } else {
-      status("Not quite yet! Check Studio feedback.");
-    }
+    flushPendingResult();
+    return;
+  }
+
+  if (networkStatus.startsWith("Sync retry") || networkStatus.startsWith("Session refreshed")) {
+    status("Open in Studio! Fix & click Beam.");
   }
 }
 
@@ -903,6 +977,9 @@ void provision(const String& line) {
     String r = String("WiFi=") + (WiFi.status() == WL_CONNECTED ? WiFi.localIP().toString() : "offline")
                + " Studio=" + studioBase
                + " Paired=" + (deviceToken.length() ? "yes" : "no")
+               + " Mission=" + String(currentMission)
+               + " BugOpen=" + (bugOpenedInStudio ? "yes" : "no")
+               + " PendingRep=" + (hasPendingResult ? "yes" : "no")
                + " Fixed=" + String(completedCount()) + "/5"
                + " Best=" + String(bestScore);
     logSerial(r);
@@ -932,7 +1009,8 @@ void receive(Port& port, String& buffer) {
 void startFlight(int mission) {
   currentMission = mission;
   bugOpenedInStudio = false;
-  lastCheckedDraftId = "";
+  bugForceOpen = false;
+  clearPendingSync();
   newBestAchieved = false;
   game.start(mission, fixedMask, (fixedMask & 8) ? repairedWave : nullptr);
   select(View::Flight);
@@ -1085,6 +1163,8 @@ void loop() {
       if (game.discovered) {
         currentMission = game.discovered;
         bugOpenedInStudio = false;
+        bugForceOpen = true;
+        clearPendingSync();
         networkStatus = deviceToken.length() ? "Sending mission to Studio..." : "Not paired yet - press A to pair.";
         nextSync = now;
         select(View::Bug);
@@ -1101,7 +1181,7 @@ void loop() {
       if (ps) nextSync = now;
       if (deviceToken.length() && int32_t(now - nextSync) >= 0) {
         syncMissionWithStudio();
-        nextSync = millis() + 650;
+        nextSync = millis() + 850;
       }
     }
   } else if (page == View::Complete) {

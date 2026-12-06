@@ -279,22 +279,37 @@ inline bool validate(int mission, const String& source, ValidationOut& out) {
       out = {false, 0, 7, "Keep the applyVerticalMove(up, down, speed) function name."};
       return false;
     }
-    const String upBlock = extractIfBlock(ns, "up");
-    const String downBlock = extractIfBlock(ns, "down");
+    String upBlock = extractIfBlock(ns, "up");
+    if (upBlock.isEmpty()) upBlock = extractIfBlock(ns, "up===true");
+    if (upBlock.isEmpty()) upBlock = extractIfBlock(ns, "up==true");
+
+    String downBlock = extractIfBlock(ns, "down");
+    if (downBlock.isEmpty()) downBlock = extractIfBlock(ns, "down===true");
+    if (downBlock.isEmpty()) downBlock = extractIfBlock(ns, "down==true");
 
     const bool upFixed =
       upBlock.indexOf("dy=-speed") >= 0 ||
       upBlock.indexOf("dy-=speed") >= 0 ||
       upBlock.indexOf("dy=0-speed") >= 0 ||
-      upBlock.indexOf("return-speed") >= 0;
+      upBlock.indexOf("return-speed") >= 0 ||
+      upBlock.indexOf("dy=-maxStep") >= 0 ||
+      upBlock.indexOf("dy-=maxStep") >= 0 ||
+      upBlock.indexOf("dy=0-maxStep") >= 0 ||
+      upBlock.indexOf("return-maxStep") >= 0;
 
     const bool downFixed =
       (downBlock.indexOf("dy=speed") >= 0 ||
        downBlock.indexOf("dy+=speed") >= 0 ||
        downBlock.indexOf("dy=+speed") >= 0 ||
-       downBlock.indexOf("returnspeed") >= 0) &&
+       downBlock.indexOf("returnspeed") >= 0 ||
+       downBlock.indexOf("dy=maxStep") >= 0 ||
+       downBlock.indexOf("dy+=maxStep") >= 0 ||
+       downBlock.indexOf("dy=+maxStep") >= 0 ||
+       downBlock.indexOf("returnmaxStep") >= 0) &&
       downBlock.indexOf("dy=-speed") < 0 &&
-      downBlock.indexOf("dy-=speed") < 0;
+      downBlock.indexOf("dy-=speed") < 0 &&
+      downBlock.indexOf("dy=-maxStep") < 0 &&
+      downBlock.indexOf("dy-=maxStep") < 0;
 
     int passed = 3;  // neutral + horizontal + bounds
     if (upFixed) passed += 2;
@@ -325,14 +340,16 @@ inline bool validate(int mission, const String& source, ValidationOut& out) {
     }
     const bool addsZero = hasTokenExactNumber(ns, "score+=0") || hasTokenExactNumber(ns, "score=score+0");
     const bool addsOne =
-      !addsZero &&
-      (hasTokenExactNumber(ns, "score+=1") ||
-       hasTokenExactNumber(ns, "score=score+1") ||
-       hasTokenExactNumber(ns, "score=1+score") ||
-       ns.indexOf("score++") >= 0 ||
-       ns.indexOf("++score") >= 0 ||
-       hasTokenExactNumber(ns, "returnscore+1") ||
-       ns.indexOf("return1+score") >= 0);
+      hasTokenExactNumber(ns, "score+=1") ||
+      hasTokenExactNumber(ns, "score=score+1") ||
+      hasTokenExactNumber(ns, "score=1+score") ||
+      ns.indexOf("score++") >= 0 ||
+      ns.indexOf("++score") >= 0 ||
+      hasTokenExactNumber(ns, "updatedScore=score+1") ||
+      hasTokenExactNumber(ns, "updatedScore=1+score") ||
+      hasTokenExactNumber(ns, "updatedScore+=1") ||
+      hasTokenExactNumber(ns, "returnscore+1") ||
+      ns.indexOf("return1+score") >= 0;
 
     if (addsOne) {
       out = {true, 3, 3, "Awesome! Every collected coin now adds +1 to your score."};
@@ -362,15 +379,22 @@ inline bool validate(int mission, const String& source, ValidationOut& out) {
       return false;
     }
     const bool hasDirectReturn =
-      ns.indexOf("returnisColliding&&!shielded;") >= 0 ||
-      ns.indexOf("return!shielded&&isColliding;") >= 0;
+      ns.indexOf("returnisColliding&&!shielded") >= 0 ||
+      ns.indexOf("return!shielded&&isColliding") >= 0;
     const bool hasCombinedIf =
-      (ns.indexOf("if(isColliding&&!shielded)") >= 0 || ns.indexOf("if(!shielded&&isColliding)") >= 0) &&
+      (ns.indexOf("if(isColliding&&!shielded)") >= 0 ||
+       ns.indexOf("if(!shielded&&isColliding)") >= 0 ||
+       (ns.indexOf("canTakeDamage=!shielded") >= 0 &&
+        (ns.indexOf("if(isColliding&&canTakeDamage)") >= 0 ||
+         ns.indexOf("if(canTakeDamage&&isColliding)") >= 0))) &&
       ns.indexOf("returntrue") >= 0;
     const bool hasStarterFixed =
-      ns.indexOf("if(isColliding)") >= 0 &&
+      (ns.indexOf("if(isColliding)") >= 0 ||
+       ns.indexOf("if(isColliding===true)") >= 0 ||
+       ns.indexOf("if(isColliding==true)") >= 0) &&
       ns.indexOf("canTakeDamage=!shielded") >= 0 &&
-      ns.indexOf("if(hitDetected&&canTakeDamage)") >= 0;
+      (ns.indexOf("if(hitDetected&&canTakeDamage)") >= 0 ||
+       ns.indexOf("if(canTakeDamage&&hitDetected)") >= 0);
 
     if (hasDirectReturn || hasCombinedIf || hasStarterFixed) {
       out = {true, 8, 8, "Spot on! Unprotected collisions now cost 1 life while shielded hits stay safe."};
@@ -391,11 +415,17 @@ inline bool validate(int mission, const String& source, ValidationOut& out) {
       out = {false, 0, 4, "Call spawnObstacle(i) inside your loop to place obstacles."};
       return false;
     }
+    const bool oneBasedFive =
+      (hasTokenExactNumber(ns, "i=1") || hasTokenExactNumber(ns, "firstSlot=1")) &&
+      hasTokenExactNumber(ns, "i<=5");
     const bool exactFiveLoop =
       hasTokenExactNumber(ns, "i<5") ||
       hasTokenExactNumber(ns, "i<=4") ||
+      hasTokenExactNumber(ns, "i!==5") ||
+      hasTokenExactNumber(ns, "i!=5") ||
       ns.indexOf("5>i;") >= 0 ||
-      ns.indexOf("5>i)") >= 0;
+      ns.indexOf("5>i)") >= 0 ||
+      oneBasedFive;
 
     // Also allow 5 explicit calls
     int callCount = 0;
@@ -420,31 +450,44 @@ inline bool validate(int mission, const String& source, ValidationOut& out) {
       out = {false, 0, 4, "Keep the canBlockDamage(shieldActive) function name."};
       return false;
     }
-    if (ns.indexOf("returnfalse;") >= 0 && ns.indexOf("if(shieldActive)returntrue;") < 0 && ns.indexOf("if(shieldActive){returntrue;}") < 0) {
-      out = {false, 2, 4, "Returning false always ignores the shield! Return shieldActive instead."};
+    const bool invertedShield =
+      ns.indexOf("return!shieldActive") >= 0 ||
+      ns.indexOf("return!shieldReady") >= 0 ||
+      ns.indexOf("return!blockDamage") >= 0;
+    if (invertedShield) {
+      out = {false, 0, 4, "That reverses the shield! Return shieldActive (without !) so an active shield blocks hits."};
       return false;
     }
-    const bool hardTrue =
-      ns.indexOf("returntrue;") >= 0 &&
-      ns.indexOf("if(shieldActive)") < 0 &&
-      ns.indexOf("if(!shieldActive)") < 0 &&
-      ns.indexOf("if(shieldReady)") < 0;
-    if (hardTrue) {
-      out = {false, 2, 4, "Returning true always blocks hits even when the shield is OFF! Return shieldActive."};
-      return false;
-    }
+    const bool conditionalReturnTrue =
+      (ns.indexOf("if(shieldActive)returntrue") >= 0 ||
+       ns.indexOf("if(shieldActive){returntrue") >= 0 ||
+       ns.indexOf("if(shieldActive===true)returntrue") >= 0 ||
+       ns.indexOf("if(shieldActive===true){returntrue") >= 0 ||
+       (ns.indexOf("shieldReady=shieldActive") >= 0 &&
+        (ns.indexOf("if(shieldReady)returntrue") >= 0 ||
+         ns.indexOf("if(shieldReady){returntrue") >= 0)));
+
     const bool fixed =
       ns.indexOf("returnshieldActive") >= 0 ||
       ns.indexOf("returnBoolean(shieldActive)") >= 0 ||
       ns.indexOf("return!!shieldActive") >= 0 ||
-      (ns.indexOf("returnblockDamage") >= 0 && ns.indexOf("if(shieldReady)") >= 0) ||
+      (ns.indexOf("returnblockDamage") >= 0 &&
+       (ns.indexOf("if(shieldReady)") >= 0 || ns.indexOf("if(shieldActive)") >= 0) &&
+       ns.indexOf("blockDamage=true") >= 0) ||
       (ns.indexOf("returnshieldReady") >= 0 && ns.indexOf("shieldReady=shieldActive") >= 0) ||
-      ((ns.indexOf("if(shieldActive)returntrue") >= 0 || ns.indexOf("if(shieldActive){returntrue") >= 0) &&
-       ns.indexOf("returnfalse") >= 0);
+      (conditionalReturnTrue && ns.indexOf("returnfalse") >= 0);
 
     if (fixed) {
       out = {true, 4, 4, "Aegis online! Your shield now blocks damage only while active."};
       return true;
+    }
+    if (ns.indexOf("returnfalse") >= 0) {
+      out = {false, 2, 4, "Returning false always ignores the shield! Return shieldActive instead."};
+      return false;
+    }
+    if (ns.indexOf("returntrue") >= 0) {
+      out = {false, 2, 4, "Returning true always blocks hits even when the shield is OFF! Return shieldActive."};
+      return false;
     }
     out = {false, 1, 4, "Return shieldActive so the game knows whether your shield is glowing."};
     return false;

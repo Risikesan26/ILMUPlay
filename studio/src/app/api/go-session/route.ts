@@ -40,7 +40,15 @@ export function OPTIONS() {
 }
 
 function reply(data: object, status = 200) {
-  return Response.json(data, { status, headers });
+  const body = JSON.stringify(data);
+  return new Response(body, {
+    status,
+    headers: {
+      ...headers,
+      "Content-Type": "application/json; charset=utf-8",
+      "Content-Length": String(Buffer.byteLength(body, "utf8")),
+    },
+  });
 }
 
 function fail(error: string, status: number) {
@@ -133,7 +141,7 @@ export async function POST(request: Request) {
       const existing = await store.findActiveDeviceSession(now);
       if (existing) {
         existing.expires = now + SESSION_LIFETIME;
-        await store.putSession(existing);
+        await store.patchSession(existing.code, { expires: existing.expires });
         const device = existing.deviceId ? await store.findDeviceById(existing.deviceId) : undefined;
         return reply({
           token: existing.studio,
@@ -284,6 +292,8 @@ export async function POST(request: Request) {
       const phoneAlive = session.phone !== null &&
         session.phoneLastSeen !== null && now - session.phoneLastSeen <= PHONE_SEEN_TOLERANCE;
       // Learning events flow Studio -> Go; resetFromGo flows Go -> Studio.
+      // Use surgical column patches so concurrent `state` polls never overwrite
+      // an incoming `draft` or `result` written by `submit` / `result`!
       const events: LearningEvent[] = [];
       let resetSignal: string | undefined;
       if (isStudioToken) {
@@ -294,7 +304,7 @@ export async function POST(request: Request) {
         }
         if (resetSignal) {
           session.learningEvents = remaining;
-          await store.putSession(session);
+          await store.patchSession(session.code, { learningEvents: remaining });
         }
       } else {
         const remaining: LearningEvent[] = [];
@@ -303,13 +313,17 @@ export async function POST(request: Request) {
           else events.push(ev);
         }
         session.learningEvents = remaining;
-        await store.putSession(session);
+        await store.patchSession(session.code, {
+          phoneLastSeen: now,
+          ...(events.length > 0 ? { learningEvents: remaining } : {}),
+        });
       }
-      const device = session.deviceId ? await store.findDeviceById(session.deviceId) : undefined;
+      const compact = !isStudioToken && input.compact === true;
+      const device = isStudioToken && session.deviceId ? await store.findDeviceById(session.deviceId) : undefined;
       return reply({
         connected: phoneAlive,
         paired: Boolean(session.phone),
-        bug: session.bug,
+        ...(compact ? {} : { bug: session.bug }),
         result: session.result,
         pending: Boolean(session.draft),
         ...(isStudioToken && resetSignal ? { resetSignal } : {}),
@@ -322,11 +336,12 @@ export async function POST(request: Request) {
     case "open": {
       const bug = parseBug(input.bug);
       if (isStudioToken || !bug) return fail("Go must send the mission brief.", 400);
-      if (session.bug?.id !== bug.id) {
+      const shouldReset = session.bug?.id !== bug.id || session.result?.passed === true || input.force === true;
+      if (shouldReset) {
         session.bug = bug;
         session.draft = null;
         session.result = null;
-        await store.putSession(session);
+        await store.patchSession(session.code, { bug, draft: null, result: null });
       }
       return reply({ ok: true });
     }
@@ -338,7 +353,7 @@ export async function POST(request: Request) {
       if (!event) return fail("This learning event could not be read.", 400);
       if (session.learningEvents.length >= 500) session.learningEvents.shift();
       session.learningEvents.push(event);
-      await store.putSession(session);
+      await store.patchSession(session.code, { learningEvents: session.learningEvents });
       return reply({ ok: true });
     }
     case "submit": {
@@ -351,7 +366,7 @@ export async function POST(request: Request) {
       }
       session.draft = { id: randomUUID(), source: input.source };
       session.result = null;
-      await store.putSession(session);
+      await store.patchSession(session.code, { draft: session.draft, result: null });
       return reply({ ok: true });
     }
     case "result": {
@@ -361,7 +376,7 @@ export async function POST(request: Request) {
       if (!validResult(input)) return fail("The game sent an invalid result.", 400);
       session.result = { draftId: session.draft.id, ...pickResult(input) } as Result;
       session.draft = null;
-      await store.putSession(session);
+      await store.patchSession(session.code, { result: session.result, draft: null });
       return reply({ ok: true });
     }
     case "unpairDevice": {
@@ -386,7 +401,12 @@ export async function POST(request: Request) {
         mission: "m1",
         detail: String(now),
       });
-      await store.putSession(session);
+      await store.patchSession(session.code, {
+        bug: null,
+        draft: null,
+        result: null,
+        learningEvents: session.learningEvents,
+      });
       return reply({ ok: true });
     }
     case "disconnect":

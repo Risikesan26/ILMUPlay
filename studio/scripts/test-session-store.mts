@@ -104,6 +104,14 @@ async function lifecycle(store: SessionStore, label: string) {
   const s2 = await store.findSessionByToken(session2.studio, now);
   assert.notEqual(s1!.session.studio, s2!.session.studio, "sessions isolated");
 
+  // 8b. surgical patchSession must NOT clobber unrelated columns (e.g. state
+  //     heartbeat updating phoneLastSeen must preserve a concurrent draft!)
+  await store.patchSession(digits, { draft: { id: "draft-1", source: "score += 1;" } });
+  await store.patchSession(digits, { phoneLastSeen: now + 500 });
+  const afterPatch = await store.findByCode(digits);
+  assert.equal(afterPatch?.draft?.id, "draft-1", "patchSession preserves draft during state heartbeat");
+  assert.equal(afterPatch?.phoneLastSeen, now + 500, "patchSession updates targeted column");
+
   // 9. disconnect removes both key views
   await store.deleteSession(session2);
   assert.ok(!(await store.findSessionByToken(session2.studio, now)), "disconnected");
@@ -129,6 +137,17 @@ class StubPostgrest {
         const existing = this.tables[table].find((r) => r[key] === row[key]);
         if (existing) Object.assign(existing, row);
         else this.tables[table].push({ ...row });
+        return [];
+      }
+      if (method === "PATCH" && options.body) {
+        const patch = options.body as Record<string, unknown>;
+        for (const row of this.tables[table]) {
+          let matches = true;
+          for (const f of options.filters ?? []) {
+            if (f.op === "eq" && row[f.column] !== f.value) matches = false;
+          }
+          if (matches) Object.assign(row, patch);
+        }
         return [];
       }
       if (method === "DELETE") {
@@ -201,6 +220,11 @@ async function supabaseStoreTests() {
   // sweep issues DELETEs for expired rows
   await store.sweep(now);
   assert.ok(stub.calls.some((c) => c.method === "DELETE"), "sweep deletes expired rows");
+
+  // surgical patch uses PATCH (never full-row POST overwrite)
+  await store.patchSession("012345", { phoneLastSeen: now + 1234 });
+  assert.ok(stub.calls.some((c) => c.table === "pairing_sessions" && c.method === "PATCH"),
+    "patchSession issues HTTP PATCH on pairing_sessions");
 
   // device lookups hit paired_devices
   await store.findDeviceByToken("dev-token");

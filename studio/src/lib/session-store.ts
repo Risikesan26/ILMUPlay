@@ -97,12 +97,18 @@ export function publicDevice(device: Device) {
   };
 }
 
+export type SessionPatch = Partial<
+  Pick<Session, "expires" | "phoneLastSeen" | "bug" | "draft" | "result" | "learningEvents">
+>;
+
 export interface SessionStore {
   /** Removes expired sessions (call at the start of each request). */
   sweep(now: number): Promise<void>;
   countSessions(): Promise<number>;
   hasCode(digits: string): Promise<boolean>;
   putSession(session: Session): Promise<void>;
+  /** Update only the specified columns so concurrent polls never clobber draft/result. */
+  patchSession(code: string, patch: SessionPatch): Promise<void>;
   findByCode(digits: string): Promise<Session | undefined>;
   findById(deviceId: string): Promise<Session | undefined>;
   findActiveDeviceSession(now: number): Promise<Session | undefined>;
@@ -188,6 +194,12 @@ export class MemorySessionStore implements SessionStore {
     if (session.deviceId) this.sessions().set(session.deviceId, session);
   }
 
+  async patchSession(code: string, patch: SessionPatch): Promise<void> {
+    const existing = this.sessions().get(code);
+    if (!existing) return;
+    Object.assign(existing, patch);
+  }
+
   async findByCode(digits: string): Promise<Session | undefined> {
     return this.sessions().get(digits);
   }
@@ -197,13 +209,15 @@ export class MemorySessionStore implements SessionStore {
   }
 
   async findActiveDeviceSession(now: number): Promise<Session | undefined> {
-    const activeDevice = [...this.devices().values()].find(
-      (d) => d.revokedAt === null && [...this.sessions().values()].some(
-        (entry) => entry.deviceId === d.deviceId && entry.expires > now,
-      ),
+    const activeIds = new Set(
+      [...this.devices().values()]
+        .filter((d) => d.revokedAt === null)
+        .map((d) => d.deviceId),
     );
-    if (!activeDevice) return undefined;
-    return [...this.sessions().values()].find((entry) => entry.deviceId === activeDevice.deviceId);
+    const candidates = [...new Set(this.sessions().values())]
+      .filter((entry) => entry.deviceId !== null && activeIds.has(entry.deviceId) && entry.expires > now)
+      .sort((a, b) => (b.phoneLastSeen ?? 0) - (a.phoneLastSeen ?? 0));
+    return candidates[0];
   }
 
   async findDeviceByToken(token: string): Promise<Device | undefined> {
@@ -368,6 +382,21 @@ export class SupabaseSessionStore implements SessionStore {
     });
   }
 
+  async patchSession(code: string, patch: SessionPatch): Promise<void> {
+    const body: Record<string, unknown> = {};
+    if ("expires" in patch) body.expires = patch.expires;
+    if ("phoneLastSeen" in patch) body.phone_last_seen = patch.phoneLastSeen;
+    if ("bug" in patch) body.bug = patch.bug;
+    if ("draft" in patch) body.draft = patch.draft;
+    if ("result" in patch) body.result = patch.result;
+    if ("learningEvents" in patch) body.learning_events = patch.learningEvents;
+    if (Object.keys(body).length === 0) return;
+    await this.request("pairing_sessions", "PATCH", {
+      filters: this.sessionFilters(code),
+      body,
+    });
+  }
+
   async findByCode(digits: string): Promise<Session | undefined> {
     const rows = await this.request("pairing_sessions", "GET", {
       select: "*",
@@ -385,7 +414,7 @@ export class SupabaseSessionStore implements SessionStore {
   }
 
   async findActiveDeviceSession(now: number): Promise<Session | undefined> {
-    // one query: live sessions bound to a non-revoked device
+    // one query: live sessions bound to a non-revoked device (prefer most recently seen console)
     const rows = await this.request("pairing_sessions", "GET", {
       select: "*",
       filters: [
@@ -393,8 +422,10 @@ export class SupabaseSessionStore implements SessionStore {
         { column: "device_id", op: "not.is", value: null },
       ],
     });
-    for (const row of rows) {
-      const candidate = this.rowToSession(row as Record<string, unknown>);
+    const sorted = rows
+      .map((row) => this.rowToSession(row as Record<string, unknown>))
+      .sort((a, b) => (b.phoneLastSeen ?? 0) - (a.phoneLastSeen ?? 0));
+    for (const candidate of sorted) {
       const deviceRows = await this.request("paired_devices", "GET", {
         select: "*",
         filters: [{ column: "device_id", op: "eq", value: candidate.deviceId }],
