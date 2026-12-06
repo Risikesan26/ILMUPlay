@@ -31,10 +31,10 @@ const STARS = [
 ];
 
 const CODE_GEMS = [
-  { label: "{ }", x: "11%", y: "26%", color: "from-[#6D4AFF] to-[#4323C9]", delay: 0 },
-  { label: "score += 1", x: "78%", y: "22%", color: "from-[#2BBFA3] to-[#178772]", delay: 0.6 },
-  { label: "if (fly)", x: "16%", y: "64%", color: "from-[#2D6BFF] to-[#1B45B8]", delay: 1.1 },
-  { label: "loop()", x: "80%", y: "62%", color: "from-[#F4711C] to-[#C95510]", delay: 0.4 },
+  { label: "{ }", x: "10%", y: "25%", color: "from-[#FF2E93] to-[#7C3AED] shadow-[#FF2E93]/40", delay: 0 },
+  { label: "score += 1", x: "77%", y: "21%", color: "from-[#00F5D4] to-[#0096C7] shadow-[#00F5D4]/40", delay: 0.6 },
+  { label: "if (fly)", x: "14%", y: "64%", color: "from-[#00BBF9] to-[#4361EE] shadow-[#00BBF9]/40", delay: 1.1 },
+  { label: "loop()", x: "79%", y: "62%", color: "from-[#FFE600] to-[#FF5E00] shadow-[#FF7A00]/40", delay: 0.4 },
 ];
 
 export default function HeroWorldArt({
@@ -67,12 +67,12 @@ export default function HeroWorldArt({
 
   return (
     <div className="pointer-events-none absolute inset-0 overflow-hidden select-none" aria-hidden="true">
-      {/* Deep twilight sky + warm horizon glow */}
-      <div className="absolute inset-0 bg-[radial-gradient(ellipse_at_50%_18%,rgba(109,74,255,0.34),transparent_60%),radial-gradient(ellipse_at_80%_75%,rgba(244,113,28,0.22),transparent_55%),linear-gradient(180deg,#121636_0%,#1D2352_45%,#2B2B63_78%,#36306B_100%)]" />
+      {/* Vibrant electric sunset & aurora sky */}
+      <div className="absolute inset-0 bg-[radial-gradient(ellipse_at_50%_15%,rgba(0,245,212,0.32),transparent_55%),radial-gradient(ellipse_at_85%_75%,rgba(255,46,147,0.42),transparent_55%),radial-gradient(ellipse_at_15%_80%,rgba(255,158,0,0.34),transparent_55%),linear-gradient(180deg,#160B52_0%,#2E148E_42%,#5F1DC4_76%,#B5179E_100%)]" />
 
-      {/* Aurora ribbons */}
-      <div className="absolute -left-24 top-[10%] h-72 w-[60%] rotate-[-8deg] rounded-full bg-gradient-to-r from-[#2BBFA3]/15 via-[#A78BFA]/20 to-transparent blur-3xl" />
-      <div className="absolute -right-24 top-[22%] h-64 w-[55%] rotate-[10deg] rounded-full bg-gradient-to-l from-[#FFB86B]/18 via-[#F4711C]/12 to-transparent blur-3xl" />
+      {/* Vivid neon aurora ribbons */}
+      <div className="absolute -left-24 top-[8%] h-80 w-[65%] rotate-[-8deg] rounded-full bg-gradient-to-r from-[#00F5D4]/35 via-[#00BBF9]/30 to-transparent blur-3xl" />
+      <div className="absolute -right-24 top-[18%] h-72 w-[60%] rotate-[10deg] rounded-full bg-gradient-to-l from-[#FF2E93]/40 via-[#FF9E00]/30 to-transparent blur-3xl" />
 
       {/* Twinkling starfield */}
       <svg className="absolute inset-0 h-full w-full" preserveAspectRatio="none">
@@ -98,30 +98,30 @@ export default function HeroWorldArt({
         ))}
       </svg>
 
-      {/* Glowing golden moon / sun orb */}
+      {/* Radiant golden solar orb */}
       <div
         style={px(-8)}
         className="absolute right-[10%] top-[11%] hidden sm:block"
       >
-        <div className="relative h-28 w-28 rounded-full bg-gradient-to-br from-[#FFE58F] via-[#FFC93C] to-[#F4711C] shadow-[0_0_80px_rgba(255,201,60,0.45)]">
-          <div className="absolute inset-2 rounded-full bg-gradient-to-tr from-transparent via-white/25 to-white/50" />
+        <div className="relative h-28 w-28 rounded-full bg-gradient-to-br from-[#FFF3B0] via-[#FFE600] to-[#FF4D00] shadow-[0_0_100px_rgba(255,214,10,0.7)]">
+          <div className="absolute inset-2 rounded-full bg-gradient-to-tr from-transparent via-white/30 to-white/60" />
         </div>
       </div>
 
-      {/* Distant layered cloud & mountain silhouettes */}
+      {/* Distant layered mountain silhouettes */}
       <svg
         viewBox="0 0 1440 420"
         preserveAspectRatio="none"
-        className="absolute bottom-0 left-0 h-[44%] w-full opacity-80"
+        className="absolute bottom-0 left-0 h-[44%] w-full opacity-85"
       >
         <defs>
           <linearGradient id="hero-mtn-back" x1="0" y1="0" x2="0" y2="1">
-            <stop offset="0%" stopColor="#3B3B7A" stopOpacity="0.7" />
-            <stop offset="100%" stopColor="#232350" stopOpacity="0.95" />
+            <stop offset="0%" stopColor="#7209B7" stopOpacity="0.65" />
+            <stop offset="100%" stopColor="#3A0CA3" stopOpacity="0.95" />
           </linearGradient>
           <linearGradient id="hero-mtn-front" x1="0" y1="0" x2="0" y2="1">
-            <stop offset="0%" stopColor="#29295B" />
-            <stop offset="100%" stopColor="#191936" />
+            <stop offset="0%" stopColor="#3A0CA3" />
+            <stop offset="100%" stopColor="#1D0B5C" />
           </linearGradient>
         </defs>
         <path
