@@ -78,7 +78,7 @@ function LandingNav() {
             href="#broken-game"
             className="hidden rounded-full px-3.5 py-2 text-sm font-bold text-white/80 transition-colors hover:bg-white/10 hover:text-white sm:inline-flex"
           >
-            Live Demo
+            Demo
           </a>
           <a
             href="#adventure"
@@ -92,7 +92,7 @@ function LandingNav() {
             data-testid="play-now"
           >
             <Play size={15} fill="currentColor" aria-hidden="true" />
-            Open Studio
+            Studio
           </Link>
         </div>
       </nav>
@@ -131,26 +131,22 @@ function HeroWorld({
           initial={{ opacity: 0, y: 20 }}
           animate={{ opacity: 1, y: 0 }}
           transition={{ duration: 0.6, delay: 0.05, ease: easeOutExpo }}
-          className="mb-6 inline-flex items-center gap-2 rounded-full border border-[#FFC93C]/35 bg-[#1B2440]/80 px-4 py-1.5 text-xs font-extrabold uppercase tracking-wider text-[#FFC93C] shadow-lg backdrop-blur"
+          className="mb-5 inline-flex items-center gap-2 rounded-full border border-[#FFC93C]/35 bg-[#1B2440]/80 px-4 py-1.5 text-xs font-extrabold uppercase tracking-wider text-[#FFC93C] shadow-lg backdrop-blur"
         >
           <Sparkles size={14} aria-hidden="true" />
-          ILMUplay Studio · Interactive Debugging Platform
+          Debugging Platform · Ages 9–15
         </motion.div>
 
         <motion.h1
           initial={{ opacity: 0, y: 36 }}
           animate={{ opacity: 1, y: 0 }}
           transition={{ duration: 0.85, delay: 0.15, ease: easeOutExpo }}
-          className="font-display text-[2.5rem] font-black leading-[1.03] tracking-tight text-white drop-shadow-[0_6px_28px_rgba(0,0,0,0.55)] sm:text-6xl lg:text-7xl"
+          className="font-display text-[2.75rem] font-black leading-[1.04] tracking-tight text-white drop-shadow-[0_6px_28px_rgba(0,0,0,0.55)] sm:text-6xl lg:text-7xl"
         >
-          DEBUG REAL GAMES.
-          <br />
-          <span className="bg-gradient-to-r from-[#C4B5FD] via-[#A78BFA] to-[#7DD3FC] bg-clip-text text-transparent">
-            FIX BROKEN CODE.
-          </span>
+          DEBUG GAMES.
           <br />
           <span className="bg-gradient-to-r from-[#FFE58F] via-[#FFB86B] to-[#F4711C] bg-clip-text text-transparent">
-            LEARN BY DOING.
+            FIX REAL CODE.
           </span>
         </motion.h1>
 
@@ -158,28 +154,27 @@ function HeroWorld({
           initial={{ opacity: 0, y: 20 }}
           animate={{ opacity: 1, y: 0 }}
           transition={{ duration: 0.75, delay: 0.35, ease: easeOutExpo }}
-          className="mx-auto mt-6 max-w-xl text-base font-semibold leading-relaxed text-white/85 sm:text-lg"
+          className="mx-auto mt-5 max-w-md text-base font-semibold text-white/85 sm:text-lg"
         >
-          ILMUplay Studio is a live debugging workspace for ages 9–15. Pair your
-          console, spot broken game rules, and patch them live with{" "}
-          <span className="font-extrabold text-[#7DD3FC]">Block Coding</span>,{" "}
-          <span className="font-extrabold text-[#FFC93C]">JavaScript</span>, and{" "}
-          <span className="font-extrabold text-[#6EE7B7]">ILMU Mentor</span>.
+          Patch live game bugs in{" "}
+          <span className="font-extrabold text-[#7DD3FC]">Blocks</span> or{" "}
+          <span className="font-extrabold text-[#FFC93C]">JavaScript</span> with
+          ILMU Mentor.
         </motion.p>
 
         <motion.div
           initial={{ opacity: 0, scale: 0.94 }}
           animate={{ opacity: 1, scale: 1 }}
           transition={{ duration: 0.65, delay: 0.55, ease: easeOutExpo }}
-          className="mt-9 flex flex-col items-center justify-center gap-3.5 sm:flex-row"
+          className="mt-8 flex flex-col items-center justify-center gap-3 sm:flex-row"
         >
           <Link
             href="/connect"
-            className="btn-adventure group px-8 py-4 text-base sm:px-10 sm:text-lg"
+            className="btn-adventure group px-8 py-4 text-base sm:px-9 sm:text-lg"
             data-testid="start-adventure"
           >
             <Play size={20} fill="currentColor" aria-hidden="true" />
-            LAUNCH ILMUPLAY STUDIO
+            OPEN STUDIO
             <ArrowRight
               size={20}
               className="transition-transform group-hover:translate-x-1"
@@ -191,7 +186,7 @@ function HeroWorld({
             href="#broken-game"
             className="inline-flex items-center gap-2 rounded-2xl border-2 border-white/20 bg-white/10 px-6 py-3.5 text-sm font-extrabold text-white backdrop-blur transition-all hover:border-white/40 hover:bg-white/15"
           >
-            Try the Bug Demo
+            Try Demo
             <ChevronDown size={16} aria-hidden="true" />
           </a>
         </motion.div>
@@ -264,7 +259,7 @@ function BrokenGame({ reducedMotion }: { reducedMotion: boolean }) {
     <section
       id="broken-game"
       aria-label="The broken game demo"
-      className="relative overflow-hidden py-20 sm:py-24"
+      className="relative overflow-hidden py-16 sm:py-20"
     >
       {/* Background */}
       <div
@@ -284,15 +279,11 @@ function BrokenGame({ reducedMotion }: { reducedMotion: boolean }) {
         <RiseIn className="text-center">
           <span className="inline-flex items-center gap-2 rounded-full border border-[#F4711C]/30 bg-[#F4711C]/15 px-3.5 py-1 text-xs font-extrabold uppercase tracking-wider text-[#FFB86B]">
             <Bug size={14} aria-hidden="true" />
-            Live Debugging Demo
+            Live Demo
           </span>
-          <h2 className="mt-3 font-display text-3xl font-black text-white sm:text-5xl">
-            SPOT THE BUG. PATCH IT LIVE.
+          <h2 className="mt-3 font-display text-3xl font-black text-white sm:text-4xl">
+            SPOT IT. FIX IT.
           </h2>
-          <p className="mx-auto mt-2.5 max-w-lg text-sm font-semibold text-white/70 sm:text-base">
-            Try how ILMUplay Studio works: catch the coin, see why the score
-            stays stuck at 0, then patch the code in Blocks or JavaScript.
-          </p>
         </RiseIn>
 
         {/* Interactive Stage + Code Editor */}
@@ -343,22 +334,13 @@ function BrokenGame({ reducedMotion }: { reducedMotion: boolean }) {
               </div>
 
               {/* Instruction / Status Chip */}
-              <div className="pointer-events-none absolute right-4 top-4 max-w-[58%] rounded-2xl border border-white/15 bg-[#121636]/80 px-4 py-2.5 text-right backdrop-blur">
+              <div className="pointer-events-none absolute right-4 top-4 max-w-[58%] rounded-2xl border border-white/15 bg-[#121636]/80 px-3.5 py-2 text-right backdrop-blur">
                 <p className="text-xs font-bold leading-snug text-white/90 sm:text-sm">
-                  {phase === "ready" &&
-                    !collecting &&
-                    "Move your mouse or arrow keys to fly into the coin!"}
-                  {collecting && "Collecting..."}
-                  {phase === "bug-shown" &&
-                    "Whoa! You grabbed it, but Score is still 0?!"}
-                  {phase === "fixed" &&
-                    "Patched! Fly into the coin to test your fix!"}
-                  {phase === "scored" &&
-                    (score < 5
-                      ? "It works! Keep flying to catch drifting coins!"
-                      : score < 10
-                        ? `Score ${score} — Awesome flying!`
-                        : `Score ${score} — Master Wau Pilot!`)}
+                  {phase === "ready" && !collecting && "Fly into the coin"}
+                  {collecting && "Collecting…"}
+                  {phase === "bug-shown" && "Score stayed 0!"}
+                  {phase === "fixed" && "Patched! Catch a coin"}
+                  {phase === "scored" && `Working · Score ${score}`}
                 </p>
               </div>
             </div>
@@ -501,14 +483,12 @@ function BrokenGame({ reducedMotion }: { reducedMotion: boolean }) {
                       onClick={handleReset}
                       className="cursor-pointer rounded-full px-4 py-2 text-xs font-bold text-white/60 transition-colors hover:bg-white/10 hover:text-white"
                     >
-                      Reset Bug Demo
+                      Reset
                     </button>
                   </div>
                 ) : (
-                  <span className="rounded-2xl border border-white/10 bg-white/5 px-5 py-3 text-center text-xs font-bold text-white/55">
-                    {phase === "fixed"
-                      ? "Now fly to the coin again →"
-                      : "Fly the kite into the coin to see the bug"}
+                  <span className="rounded-2xl border border-white/10 bg-white/5 px-4 py-2.5 text-center text-xs font-bold text-white/55">
+                    {phase === "fixed" ? "Catch the coin →" : "Catch the coin first"}
                   </span>
                 )}
               </div>
@@ -527,24 +507,24 @@ function BrokenGame({ reducedMotion }: { reducedMotion: boolean }) {
 const QUEST_STEPS = [
   {
     step: "01",
-    title: "Play & Hit a Live Bug",
-    desc: "Play interactive games on ILMUplay Go until a broken rule appears — inverted controls, frozen score, or missing collisions.",
+    title: "Play",
+    desc: "Hit a live bug on ILMUplay Go.",
     icon: Gamepad2,
     accent: "from-[#2D6BFF] to-[#6D4AFF]",
     badge: "bg-[#2D6BFF]/20 text-[#93C5FD]",
   },
   {
     step: "02",
-    title: "Inspect with ILMU Mentor",
-    desc: "Studio opens the exact broken function and ILMU Mentor spotlights where the bug is and why it fails.",
+    title: "Inspect",
+    desc: "ILMU Mentor highlights where & why.",
     icon: Bug,
     accent: "from-[#F4711C] to-[#FFC93C]",
     badge: "bg-[#F4711C]/20 text-[#FFB86B]",
   },
   {
     step: "03",
-    title: "Patch in Blocks or JS",
-    desc: "Fix the rule in visual Block Coding or JavaScript — ILMUplay Studio beams the live patch straight to your console.",
+    title: "Patch",
+    desc: "Fix it live in Blocks or JS.",
     icon: Puzzle,
     accent: "from-[#2BBFA3] to-[#22A06B]",
     badge: "bg-[#2BBFA3]/20 text-[#6EE7B7]",
@@ -555,39 +535,38 @@ function QuestLoop() {
   return (
     <section
       aria-label="How ILMUplay Studio works"
-      className="relative bg-[#191936] py-16 sm:py-20"
+      className="relative bg-[#191936] py-14 sm:py-16"
     >
       <div className="mx-auto max-w-5xl px-4 sm:px-6">
         <RiseIn className="text-center">
-          <h2 className="font-display text-2xl font-black text-white sm:text-4xl">
-            HOW{" "}
-            <span className="text-[#FFC93C]">ILMUPLAY STUDIO</span> WORKS
+          <h2 className="font-display text-2xl font-black text-white sm:text-3xl">
+            HOW IT <span className="text-[#FFC93C]">WORKS</span>
           </h2>
         </RiseIn>
 
-        <div className="mt-10 grid gap-5 sm:grid-cols-3">
+        <div className="mt-8 grid gap-4 sm:grid-cols-3">
           {QUEST_STEPS.map((item, idx) => {
             const Icon = item.icon;
             return (
               <RiseIn key={item.step} delay={idx * 0.08}>
                 <TiltCard className="h-full">
-                  <div className="flex h-full flex-col rounded-3xl border border-white/10 bg-[#222552]/90 p-6 shadow-[0_14px_34px_rgba(0,0,0,0.3)]">
+                  <div className="flex h-full flex-col rounded-3xl border border-white/10 bg-[#222552]/85 p-5 shadow-[0_12px_28px_rgba(0,0,0,0.28)]">
                     <div className="flex items-center justify-between">
                       <div
-                        className={`flex h-12 w-12 items-center justify-center rounded-2xl bg-gradient-to-br ${item.accent} text-white shadow-lg`}
+                        className={`flex h-11 w-11 items-center justify-center rounded-2xl bg-gradient-to-br ${item.accent} text-white shadow-md`}
                       >
-                        <Icon size={24} aria-hidden="true" />
+                        <Icon size={20} aria-hidden="true" />
                       </div>
                       <span
-                        className={`rounded-full px-3 py-1 font-display text-xs font-black ${item.badge}`}
+                        className={`rounded-full px-2.5 py-0.5 font-display text-[11px] font-black ${item.badge}`}
                       >
-                        STEP {item.step}
+                        {item.step}
                       </span>
                     </div>
-                    <h3 className="mt-5 font-display text-xl font-black text-white">
+                    <h3 className="mt-4 font-display text-lg font-black text-white">
                       {item.title}
                     </h3>
-                    <p className="mt-2 text-sm font-medium leading-relaxed text-white/70">
+                    <p className="mt-1 text-sm font-medium text-white/70">
                       {item.desc}
                     </p>
                   </div>
@@ -611,8 +590,8 @@ function AdventurePortal({ reducedMotion }: { reducedMotion: boolean }) {
   return (
     <section
       id="adventure"
-      aria-label="Enter the adventure"
-      className="relative overflow-hidden py-20 sm:py-28"
+      aria-label="Debuggable game worlds"
+      className="relative overflow-hidden py-16 sm:py-20"
     >
       <div
         aria-hidden="true"
@@ -621,47 +600,42 @@ function AdventurePortal({ reducedMotion }: { reducedMotion: boolean }) {
 
       <div className="relative mx-auto max-w-5xl px-4 sm:px-6">
         <RiseIn className="text-center">
-          <h2 className="font-display text-3xl font-black text-white sm:text-5xl">
-            DEBUGGABLE{" "}
+          <h2 className="font-display text-3xl font-black text-white sm:text-4xl">
+            GAME{" "}
             <span className="bg-gradient-to-r from-[#C4B5FD] via-[#FFB86B] to-[#FFC93C] bg-clip-text text-transparent">
-              GAME WORLDS
+              WORLDS
             </span>
           </h2>
-          <p className="mx-auto mt-3 max-w-xl text-sm font-semibold text-white/70 sm:text-base">
-            Every game in ILMUplay Studio teaches core CS debugging — Operators,
-            Variables, Conditions, Loops &amp; Functions — in Blocks and JavaScript.
-          </p>
         </RiseIn>
 
         {/* Featured playable world */}
         <motion.div
-          initial={{ opacity: 0, y: 36, scale: 0.97 }}
+          initial={{ opacity: 0, y: 30, scale: 0.98 }}
           whileInView={{ opacity: 1, y: 0, scale: 1 }}
           viewport={{ once: true, margin: "-80px" }}
-          transition={{ duration: 0.75, delay: 0.1, ease: easeOutExpo }}
-          className="mt-10"
+          transition={{ duration: 0.65, delay: 0.08, ease: easeOutExpo }}
+          className="mt-8"
         >
           <div className="group relative">
             {/* Glowing portal halo */}
             <div
               aria-hidden="true"
-              className="absolute -inset-3 rounded-[2.5rem] bg-gradient-to-r from-[#6D4AFF]/45 via-[#F4711C]/45 to-[#2BBFA3]/45 opacity-65 blur-2xl transition-opacity duration-500 group-hover:opacity-95"
+              className="absolute -inset-3 rounded-[2.5rem] bg-gradient-to-r from-[#6D4AFF]/40 via-[#F4711C]/40 to-[#2BBFA3]/40 opacity-55 blur-2xl transition-opacity duration-500 group-hover:opacity-90"
             />
 
             <Link
               href="/games/wau-adventure"
-              className="relative block overflow-hidden rounded-[2rem] border-2 border-white/20 bg-[#1B1F47] shadow-[0_28px_70px_rgba(0,0,0,0.55)] transition-transform duration-300 hover:-translate-y-1.5"
+              className="relative block overflow-hidden rounded-[2rem] border-2 border-white/15 bg-[#1B1F47] shadow-[0_24px_60px_rgba(0,0,0,0.5)] transition-transform duration-300 hover:-translate-y-1"
               data-testid="explore-game"
             >
               {/* Rich Illustrated Game Panorama */}
-              <div className="relative h-64 overflow-hidden sm:h-80">
+              <div className="relative h-56 overflow-hidden sm:h-72">
                 <WauHeroArt className="h-full w-full object-cover transition-transform duration-500 group-hover:scale-[1.03]" />
                 <div
                   aria-hidden="true"
                   className="absolute inset-0 bg-gradient-to-t from-[#1B1F47] via-[#1B1F47]/15 to-transparent"
                 />
 
-                {/* Animated floating badges */}
                 <FloatingCoin
                   className="left-6 top-6"
                   reducedMotion={reducedMotion}
@@ -672,37 +646,23 @@ function AdventurePortal({ reducedMotion }: { reducedMotion: boolean }) {
                   reducedMotion={reducedMotion}
                 />
 
-                {/* Mission preview chips */}
-                <div className="absolute bottom-4 left-5 right-5 flex flex-wrap items-center justify-between gap-2">
-                  <div className="flex items-center gap-2 rounded-2xl border border-white/15 bg-[#121636]/90 px-4 py-2 backdrop-blur">
-                    <Bug size={16} className="text-[#FFC93C]" aria-hidden="true" />
-                    <span className="text-xs font-extrabold text-white sm:text-sm">
-                      Module 01 · 5 Debugging Missions
-                    </span>
-                  </div>
-                  <div className="hidden items-center gap-1.5 rounded-full bg-[#2BBFA3]/90 px-3 py-1.5 text-xs font-black text-[#121636] sm:flex">
-                    <Zap size={13} fill="currentColor" aria-hidden="true" />
-                    Blocks + JavaScript
-                  </div>
+                <div className="absolute bottom-4 left-5 flex items-center gap-2 rounded-full bg-[#2BBFA3]/90 px-3.5 py-1 text-xs font-black text-[#121636]">
+                  <Zap size={12} fill="currentColor" aria-hidden="true" />
+                  Module 01 · Playable
                 </div>
               </div>
 
               {/* Card footer */}
-              <div className="flex flex-col items-start gap-4 p-6 sm:flex-row sm:items-center sm:justify-between">
+              <div className="flex flex-col items-start gap-4 p-5 sm:flex-row sm:items-center sm:justify-between sm:p-6">
                 <div>
-                  <div className="flex items-center gap-2.5">
-                    <h3 className="font-display text-2xl font-black text-white sm:text-3xl">
-                      Wau Adventure
-                    </h3>
-                    <span className="rounded-full bg-[#2BBFA3]/20 px-3 py-0.5 text-[11px] font-extrabold uppercase tracking-wider text-[#6EE7B7]">
-                      Featured Module
-                    </span>
-                  </div>
-                  <p className="mt-1 text-sm font-semibold text-white/65">
-                    Operators · Variables · Conditions · Loops · Functions
+                  <h3 className="font-display text-2xl font-black text-white">
+                    Wau Adventure
+                  </h3>
+                  <p className="mt-0.5 text-sm font-semibold text-white/60">
+                    5 Missions · Blocks &amp; JavaScript
                   </p>
                 </div>
-                <span className="btn-adventure px-7 py-3.5 text-sm sm:text-base">
+                <span className="btn-adventure px-6 py-3 text-sm">
                   OPEN MODULE →
                 </span>
               </div>
@@ -710,56 +670,48 @@ function AdventurePortal({ reducedMotion }: { reducedMotion: boolean }) {
           </div>
         </motion.div>
 
-        {/* Coming Soon Worlds from Explore Worlds */}
+        {/* Coming Soon Worlds */}
         {comingSoonGames.length > 0 && (
-          <div className="mt-8 grid gap-6 md:grid-cols-2">
+          <div className="mt-6 grid gap-5 md:grid-cols-2">
             {comingSoonGames.map((game, idx) => (
-              <RiseIn key={game.id} delay={0.12 + idx * 0.08}>
+              <RiseIn key={game.id} delay={0.1 + idx * 0.08}>
                 <div
                   aria-disabled="true"
-                  className="flex h-full flex-col overflow-hidden rounded-[1.75rem] border border-white/15 bg-[#1B1F47]/90 shadow-[0_18px_45px_rgba(0,0,0,0.4)]"
+                  className="flex h-full flex-col overflow-hidden rounded-3xl border border-white/12 bg-[#1B1F47]/90 shadow-[0_14px_36px_rgba(0,0,0,0.35)]"
                 >
-                  <div className="relative h-48 overflow-hidden">
+                  <div className="relative h-40 overflow-hidden">
                     <GameArt
                       thumbnail={game.thumbnail}
                       className="h-full w-full object-cover opacity-85"
                     />
                     <div
                       aria-hidden="true"
-                      className="absolute inset-0 bg-gradient-to-t from-[#1B1F47] via-[#1B1F47]/25 to-transparent"
+                      className="absolute inset-0 bg-gradient-to-t from-[#1B1F47] via-[#1B1F47]/20 to-transparent"
                     />
-                    <span className="absolute right-4 top-4 rounded-full border border-[#FFC93C]/40 bg-[#121636]/90 px-3.5 py-1 text-[11px] font-black uppercase tracking-widest text-[#FFC93C] backdrop-blur">
-                      Coming Soon
+                    <span className="absolute right-3.5 top-3.5 rounded-full border border-[#FFC93C]/35 bg-[#121636]/90 px-3 py-0.5 text-[10px] font-black uppercase tracking-widest text-[#FFC93C] backdrop-blur">
+                      Soon
                     </span>
                   </div>
 
-                  <div className="flex flex-1 flex-col justify-between gap-4 p-6">
+                  <div className="flex flex-1 flex-col justify-between gap-3 p-5">
                     <div>
-                      <h3 className="font-display text-xl font-black text-white sm:text-2xl">
+                      <h3 className="font-display text-lg font-black text-white">
                         {game.title}
                       </h3>
-                      <p className="mt-1 text-sm font-semibold text-white/75">
+                      <p className="mt-0.5 text-xs font-semibold text-white/65">
                         {game.tagline}
-                      </p>
-                      <p className="mt-2.5 text-sm leading-relaxed text-white/55">
-                        {game.description}
                       </p>
                     </div>
 
-                    <div className="flex flex-wrap items-center justify-between gap-2 pt-1">
-                      <div className="flex flex-wrap gap-2">
-                        {game.concepts.map((c) => (
-                          <span
-                            key={c}
-                            className="rounded-full border border-white/10 bg-white/5 px-3 py-1 text-xs font-bold text-[#C4B5FD]"
-                          >
-                            {conceptLabels[c] ?? c}
-                          </span>
-                        ))}
-                      </div>
-                      <span className="text-xs font-extrabold uppercase tracking-wider text-white/40">
-                        In Development
-                      </span>
+                    <div className="flex flex-wrap gap-1.5">
+                      {game.concepts.map((c) => (
+                        <span
+                          key={c}
+                          className="rounded-full border border-white/10 bg-white/5 px-2.5 py-0.5 text-[11px] font-bold text-[#C4B5FD]"
+                        >
+                          {conceptLabels[c] ?? c}
+                        </span>
+                      ))}
                     </div>
                   </div>
                 </div>
