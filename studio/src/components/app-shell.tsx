@@ -3,7 +3,7 @@
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { ReactNode } from "react";
-import { Gamepad2, Star, Settings, Link2, Terminal } from "lucide-react";
+import { Star, Settings, Link2, Terminal } from "lucide-react";
 import { Logo, StudentAvatar, XpCoin } from "./artwork";
 import { useProgress } from "@/lib/progress-store";
 import { useGoConnection } from "@/lib/go-connection";
@@ -18,7 +18,6 @@ import { useGoConnection } from "@/lib/go-connection";
 const NAV_ITEMS = [
   { href: "/home", label: "Studio", icon: Terminal },
   { href: "/connect", label: "Connect Go", icon: Link2 },
-  { href: "/games", label: "Games", icon: Gamepad2 },
   { href: "/my-stuff", label: "My Stuff", icon: Star },
 ];
 
@@ -65,14 +64,9 @@ export function AppShell({ children }: { children: ReactNode }) {
       <aside className="fixed inset-y-0 left-0 z-30 hidden w-60 flex-col bg-adventure-navy px-4 py-6 lg:flex">
         <Link href="/" className="mb-8 flex items-center gap-3 px-2" aria-label="ILMUplay Studio — back to landing page">
           <Logo size={38} />
-          <div>
-            <span className="font-display text-base font-black text-white">
-              ILMUplay <span className="text-[#FFC93C]">Studio</span>
-            </span>
-            <p className="-mt-0.5 text-[10px] font-bold uppercase tracking-wider text-turquoise">
-              Debugging Platform
-            </p>
-          </div>
+          <span className="font-display text-base font-black text-white">
+            ILMUplay <span className="text-[#FFC93C]">Studio</span>
+          </span>
         </Link>
         <NavLinks />
 
@@ -136,7 +130,7 @@ export function AppShell({ children }: { children: ReactNode }) {
                 ILMUplay Studio · {student.name}
               </p>
               <p className="hidden text-xs font-bold text-navy/50 sm:block">
-                Interactive Debugging Platform · {levelInfo.current}
+                Level: {levelInfo.current}
               </p>
             </div>
 
