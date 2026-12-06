@@ -34,7 +34,7 @@ export default function LandingPage() {
   const isMobile = useIsMobile();
 
   return (
-    <div className="relative min-h-screen overflow-x-clip bg-[#1D0B5C] text-white">
+    <div className="relative min-h-screen overflow-x-clip bg-[#15193D] text-white">
       <LandingNav />
       <main>
         <HeroWorld reducedMotion={reducedMotion} isMobile={isMobile} />
@@ -61,13 +61,13 @@ function LandingNav() {
     >
       <nav
         aria-label="Landing navigation"
-        className="mx-auto flex max-w-6xl items-center justify-between rounded-2xl border border-white/20 bg-[#1B0E54]/75 px-4 py-2.5 shadow-[0_12px_36px_rgba(12,6,48,0.45)] backdrop-blur-md sm:px-5"
+        className="mx-auto flex max-w-6xl items-center justify-between rounded-2xl border border-white/15 bg-[#161B42]/75 px-4 py-2.5 shadow-[0_12px_36px_rgba(10,12,32,0.45)] backdrop-blur-md sm:px-5"
       >
         <Link href="/" aria-label="ILMUplay Studio" className="flex items-center gap-2.5">
           <Logo size={38} />
           <span className="font-display text-xl font-black tracking-tight text-white">
-            ILMU<span className="text-[#FFE600]">play</span>{" "}
-            <span className="rounded-md bg-[#00F5D4] px-2 py-0.5 text-xs font-black uppercase tracking-wider text-[#140A3D]">
+            ILMU<span className="text-[#FFC93C]">play</span>{" "}
+            <span className="rounded-md bg-white/12 px-2 py-0.5 text-xs font-extrabold uppercase tracking-wider text-turquoise">
               Studio
             </span>
           </span>
@@ -119,10 +119,10 @@ function HeroWorld({
     >
       <HeroWorldArt reducedMotion={reducedMotion} isMobile={isMobile} />
 
-      {/* Center readability vignette — light touch so vibrant sky shines */}
+      {/* Center readability vignette */}
       <div
         aria-hidden="true"
-        className="pointer-events-none absolute inset-0 bg-[radial-gradient(ellipse_at_50%_46%,rgba(22,11,82,0.42)_0%,rgba(22,11,82,0.14)_52%,rgba(20,8,68,0.52)_100%)]"
+        className="pointer-events-none absolute inset-0 bg-[radial-gradient(ellipse_at_50%_48%,rgba(18,22,54,0.52)_0%,rgba(18,22,54,0.22)_52%,rgba(12,15,38,0.68)_100%)]"
       />
 
       {/* Hero Content */}
@@ -131,21 +131,21 @@ function HeroWorld({
           initial={{ opacity: 0, y: 20 }}
           animate={{ opacity: 1, y: 0 }}
           transition={{ duration: 0.6, delay: 0.05, ease: easeOutExpo }}
-          className="mb-5 inline-flex items-center gap-2 rounded-full border border-[#00F5D4]/50 bg-[#1B0E54]/80 px-4 py-1.5 text-xs font-extrabold uppercase tracking-wider text-[#00F5D4] shadow-[0_0_24px_rgba(0,245,212,0.28)] backdrop-blur"
+          className="mb-5 inline-flex items-center gap-2 rounded-full border border-[#FFC93C]/35 bg-[#1B2440]/80 px-4 py-1.5 text-xs font-extrabold uppercase tracking-wider text-[#FFC93C] shadow-lg backdrop-blur"
         >
           <Sparkles size={14} aria-hidden="true" />
-          ILMUplay Studio · Ages 9–15
+          Debugging Platform · Ages 9–15
         </motion.div>
 
         <motion.h1
           initial={{ opacity: 0, y: 36 }}
           animate={{ opacity: 1, y: 0 }}
           transition={{ duration: 0.85, delay: 0.15, ease: easeOutExpo }}
-          className="font-display text-[2.85rem] font-black leading-[1.03] tracking-tight text-white drop-shadow-[0_8px_32px_rgba(22,11,82,0.65)] sm:text-6xl lg:text-7xl"
+          className="font-display text-[2.75rem] font-black leading-[1.04] tracking-tight text-white drop-shadow-[0_6px_28px_rgba(0,0,0,0.55)] sm:text-6xl lg:text-7xl"
         >
           DEBUG GAMES.
           <br />
-          <span className="bg-gradient-to-r from-[#FFE600] via-[#FF7A00] to-[#FF2E93] bg-clip-text text-transparent">
+          <span className="bg-gradient-to-r from-[#FFE58F] via-[#FFB86B] to-[#F4711C] bg-clip-text text-transparent">
             FIX REAL CODE.
           </span>
         </motion.h1>
@@ -154,23 +154,23 @@ function HeroWorld({
           initial={{ opacity: 0, y: 20 }}
           animate={{ opacity: 1, y: 0 }}
           transition={{ duration: 0.75, delay: 0.35, ease: easeOutExpo }}
-          className="mx-auto mt-5 max-w-md text-base font-bold text-white/90 sm:text-lg"
+          className="mx-auto mt-5 max-w-md text-base font-semibold text-white/85 sm:text-lg"
         >
           Patch live game bugs in{" "}
-          <span className="font-black text-[#00F5D4]">Blocks</span> or{" "}
-          <span className="font-black text-[#FFE600]">JavaScript</span> with{" "}
-          <span className="font-black text-[#FF85C0]">ILMU Mentor</span>.
+          <span className="font-extrabold text-[#7DD3FC]">Blocks</span> or{" "}
+          <span className="font-extrabold text-[#FFC93C]">JavaScript</span> with
+          ILMU Mentor.
         </motion.p>
 
         <motion.div
           initial={{ opacity: 0, scale: 0.94 }}
           animate={{ opacity: 1, scale: 1 }}
           transition={{ duration: 0.65, delay: 0.55, ease: easeOutExpo }}
-          className="mt-8 flex flex-col items-center justify-center gap-3.5 sm:flex-row"
+          className="mt-8 flex flex-col items-center justify-center gap-3 sm:flex-row"
         >
           <Link
             href="/connect"
-            className="inline-flex cursor-pointer items-center justify-center gap-2 rounded-2xl border-b-4 border-[#C81D65] bg-gradient-to-r from-[#FF7A00] via-[#FF2E93] to-[#FF7A00] bg-[length:180%_100%] px-9 py-4 font-display text-base font-black uppercase tracking-wide text-white shadow-[0_10px_30px_rgba(255,46,147,0.45)] transition-all hover:scale-[1.03] hover:brightness-110 active:translate-y-[2px] sm:text-lg"
+            className="btn-adventure group px-8 py-4 text-base sm:px-9 sm:text-lg"
             data-testid="start-adventure"
           >
             <Play size={20} fill="currentColor" aria-hidden="true" />
@@ -184,7 +184,7 @@ function HeroWorld({
 
           <a
             href="#broken-game"
-            className="inline-flex items-center gap-2 rounded-2xl border-2 border-[#00F5D4]/55 bg-[#00F5D4]/15 px-6 py-3.5 text-sm font-extrabold text-white backdrop-blur transition-all hover:border-[#00F5D4] hover:bg-[#00F5D4]/25"
+            className="inline-flex items-center gap-2 rounded-2xl border-2 border-white/20 bg-white/10 px-6 py-3.5 text-sm font-extrabold text-white backdrop-blur transition-all hover:border-white/40 hover:bg-white/15"
           >
             Try Demo
             <ChevronDown size={16} aria-hidden="true" />
@@ -261,44 +261,41 @@ function BrokenGame({ reducedMotion }: { reducedMotion: boolean }) {
       aria-label="The broken game demo"
       className="relative overflow-hidden py-16 sm:py-20"
     >
-      {/* Vibrant Electric Background */}
+      {/* Background */}
       <div
         aria-hidden="true"
-        className="absolute inset-0 bg-gradient-to-b from-[#1D0B5C] via-[#2C1482] to-[#200E66]"
+        className="absolute inset-0 bg-gradient-to-b from-[#191936] via-[#212352] to-[#191936]"
       />
       <div
         aria-hidden="true"
-        className="pointer-events-none absolute left-[4%] top-[14%] h-72 w-72 rounded-full bg-[#00F5D4]/25 blur-3xl"
+        className="pointer-events-none absolute left-[6%] top-[18%] h-56 w-56 rounded-full bg-[#A78BFA]/15 blur-3xl"
       />
       <div
         aria-hidden="true"
-        className="pointer-events-none absolute bottom-[10%] right-[5%] h-72 w-72 rounded-full bg-[#FF2E93]/30 blur-3xl"
+        className="pointer-events-none absolute bottom-[12%] right-[8%] h-56 w-56 rounded-full bg-[#F4711C]/15 blur-3xl"
       />
 
       <div className="relative mx-auto max-w-5xl px-4 sm:px-6">
         <RiseIn className="text-center">
-          <span className="inline-flex items-center gap-2 rounded-full border border-[#FFE600]/45 bg-[#FFE600]/15 px-3.5 py-1 text-xs font-extrabold uppercase tracking-wider text-[#FFE600]">
+          <span className="inline-flex items-center gap-2 rounded-full border border-[#F4711C]/30 bg-[#F4711C]/15 px-3.5 py-1 text-xs font-extrabold uppercase tracking-wider text-[#FFB86B]">
             <Bug size={14} aria-hidden="true" />
             Live Demo
           </span>
           <h2 className="mt-3 font-display text-3xl font-black text-white sm:text-4xl">
-            SPOT IT.{" "}
-            <span className="bg-gradient-to-r from-[#00F5D4] to-[#00BBF9] bg-clip-text text-transparent">
-              FIX IT.
-            </span>
+            SPOT IT. FIX IT.
           </h2>
         </RiseIn>
 
-        {/* Interactive Stage + Code Editor with vibrant neon frame */}
+        {/* Interactive Stage + Code Editor */}
         <motion.div
           initial={{ opacity: 0, scale: 0.97 }}
           whileInView={{ opacity: 1, scale: 1 }}
           viewport={{ once: true, margin: "-80px" }}
           transition={{ duration: 0.7, delay: 0.1, ease: easeOutExpo }}
-          className="mx-auto mt-9 max-w-3xl rounded-[2.15rem] bg-gradient-to-r from-[#00F5D4] via-[#7C3AED] to-[#FF2E93] p-[2.5px] shadow-[0_24px_70px_rgba(124,58,237,0.4)]"
+          className="mx-auto mt-9 max-w-3xl"
         >
           <div
-            className="relative overflow-hidden rounded-[2rem] bg-[#18124A]"
+            className="relative overflow-hidden rounded-[2rem] border-2 border-white/15 bg-[#181B40] shadow-[0_28px_70px_rgba(0,0,0,0.55)]"
             data-testid="broken-game-stage"
           >
             {/* Playable Canvas Stage */}
@@ -513,27 +510,24 @@ const QUEST_STEPS = [
     title: "Play",
     desc: "Hit a live bug on ILMUplay Go.",
     icon: Gamepad2,
-    accent: "from-[#00BBF9] to-[#4361EE]",
-    ring: "from-[#00BBF9]/60 to-[#4361EE]/40",
-    badge: "bg-[#00BBF9]/20 text-[#7CE8FF]",
+    accent: "from-[#2D6BFF] to-[#6D4AFF]",
+    badge: "bg-[#2D6BFF]/20 text-[#93C5FD]",
   },
   {
     step: "02",
     title: "Inspect",
     desc: "ILMU Mentor highlights where & why.",
     icon: Bug,
-    accent: "from-[#FF2E93] to-[#FF7A00]",
-    ring: "from-[#FF2E93]/60 to-[#FF7A00]/40",
-    badge: "bg-[#FF2E93]/20 text-[#FF99C8]",
+    accent: "from-[#F4711C] to-[#FFC93C]",
+    badge: "bg-[#F4711C]/20 text-[#FFB86B]",
   },
   {
     step: "03",
     title: "Patch",
     desc: "Fix it live in Blocks or JS.",
     icon: Puzzle,
-    accent: "from-[#00F5D4] to-[#10B981]",
-    ring: "from-[#00F5D4]/60 to-[#10B981]/40",
-    badge: "bg-[#00F5D4]/20 text-[#00F5D4]",
+    accent: "from-[#2BBFA3] to-[#22A06B]",
+    badge: "bg-[#2BBFA3]/20 text-[#6EE7B7]",
   },
 ];
 
@@ -541,15 +535,12 @@ function QuestLoop() {
   return (
     <section
       aria-label="How ILMUplay Studio works"
-      className="relative bg-gradient-to-b from-[#200E66] to-[#261278] py-14 sm:py-16"
+      className="relative bg-[#191936] py-14 sm:py-16"
     >
       <div className="mx-auto max-w-5xl px-4 sm:px-6">
         <RiseIn className="text-center">
           <h2 className="font-display text-2xl font-black text-white sm:text-3xl">
-            HOW IT{" "}
-            <span className="bg-gradient-to-r from-[#FFE600] to-[#FF2E93] bg-clip-text text-transparent">
-              WORKS
-            </span>
+            HOW IT <span className="text-[#FFC93C]">WORKS</span>
           </h2>
         </RiseIn>
 
@@ -559,27 +550,25 @@ function QuestLoop() {
             return (
               <RiseIn key={item.step} delay={idx * 0.08}>
                 <TiltCard className="h-full">
-                  <div className={`h-full rounded-3xl bg-gradient-to-br ${item.ring} p-[1.5px] shadow-[0_14px_32px_rgba(12,6,48,0.35)]`}>
-                    <div className="flex h-full flex-col rounded-[1.42rem] bg-[#1C1057]/95 p-5">
-                      <div className="flex items-center justify-between">
-                        <div
-                          className={`flex h-11 w-11 items-center justify-center rounded-2xl bg-gradient-to-br ${item.accent} text-white shadow-lg`}
-                        >
-                          <Icon size={20} aria-hidden="true" />
-                        </div>
-                        <span
-                          className={`rounded-full px-2.5 py-0.5 font-display text-[11px] font-black ${item.badge}`}
-                        >
-                          {item.step}
-                        </span>
+                  <div className="flex h-full flex-col rounded-3xl border border-white/10 bg-[#222552]/85 p-5 shadow-[0_12px_28px_rgba(0,0,0,0.28)]">
+                    <div className="flex items-center justify-between">
+                      <div
+                        className={`flex h-11 w-11 items-center justify-center rounded-2xl bg-gradient-to-br ${item.accent} text-white shadow-md`}
+                      >
+                        <Icon size={20} aria-hidden="true" />
                       </div>
-                      <h3 className="mt-4 font-display text-lg font-black text-white">
-                        {item.title}
-                      </h3>
-                      <p className="mt-1 text-sm font-medium text-white/75">
-                        {item.desc}
-                      </p>
+                      <span
+                        className={`rounded-full px-2.5 py-0.5 font-display text-[11px] font-black ${item.badge}`}
+                      >
+                        {item.step}
+                      </span>
                     </div>
+                    <h3 className="mt-4 font-display text-lg font-black text-white">
+                      {item.title}
+                    </h3>
+                    <p className="mt-1 text-sm font-medium text-white/70">
+                      {item.desc}
+                    </p>
                   </div>
                 </TiltCard>
               </RiseIn>
@@ -606,22 +595,14 @@ function AdventurePortal({ reducedMotion }: { reducedMotion: boolean }) {
     >
       <div
         aria-hidden="true"
-        className="absolute inset-0 bg-gradient-to-b from-[#261278] via-[#341690] to-[#190B4D]"
-      />
-      <div
-        aria-hidden="true"
-        className="pointer-events-none absolute left-[10%] top-[25%] h-72 w-72 rounded-full bg-[#FF2E93]/20 blur-3xl"
-      />
-      <div
-        aria-hidden="true"
-        className="pointer-events-none absolute bottom-[10%] right-[8%] h-72 w-72 rounded-full bg-[#00F5D4]/20 blur-3xl"
+        className="absolute inset-0 bg-gradient-to-b from-[#191936] via-[#212454] to-[#15193D]"
       />
 
       <div className="relative mx-auto max-w-5xl px-4 sm:px-6">
         <RiseIn className="text-center">
           <h2 className="font-display text-3xl font-black text-white sm:text-4xl">
             GAME{" "}
-            <span className="bg-gradient-to-r from-[#00F5D4] via-[#FFE600] to-[#FF2E93] bg-clip-text text-transparent">
+            <span className="bg-gradient-to-r from-[#C4B5FD] via-[#FFB86B] to-[#FFC93C] bg-clip-text text-transparent">
               WORLDS
             </span>
           </h2>
@@ -636,15 +617,15 @@ function AdventurePortal({ reducedMotion }: { reducedMotion: boolean }) {
           className="mt-8"
         >
           <div className="group relative">
-            {/* Vibrant neon portal halo */}
+            {/* Glowing portal halo */}
             <div
               aria-hidden="true"
-              className="absolute -inset-3 rounded-[2.5rem] bg-gradient-to-r from-[#00F5D4]/55 via-[#FFE600]/45 to-[#FF2E93]/55 opacity-70 blur-2xl transition-opacity duration-500 group-hover:opacity-100"
+              className="absolute -inset-3 rounded-[2.5rem] bg-gradient-to-r from-[#6D4AFF]/40 via-[#F4711C]/40 to-[#2BBFA3]/40 opacity-55 blur-2xl transition-opacity duration-500 group-hover:opacity-90"
             />
 
             <Link
               href="/games/wau-adventure"
-              className="relative block overflow-hidden rounded-[2rem] border-2 border-[#00F5D4]/45 bg-[#1B1059] shadow-[0_24px_60px_rgba(0,0,0,0.45)] transition-transform duration-300 hover:-translate-y-1"
+              className="relative block overflow-hidden rounded-[2rem] border-2 border-white/15 bg-[#1B1F47] shadow-[0_24px_60px_rgba(0,0,0,0.5)] transition-transform duration-300 hover:-translate-y-1"
               data-testid="explore-game"
             >
               {/* Rich Illustrated Game Panorama */}
@@ -772,21 +753,20 @@ function FloatingCoin({
 
 function LandingFooter() {
   return (
-    <footer className="relative bg-[#130840] py-8">
-      <div
-        aria-hidden="true"
-        className="absolute inset-x-0 top-0 h-[2px] bg-gradient-to-r from-[#00F5D4] via-[#FFE600] to-[#FF2E93]"
-      />
+    <footer className="border-t border-white/10 bg-[#121533] py-8">
       <div className="mx-auto flex max-w-6xl flex-col items-center justify-between gap-4 px-4 sm:flex-row sm:px-6">
         <div className="flex items-center gap-2.5">
           <Logo size={28} />
           <span className="font-display text-sm font-black text-white">
-            ILMU<span className="text-[#FFE600]">play</span> Studio
+            ILMU<span className="text-[#FFC93C]">play</span> Studio
+          </span>
+          <span className="text-xs font-medium text-white/45">
+            · Interactive Debugging Platform
           </span>
         </div>
         <Link
           href="/connect"
-          className="text-xs font-extrabold text-[#00F5D4] transition-colors hover:text-[#FFE600]"
+          className="text-xs font-extrabold text-[#C4B5FD] transition-colors hover:text-white"
         >
           Connect ILMUplay Go →
         </Link>
