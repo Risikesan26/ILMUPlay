@@ -288,6 +288,11 @@ export function MentorChatPanel({ bug, code, attempts, ageGroup = "9-11", sessio
     const lastMentor = [...bubbles].reverse().find((b) => b.role === "mentor");
     if (lastMentor?.reaction) {
       speakReply(lastMentor.text, { emotion: lastMentor.reaction.emotion, style: lastMentor.reaction.style });
+    } else {
+      speakReply(
+        "Hey there! I'm ILMU Mentor, your coding buddy. Stuck on a bug? Tap a question below or just ask, I'll nudge you in the right direction!",
+        { emotion: "happy", style: "warm" },
+      );
     }
   };
 
@@ -377,7 +382,7 @@ export function MentorChatPanel({ bug, code, attempts, ageGroup = "9-11", sessio
       <div ref={listRef} className="flex-1 space-y-3 overflow-y-auto bg-gradient-to-b from-[#FAF8FF] to-white p-4" data-testid="mentor-chat-messages">
         {bubbles.length === 0 && (
           <div className="rounded-2xl border border-primary/15 bg-white p-3.5 text-sm font-medium leading-relaxed text-navy shadow-xs" data-testid="mentor-chat-greeting">
-            Hi! I&apos;m <strong className="text-primary">ILMU Mentor</strong>. Tap a question below or ask me anything — I&apos;ll give you clues without spoiling the answer!
+            Hey there! I&apos;m <strong className="text-primary">ILMU Mentor</strong>, your coding buddy. Stuck on a bug? Tap a question below or just ask — I&apos;ll nudge you in the right direction without spoiling the fun!
           </div>
         )}
         {bubbles.map((bubble) => (

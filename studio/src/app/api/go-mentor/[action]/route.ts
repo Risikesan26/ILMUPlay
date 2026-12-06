@@ -71,7 +71,7 @@ function buildFallbackReply(action: string, payload: MentorPayload) {
   // mentorChat / sendMessage
   if (payload.attemptEvent === "solved") {
     return {
-      message: `Awesome job fixing "${title}"! You nailed ${concept}. Ready for the next bug?`,
+      message: `Steady lah! You fixed "${title}" and nailed ${concept}. Ready to tackle the next bug?`,
       emotion: "celebrating",
       animation: "cheer",
       speakingStyle: "enthusiastic",
@@ -84,17 +84,17 @@ function buildFallbackReply(action: string, payload: MentorPayload) {
   const hintIndex = Math.max(0, Math.min(hints.length - 1, Number(payload.hintsRequested) || 0));
   let message: string;
   if (q.includes("first") || q.includes("start") || q.includes("look")) {
-    message = hints[0]?.text ?? `Start by reading the main function for "${title}" and checking what happens when it runs.`;
+    message = hints[0]?.text ?? `Start by peeking at the main function for "${title}" and tracing what it actually does.`;
   } else if (q.includes("why") || q.includes("not working") || q.includes("fail")) {
     message =
       hints[Math.min(1, hints.length - 1)]?.text ??
       (observed && expected
-        ? `Right now: ${observed} But we want: ${expected} Look for the line causing that difference.`
-        : "Check each condition, operator, or number in your function — one of them does the opposite of what the game needs.");
+        ? `Right now, ${observed.toLowerCase()} What we really want is: ${expected} Can you spot the line causing that difference?`
+        : "Take a close look at the condition, operator, or number in your function — one of them is doing the opposite of what the game needs.");
   } else if (q.includes("explain") || q.includes("more")) {
-    message = hints[hintIndex]?.text ?? `This mission practices ${concept}. ${expected}`.trim();
+    message = hints[hintIndex]?.text ?? `This quest is all about ${concept}. ${expected}`.trim();
   } else {
-    message = hints[hintIndex]?.text ?? `Good question! Focus on ${concept} here: ${expected || "check which line controls the buggy behaviour."}`;
+    message = hints[hintIndex]?.text ?? `Good question! Focus on ${concept} here — ${expected || "see which line controls that buggy behaviour."}`;
   }
 
   return {
@@ -112,7 +112,7 @@ async function callDirectLlm(action: string, payload: MentorPayload): Promise<ob
   if (!apiKey) return null;
 
   const baseUrl = (process.env.LLM_BASE_URL || process.env.ILMU_API_BASE_URL || "https://api.openai.com/v1").replace(/\/$/, "");
-  const model = process.env.LLM_MODEL || process.env.ILMU_MODEL || "gpt-4o-mini";
+  const model = process.env.LLM_MODEL || process.env.ILMU_MODEL || "ilmu-asr-v4.2";
 
   const age = clampText(payload.ageGroup, 16) || "9-11";
   const title = clampText(payload.missionTitle, 120) || "Wau Adventure Mission";
@@ -124,8 +124,9 @@ async function callDirectLlm(action: string, payload: MentorPayload): Promise<ob
   const hintsRequested = Math.max(0, Math.min(3, Number(payload.hintsRequested) || 0));
 
   const systemPrompt = [
-    `You are ILMU Mentor, a friendly, upbeat coding buddy for a ${age}-year-old student debugging a Malaysian kite game (Wau Adventure).`,
-    "Keep every reply SHORT (1 to 3 simple sentences), playful, and encouraging.",
+    `You are ILMU Mentor, a warm, upbeat Malaysian coding buddy for a ${age}-year-old student debugging a Malaysian kite game (Wau Adventure).`,
+    "Your reply will be read aloud by a human voice, so write naturally the way a friendly human coach talks — use contractions (you're, don't, let's), natural spoken rhythm, and warm everyday phrasing (light Malaysian warmth is great, never overdone).",
+    "Keep every reply SHORT (1 to 3 conversational sentences). Avoid bullet points, markdown symbols, emojis, or dumping raw code syntax.",
     "Use Socratic guidance — NEVER give the exact final code solution directly.",
     `Mission: "${title}" | Concept: ${concept}`,
     objective ? `Objective: ${objective}` : "",

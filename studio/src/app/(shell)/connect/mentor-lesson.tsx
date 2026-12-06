@@ -25,15 +25,17 @@ export interface MentorLessonProps {
 const TYPEWRITER_MS = 22;
 
 const SHORT_INTROS: Record<string, string> = {
-  m1: "Whoa — pressing UP makes the kite fly DOWN! Play with the mini sky below to see why minus moves UP, then fix it in Code Lab!",
-  m2: "Your coins aren't adding to the score! Tap Grab Coin below to see how variables update, then fix it with Blocks or JavaScript!",
-  m3: "Your kite flies straight through obstacles! Test the crash gate below to spot the backwards condition, then fix it in Code Lab!",
-  m4: "Only 1 obstacle is spawning! Try switching the loop from 1× to 5× below, then beam the fix to your console!",
-  m5: "Your shield glows, but crashes still hurt! Test what the shield function returns below, then fix it in Code Lab!",
+  m1: "Eh, hold on! Pressing UP is making your kite fly DOWN instead! Try the mini sky below to see why minus flies up, then let's fix it in Code Lab.",
+  m2: "Alamak, you caught the gold coins, but your score didn't budge! Tap Grab Coin below to see how a variable updates, then fix it with Blocks or JavaScript.",
+  m3: "Whoa, your kite just flew straight through the storm cloud! Test the crash gate below to spot the backwards condition, then let's repair it in Code Lab.",
+  m4: "Hmm, the sky feels a bit empty — only one obstacle showed up! Try switching the loop from one to five times below, then beam the fix to your console.",
+  m5: "Your shield is glowing nicely, but crashes are still costing lives! Test what the shield function returns below, then let's fix it in Code Lab.",
 };
 
 export function MentorLesson({ bug, onStartDebugging }: MentorLessonProps) {
-  const line = SHORT_INTROS[bug.mission] ?? `Let's fix "${bug.title}"! Try the interactive mini-toy below, then jump into Code Lab.`;
+  const hasPresetIntro = Boolean(SHORT_INTROS[bug.mission]);
+  const line = SHORT_INTROS[bug.mission] ?? `Let's fix "${bug.title}" together! Try the interactive mini-toy below, then jump into Code Lab.`;
+  const staticAudioUrl = hasPresetIntro ? `/audio/mentor-intro-${bug.mission}.mp3` : undefined;
 
   const [muted, setMuted] = useState(false);
   const [speaking, setSpeaking] = useState(false);
@@ -60,11 +62,17 @@ export function MentorLesson({ bug, onStartDebugging }: MentorLessonProps) {
 
   const speakLine = useCallback(() => {
     if (stopped.current) return;
-    voice.speak(line, "happy", {
-      onStart: () => setSpeaking(true),
-      onEnd: () => setSpeaking(false),
-    });
-  }, [line, voice]);
+    voice.speak(
+      line,
+      "happy",
+      {
+        onStart: () => setSpeaking(true),
+        onEnd: () => setSpeaking(false),
+      },
+      "warm",
+      { staticAudioUrl },
+    );
+  }, [line, staticAudioUrl, voice]);
 
   useEffect(() => {
     stopped.current = false;
