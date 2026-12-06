@@ -322,10 +322,10 @@ export default function ConnectPage() {
             </span>
             <div>
               <h1 className="font-display text-base font-black leading-tight text-white sm:text-lg">
-                Connected Studio
+                ILMUplay Studio
               </h1>
               <p className="text-[11px] font-semibold text-white/65">
-                Live link to ILMUplay Go · Block Coding &amp; JavaScript fixes beam directly to your phone
+                Live Debugging Workspace · Block Coding &amp; JavaScript patch your console in real time
               </p>
             </div>
           </div>
@@ -369,14 +369,14 @@ export default function ConnectPage() {
             <div>
               <p className="inline-flex items-center gap-2 rounded-full bg-turquoise/20 px-3 py-1 text-[11px] font-extrabold uppercase tracking-[.22em] text-turquoise">
                 <Radio size={14} aria-hidden="true" />
-                Go + Studio Link
+                Live Debugging Link
               </p>
               <h1 className="mt-2 font-display text-3xl text-white sm:text-4xl">
-                Connected Studio
+                ILMUplay Studio
               </h1>
               <p className="mt-1 text-sm font-semibold text-white/75">
-                Play on your phone console — catch bugs and fix them with Block
-                Coding or JavaScript right here.
+                Pair your ILMUplay Go console — inspect live game bugs and patch
+                them in Block Coding or JavaScript right here.
               </p>
             </div>
 
@@ -767,8 +767,8 @@ export default function ConnectPage() {
                       Console connected{device?.name ? `: ${device.name}` : ""}
                     </h2>
                     <p className="mt-1 text-sm font-semibold text-navy/70">
-                      Start <strong>Wau Adventure</strong> on Go. When you hit a
-                      bug, its mission editor will pop open right here!
+                      Start any game on <strong>ILMUplay Go</strong>. When you hit a
+                      bug, its debugging workspace will open right here!
                     </p>
                   </div>
                 </div>

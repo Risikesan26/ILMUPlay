@@ -22,7 +22,7 @@ import {
 } from "lucide-react";
 import { useProgress } from "@/lib/progress-store";
 import { conceptLabels, difficultyLabels, games, missions } from "@/lib/game-data";
-import { GameArt, StudentAvatar, WauHeroArt, XpCoin } from "@/components/artwork";
+import { GameArt, StudentAvatar, XpCoin } from "@/components/artwork";
 
 // ---------------------------------------------------------------------------
 // MISSIONS HUB (/home) — Modern Game Quest Hub showing all key info at a glance:
@@ -59,25 +59,26 @@ export default function PlayPage() {
 
   return (
     <div className="mx-auto max-w-6xl space-y-5 pb-8">
-      {/* ===== 1. TOP HERO: WAU ADVENTURE ART + ACTIVE QUEST LAUNCH DECK ===== */}
+      {/* ===== 1. TOP HERO: ILMUPLAY STUDIO DEBUGGING HUB + ACTIVE MODULE ===== */}
       <motion.section
         initial={{ opacity: 0, y: 10 }}
         animate={{ opacity: 1, y: 0 }}
         transition={{ duration: 0.3 }}
-        aria-label="Current adventure spotlight"
+        aria-label="ILMUplay Studio debugging workspace"
         className="grid overflow-hidden rounded-[2rem] border-2 border-navy/10 bg-[#161B3E] text-white shadow-[var(--shadow-game)] lg:grid-cols-[1.15fr_1fr]"
       >
-        {/* Left: Illustrated Game Artwork */}
-        <div className="relative min-h-[210px] overflow-hidden sm:min-h-[235px]">
-          <WauHeroArt className="h-full w-full object-cover" />
-          <div className="absolute inset-0 bg-gradient-to-t from-[#161B3E] via-[#161B3E]/30 to-transparent lg:bg-gradient-to-r lg:from-transparent lg:via-[#161B3E]/25 lg:to-[#161B3E]" />
-
-          <div className="absolute left-5 top-4 flex flex-wrap items-center gap-2">
-            <span className="inline-flex items-center gap-1.5 rounded-full border border-[#FFC93C]/40 bg-[#141838]/85 px-3 py-1 text-[11px] font-black uppercase tracking-wider text-[#FFE58F] backdrop-blur">
+        {/* Left: Platform Identity — ILMUplay Studio */}
+        <div className="relative flex flex-col justify-between gap-4 overflow-hidden bg-gradient-to-br from-[#1B2252] via-[#171C42] to-[#111532] p-6">
+          <div
+            aria-hidden="true"
+            className="pointer-events-none absolute -right-12 -top-12 h-48 w-48 rounded-full bg-[#6D4AFF]/25 blur-3xl"
+          />
+          <div className="relative flex flex-wrap items-center gap-2">
+            <span className="inline-flex items-center gap-1.5 rounded-full border border-turquoise/40 bg-turquoise/15 px-3 py-1 text-[11px] font-black uppercase tracking-wider text-turquoise">
               <Zap size={12} fill="currentColor" aria-hidden="true" />
-              World 1 · Playable Now
+              Interactive Debugging Platform
             </span>
-            <span className="inline-flex items-center gap-1.5 rounded-full border border-white/15 bg-[#141838]/75 px-3 py-1 text-[11px] font-extrabold text-white/90 backdrop-blur">
+            <span className="inline-flex items-center gap-1.5 rounded-full border border-white/15 bg-white/10 px-3 py-1 text-[11px] font-extrabold text-white/90">
               <Puzzle size={12} className="text-[#7DD3FC]" aria-hidden="true" />
               Blocks
               <span className="text-white/35">·</span>
@@ -86,22 +87,31 @@ export default function PlayPage() {
             </span>
           </div>
 
-          <div className="absolute bottom-4 left-5 right-5">
-            <h1 className="font-display text-3xl font-black tracking-tight text-white drop-shadow-sm sm:text-4xl">
-              Wau Adventure
+          <div className="relative">
+            <h1 className="font-display text-3xl font-black tracking-tight text-white sm:text-4xl">
+              ILMUplay <span className="text-[#FFC93C]">Studio</span>
             </h1>
-            <p className="mt-0.5 text-xs font-semibold text-white/80 sm:text-sm">
-              {wau.tagline}
+            <p className="mt-1.5 max-w-md text-xs font-semibold leading-relaxed text-white/75 sm:text-sm">
+              Pair your console, inspect live game bugs, and fix broken rules
+              step by step with visual Block Coding, JavaScript, and ILMU Mentor.
             </p>
+          </div>
+
+          <div className="relative flex flex-wrap items-center gap-2 text-[11px] font-extrabold text-white/75">
+            {["Operators", "Variables", "Conditions", "Loops", "Functions"].map((tag) => (
+              <span key={tag} className="rounded-lg border border-white/10 bg-white/8 px-2.5 py-1">
+                {tag}
+              </span>
+            ))}
           </div>
         </div>
 
-        {/* Right: Active Mission Briefing & Launch CTA (tight, zero dead space) */}
-        <div className="flex flex-col justify-center gap-4 bg-gradient-to-br from-[#1B214D] via-[#171C42] to-[#131736] p-5 sm:p-6">
+        {/* Right: Active Debugging Challenge & Launch CTA */}
+        <div className="flex flex-col justify-center gap-4 border-t border-white/10 bg-gradient-to-br from-[#202759] via-[#1B214D] to-[#15193B] p-5 sm:p-6 lg:border-l lg:border-t-0">
           <div className="flex flex-wrap items-center justify-between gap-2">
             <span className="inline-flex items-center gap-1.5 rounded-full bg-tangerine/20 px-3 py-1 text-[11px] font-black uppercase tracking-wider text-[#FFB86B]">
               <Sparkles size={12} aria-hidden="true" />
-              {allCompleted ? "All 5 Missions Cleared!" : `Up Next · Mission 0${current.order}`}
+              {allCompleted ? "Module 01 Cleared!" : `Active Module · Mission 0${current.order}`}
             </span>
             <span className="inline-flex items-center gap-1 rounded-full bg-[#FFC93C]/15 px-2.5 py-1 text-xs font-black text-[#FFE58F]">
               <XpCoin size={13} /> +{current.xpReward} XP
@@ -109,12 +119,15 @@ export default function PlayPage() {
           </div>
 
           <div>
-            <h2 className="font-display text-xl font-black text-white sm:text-2xl">
-              {allCompleted ? "You Fixed Wau Adventure!" : current.title}
+            <p className="text-[11px] font-extrabold uppercase tracking-wider text-turquoise">
+              {wau.title}
+            </p>
+            <h2 className="mt-0.5 font-display text-xl font-black text-white sm:text-2xl">
+              {allCompleted ? "All 5 Bugs Repaired!" : current.title}
             </h2>
             <p className="mt-1 text-xs font-semibold leading-relaxed text-white/75 sm:text-sm">
               {allCompleted
-                ? "Every game rule is working on your console. Replay from Mission 1 or check your Concept Power Cards!"
+                ? "Every rule in Module 1 is working on your console. Replay or explore upcoming debugging worlds!"
                 : current.objective}
             </p>
           </div>
@@ -138,13 +151,13 @@ export default function PlayPage() {
               className="btn-adventure flex-1 px-5 py-3 text-sm font-black shadow-lg sm:flex-none"
             >
               <Play size={16} fill="currentColor" aria-hidden="true" />
-              {allCompleted ? "Play or Redo on Go" : "Launch Mission on Go"}
+              {allCompleted ? "Play or Redo on Go" : "Play on Go"}
             </Link>
             <Link
-              href="/games/wau-adventure"
+              href="/games"
               className="inline-flex items-center gap-1 rounded-2xl border border-white/20 bg-white/10 px-4 py-3 text-xs font-extrabold text-white transition-colors hover:bg-white/20"
             >
-              Details
+              All Games
               <ArrowRight size={14} aria-hidden="true" />
             </Link>
           </div>
@@ -161,10 +174,10 @@ export default function PlayPage() {
           <div className="mb-4 flex flex-wrap items-center justify-between gap-3">
             <div>
               <h2 className="font-display text-xl font-black text-navy sm:text-2xl">
-                Wau Adventure Quests
+                Debugging Missions
               </h2>
               <p className="text-xs font-semibold text-navy/55">
-                Fix all 5 bugs in Block Coding or JavaScript to complete Chapter 1.
+                Module 1 · Wau Adventure — 5 core debugging bugs in Block Coding or JavaScript.
               </p>
             </div>
 

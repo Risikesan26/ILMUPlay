@@ -104,7 +104,7 @@ export const MISSION_GUIDES: Record<MissionKey, MissionGuideDef> = {
     bugSummary: "Pressing UP makes the kite fly down, and pressing DOWN makes it fly up.",
     goalSummary: "UP moves the kite toward the top of the screen; DOWN moves it toward the bottom.",
     whySummary:
-      "On a game screen, y = 0 is at the very top and y gets bigger going down. Subtracting (-speed) climbs UP, while adding (+speed) moves DOWN — right now the signs are backwards!",
+      "On a screen, y = 0 is at the top — minus (-speed) moves UP and plus (speed) moves DOWN.",
     hints: {
       blocks: [
         "Scroll down past the top setup blocks until you see the two blue blocks for UP and DOWN — remember, y = 0 is at the top of the screen!",
@@ -132,16 +132,12 @@ export const MISSION_GUIDES: Record<MissionKey, MissionGuideDef> = {
           "-speed": "-speed (-)",
           "0": "0",
         },
-        whereBlocks: 'Inside the blue "if UP button is pressed then" block, tap the white box on "set dy to …".',
-        whereJs: "Inside `if (up) { ... }`, check the `dy = ...;` line.",
+        whereBlocks: 'Inside "if UP button is pressed", tap the white box on "set dy to".',
+        whereJs: "Inside `if (up)`, check `dy = ...;`.",
         whyForValue: (val) => {
-          if (val === "-speed") {
-            return "Nice! Using -speed subtracts from y, so pressing UP climbs toward the top (y = 0).";
-          }
-          if (val === "0") {
-            return "Setting dy to 0 means pressing UP doesn't move the kite at all. Since the top of the screen is y = 0, climbing UP needs a negative speed!";
-          }
-          return "Because y = 0 is at the top of the screen, positive speed (+) pushes the kite DOWN instead of UP! Changing the sign makes it climb toward the top.";
+          if (val === "-speed") return "UP is set to -speed — climbing toward y = 0.";
+          if (val === "0") return "0 stops UP from moving; climbing toward y = 0 needs -speed.";
+          return "Top is y = 0, so positive speed pushes DOWN instead of UP — use -speed.";
         },
         nudgeForValue: (val) =>
           val === "-speed"
@@ -162,16 +158,12 @@ export const MISSION_GUIDES: Record<MissionKey, MissionGuideDef> = {
           "-speed": "-speed (-)",
           "0": "0",
         },
-        whereBlocks: 'Right below it, inside "if DOWN button is pressed then", tap the white box on "set dy to …".',
-        whereJs: "Inside `if (down) { ... }`, check the `dy = ...;` line.",
+        whereBlocks: 'Inside "if DOWN button is pressed", tap the white box on "set dy to".',
+        whereJs: "Inside `if (down)`, check `dy = ...;`.",
         whyForValue: (val) => {
-          if (val === "speed") {
-            return "Spot on! Positive speed (+) increases y, so pressing DOWN glides smoothly toward the bottom.";
-          }
-          if (val === "0") {
-            return "Setting dy to 0 freezes the DOWN button. Since y gets larger toward the bottom of the screen, DOWN needs a positive value!";
-          }
-          return "Negative -speed pulls y smaller (upward), so pressing DOWN makes the kite climb instead of drop! Positive speed moves y downward.";
+          if (val === "speed") return "DOWN is set to speed (+) — moving downward cleanly.";
+          if (val === "0") return "0 stops DOWN from moving; going down needs positive speed.";
+          return "-speed pulls UP instead of DOWN — switch to positive speed.";
         },
         nudgeForValue: (val) =>
           val === "speed"
@@ -189,8 +181,7 @@ export const MISSION_GUIDES: Record<MissionKey, MissionGuideDef> = {
     conceptLabel: "Variables & Assignment",
     bugSummary: "You collect gold coins, but the score stays stuck at 0.",
     goalSummary: "Every collected coin adds 1 point to the score.",
-    whySummary:
-      "A variable like score only changes when you add a real number to it. Right now the block adds 0 to score, so grabbing coins never changes the total!",
+    whySummary: "Adding 0 leaves the score variable frozen — each coin should add 1.",
     hints: {
       blocks: [
         "Look in the middle of the stack right below the blue 'if startingScore < 0' block — find the sky-blue Action block that updates score.",
@@ -212,20 +203,14 @@ export const MISSION_GUIDES: Record<MissionKey, MissionGuideDef> = {
         jsTemplate: "score += {value};",
         buggyValue: "0",
         validValues: ["1"],
-        whereBlocks: 'In the middle of the stack, tap the white number inside the sky-blue "change score by … (coin points)" block.',
-        whereJs: "Inside `onCoinCollected(score)`, edit the `score += ...;` line.",
+        whereBlocks: 'Tap the white number in "change score by".',
+        whereJs: "Edit the `score += ...;` line.",
         whyForValue: (val) => {
-          if (val === "1") {
-            return "Awesome! Adding 1 updates the score variable by +1 every time your kite grabs a coin.";
-          }
-          if (val === "0") {
-            return "Adding 0 leaves the score variable completely unchanged — like putting 0 coins into a piggy bank! Each coin needs to add 1 point.";
-          }
+          if (val === "1") return "Score now grows by +1 per coin.";
+          if (val === "0") return "Adding 0 leaves score frozen — change it to 1.";
           const num = Number(val);
-          if (!Number.isNaN(num) && num < 0) {
-            return `Adding ${val} actually takes points AWAY when you grab a coin! Each coin should increase your score by 1.`;
-          }
-          return `Adding ${val} jumps the score by ${val} per coin, but the mission expects exactly 1 point per coin.`;
+          if (!Number.isNaN(num) && num < 0) return `Adding ${val} subtracts points — use 1 instead.`;
+          return `Adding ${val} gives ${val} points per coin instead of 1.`;
         },
         nudgeForValue: (val) =>
           val === "1"
@@ -243,8 +228,7 @@ export const MISSION_GUIDES: Record<MissionKey, MissionGuideDef> = {
     conceptLabel: "Conditionals & Boolean Logic",
     bugSummary: "Your kite flies straight through obstacles without losing a life.",
     goalSummary: "Touching an obstacle while unprotected costs 1 life.",
-    whySummary:
-      "The ! (NOT) symbol flips true and false! Right now the condition checks if you are NOT colliding, so real crashes are ignored instead of setting hitDetected to true.",
+    whySummary: "'!' (NOT) flips true/false, so real collisions are ignored instead of detected.",
     hints: {
       blocks: [
         "Look for the first blue 'if … then' block — the one wrapped around 'set hitDetected to true'. Read its white condition carefully!",
@@ -273,22 +257,18 @@ export const MISSION_GUIDES: Record<MissionKey, MissionGuideDef> = {
           "isColliding && shielded": "isColliding AND shielded",
           "isColliding && !shielded": "isColliding AND NOT shielded",
         },
-        whereBlocks: 'Find the first blue "if … then" block (wrapped around "set hitDetected to true") and tap its white dropdown.',
-        whereJs: "Inside `shouldLoseLife`, edit the condition in the first `if (...)` line.",
+        whereBlocks: 'Tap the white dropdown in the first blue "if … then" block.',
+        whereJs: "Edit the first `if (...)` condition.",
         whyForValue: (val) => {
           if (val === "isColliding" || val === "isColliding && !shielded") {
-            return "Great logic! Now real collisions mark hitDetected = true, and the block below still keeps you safe when shielded.";
+            return "Real collisions are now detected properly.";
           }
           if (val === "!isColliding") {
-            return 'The "!" (NOT) flips the answer backwards — it triggers when you are NOT colliding and ignores real crashes! We want it to trigger when you ARE colliding.';
+            return '"!" flips true/false, so real crashes are skipped — check when you ARE colliding.';
           }
-          if (val === "shielded") {
-            return "Checking `shielded` only triggers when your shield is ON — it doesn't even check whether you touched an obstacle!";
-          }
-          if (val === "isColliding && shielded") {
-            return "`isColliding AND shielded` only detects a hit when your shield IS on — the opposite of taking unprotected damage!";
-          }
-          return "The condition needs to be true when the kite actually collides with an obstacle (not when it is flying clear).";
+          if (val === "shielded") return "That only checks the shield, not whether you hit an obstacle.";
+          if (val === "isColliding && shielded") return "That only counts hits when shielded — we need unprotected hits.";
+          return "The condition should be true when colliding.";
         },
         nudgeForValue: (val) =>
           val === "isColliding" || val === "isColliding && !shielded"
@@ -306,8 +286,7 @@ export const MISSION_GUIDES: Record<MissionKey, MissionGuideDef> = {
     conceptLabel: "Loops & Repetition",
     bugSummary: "Only 1 obstacle spawns in the sky instead of a wave of 5.",
     goalSummary: "Spawn exactly 5 obstacles in the opening wave.",
-    whySummary:
-      "A loop repeats its inner blocks until the counter reaches the stop limit. Because the green loop stops at i < 1, it only runs once (i = 0) and creates just 1 obstacle!",
+    whySummary: "Stopping at i < 1 runs the loop only once — raise it to 5 for 5 obstacles.",
     hints: {
       blocks: [
         "Find the green Loop C-block wrapped around 'spawn obstacle at slot (i)'. Check the white number that controls how many times it repeats.",
@@ -329,20 +308,14 @@ export const MISSION_GUIDES: Record<MissionKey, MissionGuideDef> = {
         jsTemplate: "for (let i = firstSlot; i < {value}; i++)",
         buggyValue: "1",
         validValues: ["5"],
-        whereBlocks: 'Find the green Loop block "repeat for i from firstSlot while i < …" and tap its white number.',
-        whereJs: "Inside `spawnWaveObstacles()`, edit the `i < ...` limit in the `for` loop.",
+        whereBlocks: 'Tap the white number in the green "repeat while i < …" block.',
+        whereJs: "Edit the `i < ...` limit in the `for` loop.",
         whyForValue: (val) => {
-          if (val === "5") {
-            return "Nice! Looping while i < 5 runs 5 times (slots 0, 1, 2, 3, 4) to spawn the full 5-obstacle wave.";
-          }
+          if (val === "5") return "Loop runs 5 times (0–4) for a full wave.";
           const num = Number(val);
-          if (val === "1") {
-            return "Starting at 0 and stopping at i < 1 only runs ONCE (i = 0), so only 1 lonely obstacle spawns! We need 5 obstacles in the wave.";
-          }
-          if (!Number.isNaN(num) && num <= 0) {
-            return `With i < ${val}, the loop runs 0 times — the sky will be completely empty! We need 5 obstacles.`;
-          }
-          return `With i < ${val}, the loop spawns ${val} obstacles instead of the 5 obstacles the opening wave needs.`;
+          if (val === "1") return "i < 1 stops after just 1 pass — change it to 5.";
+          if (!Number.isNaN(num) && num <= 0) return `i < ${val} spawns 0 obstacles — change it to 5.`;
+          return `i < ${val} spawns ${val} obstacles instead of 5.`;
         },
         nudgeForValue: (val) =>
           val === "5"
@@ -360,8 +333,7 @@ export const MISSION_GUIDES: Record<MissionKey, MissionGuideDef> = {
     conceptLabel: "Functions & Return Values",
     bugSummary: "Your shield glows, but crashing into obstacles still costs a life.",
     goalSummary: "An active shield blocks collision damage; an inactive shield does not.",
-    whySummary:
-      "The blocks above already set blockDamage to true when shieldReady is true — but the pink Return block at the very bottom ignores it and always sends back false!",
+    whySummary: "Returning false always says NO — return blockDamage (or shieldActive) so the shield works.",
     hints: {
       blocks: [
         "Follow the stack all the way to the pink Return block at the very bottom. Notice how the blocks above already set 'blockDamage' to true when the shield is ready!",
@@ -389,16 +361,12 @@ export const MISSION_GUIDES: Record<MissionKey, MissionGuideDef> = {
           shieldActive: "shieldActive",
           blockDamage: "blockDamage",
         },
-        whereBlocks: 'At the very bottom of the stack, tap the white dropdown on the pink "return … (block collision damage?)" block.',
-        whereJs: "At the bottom of `canBlockDamage`, edit the `return ...;` line.",
+        whereBlocks: 'At the bottom, tap the white dropdown on the pink "return" block.',
+        whereJs: "Edit the `return ...;` line at the bottom.",
         whyForValue: (val) => {
-          if (val === "blockDamage" || val === "shieldActive") {
-            return `Spot on! Returning ${val} sends back true when your shield is ON and false when it's OFF.`;
-          }
-          if (val === "true") {
-            return "Returning a fixed `true` blocks hits EVEN when your shield is OFF (invincible cheat)! Return the live variable that matches your shield state instead.";
-          }
-          return "The blocks above already set `blockDamage` to true when your shield is active, but returning a fixed `false` throws that answer away and says NO every time!";
+          if (val === "blockDamage" || val === "shieldActive") return `Returning ${val} matches your live shield state.`;
+          if (val === "true") return "Returning true blocks hits even with no shield — return blockDamage or shieldActive.";
+          return "Returning false ignores your shield — switch to blockDamage or shieldActive.";
         },
         nudgeForValue: (val) =>
           val === "blockDamage" || val === "shieldActive"

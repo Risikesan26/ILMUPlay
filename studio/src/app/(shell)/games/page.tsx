@@ -21,10 +21,10 @@ export default function GameLibraryPage() {
   return (
     <div className="space-y-6">
       <header>
-        <h1 className="text-2xl sm:text-3xl">Explore Games</h1>
+        <h1 className="text-2xl sm:text-3xl">ILMUplay Studio · Debuggable Games</h1>
         <p className="mt-1 text-sm text-navy/60">
-          Every game hides programming bugs. Fix them using Block Coding or
-          JavaScript and become a debugging hero.
+          Every game module hides real code bugs. Pair ILMUplay Go, inspect the
+          faulty logic, and patch it live in Block Coding or JavaScript.
         </p>
       </header>
 

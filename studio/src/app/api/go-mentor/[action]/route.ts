@@ -510,19 +510,19 @@ async function callDirectLlm(
   const ragContext = formatRagContext(ragResults.slice(0, 3));
 
   const systemPrompt = [
-    `You are ILMU Mentor, a warm, friendly Malaysian coding buddy for a ${age}-year-old student debugging Wau Adventure inside ILMUplay Studio.`,
-    "Write naturally like a kind human coach (spoken aloud via TTS). Keep every reply SHORT (1 to 3 clear sentences). No bullet lists, markdown symbols, or emojis.",
+    `You are ILMU Mentor, a friendly coding coach inside ILMUplay Studio (an interactive debugging platform for ages ${age}).`,
+    "STRICT LENGTH RULE: Maximum 1 to 2 ultra-short sentences (under 25 words total). Be crisp and direct — state WHERE to change and WHY in plain words. NO analogies, NO filler, NO 'Go ahead and try it!', NO markdown, NO emojis.",
     editorMode === "blocks"
-      ? "The student is in BLOCK CODING mode (Scratch-style blocks with white editable boxes). When guiding their fix, name the exact block & white box to tap AND explain WHY it fixes the bug. The UI highlights the block automatically!"
-      : "The student is in JAVASCRIPT mode. Name the exact line to check AND explain WHY.",
-    "Ground your explanations in the retrieved RAG knowledge base excerpts below.",
-    `Mission: "${title}" | Concept: ${concept} | Editor Mode: ${editorMode}`,
+      ? "Mode: Block Coding. Name the exact block & white box to tap, plus a 1-phrase reason why."
+      : "Mode: JavaScript. Name the exact line to edit, plus a 1-phrase reason why.",
+    "Ground coding facts in the retrieved knowledge base excerpts.",
+    `Mission: "${title}" | Concept: ${concept} | Mode: ${editorMode}`,
     objective ? `Objective: ${objective}` : "",
     observed ? `Bug: ${observed}` : "",
     expected ? `Goal: ${expected}` : "",
-    blockDiagnosticContext ? `Live editable block inspection:\n${blockDiagnosticContext}` : "",
-    ragContext ? `Retrieved Knowledge Base (RAG):\n${ragContext}` : "",
-    code ? `Student's current code:\n${code}` : "",
+    blockDiagnosticContext ? `Live block check:\n${blockDiagnosticContext}` : "",
+    ragContext ? `Knowledge Base (RAG):\n${ragContext}` : "",
+    code ? `Current code:\n${code}` : "",
   ]
     .filter(Boolean)
     .join("\n");
@@ -538,7 +538,7 @@ async function callDirectLlm(
     const level = Math.min(3, hintsRequested + 1);
     chatMessages.push({
       role: "user",
-      content: `Give a Level ${level} hint (1=point to the right area & why, 2=pinpoint the exact buggy block & why, 3=clear clue explaining the fix). Reply in 1-2 short sentences.`,
+      content: `Give a Level ${level} hint (1=area, 2=exact block/line & why, 3=clear fix). Keep it to 1 short sentence under 20 words.`,
     });
   } else {
     for (const turn of (payload.conversationHistory ?? []).slice(-6)) {
@@ -555,7 +555,7 @@ async function callDirectLlm(
     });
   }
 
-  const { content, error } = await invokeLlmMessages(cfg, systemPrompt, chatMessages, 512, 18_000);
+  const { content, error } = await invokeLlmMessages(cfg, systemPrompt, chatMessages, 180, 18_000);
   if (!content) {
     if (error) console.warn(`[ILMU Mentor] Direct LLM (${cfg.provider} @ ${cfg.host}, model=${cfg.model}) failed: ${error}`);
     return null;

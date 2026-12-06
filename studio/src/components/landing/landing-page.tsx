@@ -63,10 +63,13 @@ function LandingNav() {
         aria-label="Landing navigation"
         className="mx-auto flex max-w-6xl items-center justify-between rounded-2xl border border-white/15 bg-[#161B42]/75 px-4 py-2.5 shadow-[0_12px_36px_rgba(10,12,32,0.45)] backdrop-blur-md sm:px-5"
       >
-        <Link href="/" aria-label="ILMUplay" className="flex items-center gap-2.5">
+        <Link href="/" aria-label="ILMUplay Studio" className="flex items-center gap-2.5">
           <Logo size={38} />
           <span className="font-display text-xl font-black tracking-tight text-white">
-            ILMU<span className="text-[#FFC93C]">play</span>
+            ILMU<span className="text-[#FFC93C]">play</span>{" "}
+            <span className="rounded-md bg-white/12 px-2 py-0.5 text-xs font-extrabold uppercase tracking-wider text-turquoise">
+              Studio
+            </span>
           </span>
         </Link>
 
@@ -75,7 +78,7 @@ function LandingNav() {
             href="#broken-game"
             className="hidden rounded-full px-3.5 py-2 text-sm font-bold text-white/80 transition-colors hover:bg-white/10 hover:text-white sm:inline-flex"
           >
-            Try Demo
+            Live Demo
           </a>
           <a
             href="#adventure"
@@ -89,7 +92,7 @@ function LandingNav() {
             data-testid="play-now"
           >
             <Play size={15} fill="currentColor" aria-hidden="true" />
-            Play Now
+            Open Studio
           </Link>
         </div>
       </nav>
@@ -131,7 +134,7 @@ function HeroWorld({
           className="mb-6 inline-flex items-center gap-2 rounded-full border border-[#FFC93C]/35 bg-[#1B2440]/80 px-4 py-1.5 text-xs font-extrabold uppercase tracking-wider text-[#FFC93C] shadow-lg backdrop-blur"
         >
           <Sparkles size={14} aria-hidden="true" />
-          For Young Coders Aged 9–15
+          ILMUplay Studio · Interactive Debugging Platform
         </motion.div>
 
         <motion.h1
@@ -140,14 +143,14 @@ function HeroWorld({
           transition={{ duration: 0.85, delay: 0.15, ease: easeOutExpo }}
           className="font-display text-[2.5rem] font-black leading-[1.03] tracking-tight text-white drop-shadow-[0_6px_28px_rgba(0,0,0,0.55)] sm:text-6xl lg:text-7xl"
         >
-          PLAY THE GAME.
+          DEBUG REAL GAMES.
           <br />
           <span className="bg-gradient-to-r from-[#C4B5FD] via-[#A78BFA] to-[#7DD3FC] bg-clip-text text-transparent">
-            BREAK THE RULES.
+            FIX BROKEN CODE.
           </span>
           <br />
           <span className="bg-gradient-to-r from-[#FFE58F] via-[#FFB86B] to-[#F4711C] bg-clip-text text-transparent">
-            FIX THE BUGS.
+            LEARN BY DOING.
           </span>
         </motion.h1>
 
@@ -155,14 +158,13 @@ function HeroWorld({
           initial={{ opacity: 0, y: 20 }}
           animate={{ opacity: 1, y: 0 }}
           transition={{ duration: 0.75, delay: 0.35, ease: easeOutExpo }}
-          className="mx-auto mt-6 max-w-lg text-base font-semibold leading-relaxed text-white/85 sm:text-lg"
+          className="mx-auto mt-6 max-w-xl text-base font-semibold leading-relaxed text-white/85 sm:text-lg"
         >
-          Fly the Wau Bulan, hunt down broken game rules, and fix them with{" "}
-          <span className="font-extrabold text-[#7DD3FC]">Block Coding</span> or{" "}
-          <span className="font-extrabold text-[#FFC93C]">JavaScript</span> live
-          on your console —{" "}
-          <span className="font-extrabold text-[#FFC93C]">YOU</span> are the
-          programmer.
+          ILMUplay Studio is a live debugging workspace for ages 9–15. Pair your
+          console, spot broken game rules, and patch them live with{" "}
+          <span className="font-extrabold text-[#7DD3FC]">Block Coding</span>,{" "}
+          <span className="font-extrabold text-[#FFC93C]">JavaScript</span>, and{" "}
+          <span className="font-extrabold text-[#6EE7B7]">ILMU Mentor</span>.
         </motion.p>
 
         <motion.div
@@ -177,7 +179,7 @@ function HeroWorld({
             data-testid="start-adventure"
           >
             <Play size={20} fill="currentColor" aria-hidden="true" />
-            START YOUR ADVENTURE
+            LAUNCH ILMUPLAY STUDIO
             <ArrowRight
               size={20}
               className="transition-transform group-hover:translate-x-1"
@@ -282,14 +284,14 @@ function BrokenGame({ reducedMotion }: { reducedMotion: boolean }) {
         <RiseIn className="text-center">
           <span className="inline-flex items-center gap-2 rounded-full border border-[#F4711C]/30 bg-[#F4711C]/15 px-3.5 py-1 text-xs font-extrabold uppercase tracking-wider text-[#FFB86B]">
             <Bug size={14} aria-hidden="true" />
-            Interactive Mini-Mission
+            Live Debugging Demo
           </span>
           <h2 className="mt-3 font-display text-3xl font-black text-white sm:text-5xl">
-            SOMETHING&apos;S NOT RIGHT...
+            SPOT THE BUG. PATCH IT LIVE.
           </h2>
           <p className="mx-auto mt-2.5 max-w-lg text-sm font-semibold text-white/70 sm:text-base">
-            Fly the Wau Bulan into the golden coin. Spot what goes wrong, then
-            fix it using visual Blocks or JavaScript!
+            Try how ILMUplay Studio works: catch the coin, see why the score
+            stays stuck at 0, then patch the code in Blocks or JavaScript.
           </p>
         </RiseIn>
 
@@ -525,24 +527,24 @@ function BrokenGame({ reducedMotion }: { reducedMotion: boolean }) {
 const QUEST_STEPS = [
   {
     step: "01",
-    title: "Play on Phone or Web",
-    desc: "Pilot your Wau Bulan through floating islands, dodging bamboo towers and collecting coins.",
+    title: "Play & Hit a Live Bug",
+    desc: "Play interactive games on ILMUplay Go until a broken rule appears — inverted controls, frozen score, or missing collisions.",
     icon: Gamepad2,
     accent: "from-[#2D6BFF] to-[#6D4AFF]",
     badge: "bg-[#2D6BFF]/20 text-[#93C5FD]",
   },
   {
     step: "02",
-    title: "Spot the Broken Rule",
-    desc: "Notice when something acts weird — zero points, frozen obstacles, or inverted controls.",
+    title: "Inspect with ILMU Mentor",
+    desc: "Studio opens the exact broken function and ILMU Mentor spotlights where the bug is and why it fails.",
     icon: Bug,
     accent: "from-[#F4711C] to-[#FFC93C]",
     badge: "bg-[#F4711C]/20 text-[#FFB86B]",
   },
   {
     step: "03",
-    title: "Fix with Blocks or JS",
-    desc: "Snap visual coding blocks or edit JavaScript in Studio — both patch the exact same game live on your console.",
+    title: "Patch in Blocks or JS",
+    desc: "Fix the rule in visual Block Coding or JavaScript — ILMUplay Studio beams the live patch straight to your console.",
     icon: Puzzle,
     accent: "from-[#2BBFA3] to-[#22A06B]",
     badge: "bg-[#2BBFA3]/20 text-[#6EE7B7]",
@@ -552,14 +554,14 @@ const QUEST_STEPS = [
 function QuestLoop() {
   return (
     <section
-      aria-label="How ILMUplay works"
+      aria-label="How ILMUplay Studio works"
       className="relative bg-[#191936] py-16 sm:py-20"
     >
       <div className="mx-auto max-w-5xl px-4 sm:px-6">
         <RiseIn className="text-center">
           <h2 className="font-display text-2xl font-black text-white sm:text-4xl">
-            YOUR 3-STEP{" "}
-            <span className="text-[#FFC93C]">CODING QUEST</span>
+            HOW{" "}
+            <span className="text-[#FFC93C]">ILMUPLAY STUDIO</span> WORKS
           </h2>
         </RiseIn>
 
@@ -620,14 +622,14 @@ function AdventurePortal({ reducedMotion }: { reducedMotion: boolean }) {
       <div className="relative mx-auto max-w-5xl px-4 sm:px-6">
         <RiseIn className="text-center">
           <h2 className="font-display text-3xl font-black text-white sm:text-5xl">
-            READY,{" "}
+            DEBUGGABLE{" "}
             <span className="bg-gradient-to-r from-[#C4B5FD] via-[#FFB86B] to-[#FFC93C] bg-clip-text text-transparent">
-              BUG DETECTIVE?
+              GAME WORLDS
             </span>
           </h2>
           <p className="mx-auto mt-3 max-w-xl text-sm font-semibold text-white/70 sm:text-base">
-            Start with Wau Adventure today — 5 escalating missions in visual
-            Block Coding &amp; JavaScript, with live previews and an AI mentor.
+            Every game in ILMUplay Studio teaches core CS debugging — Operators,
+            Variables, Conditions, Loops &amp; Functions — in Blocks and JavaScript.
           </p>
         </RiseIn>
 
@@ -673,9 +675,9 @@ function AdventurePortal({ reducedMotion }: { reducedMotion: boolean }) {
                 {/* Mission preview chips */}
                 <div className="absolute bottom-4 left-5 right-5 flex flex-wrap items-center justify-between gap-2">
                   <div className="flex items-center gap-2 rounded-2xl border border-white/15 bg-[#121636]/90 px-4 py-2 backdrop-blur">
-                    <Coins size={16} className="text-[#FFC93C]" aria-hidden="true" />
+                    <Bug size={16} className="text-[#FFC93C]" aria-hidden="true" />
                     <span className="text-xs font-extrabold text-white sm:text-sm">
-                      Mission 01 · Wrong Direction
+                      Module 01 · 5 Debugging Missions
                     </span>
                   </div>
                   <div className="hidden items-center gap-1.5 rounded-full bg-[#2BBFA3]/90 px-3 py-1.5 text-xs font-black text-[#121636] sm:flex">
@@ -693,15 +695,15 @@ function AdventurePortal({ reducedMotion }: { reducedMotion: boolean }) {
                       Wau Adventure
                     </h3>
                     <span className="rounded-full bg-[#2BBFA3]/20 px-3 py-0.5 text-[11px] font-extrabold uppercase tracking-wider text-[#6EE7B7]">
-                      Playable Now
+                      Featured Module
                     </span>
                   </div>
                   <p className="mt-1 text-sm font-semibold text-white/65">
-                    5 missions · 5 real bugs · 1 hero: you
+                    Operators · Variables · Conditions · Loops · Functions
                   </p>
                 </div>
                 <span className="btn-adventure px-7 py-3.5 text-sm sm:text-base">
-                  EXPLORE THE GAME →
+                  OPEN MODULE →
                 </span>
               </div>
             </Link>
@@ -804,10 +806,10 @@ function LandingFooter() {
         <div className="flex items-center gap-2.5">
           <Logo size={28} />
           <span className="font-display text-sm font-black text-white">
-            ILMU<span className="text-[#FFC93C]">play</span>
+            ILMU<span className="text-[#FFC93C]">play</span> Studio
           </span>
           <span className="text-xs font-medium text-white/45">
-            · Play. Debug. Learn.
+            · Interactive Debugging Platform
           </span>
         </div>
         <Link

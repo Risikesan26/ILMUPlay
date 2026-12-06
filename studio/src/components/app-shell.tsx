@@ -3,7 +3,7 @@
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { ReactNode } from "react";
-import { Gamepad2, Star, Settings, Link2 } from "lucide-react";
+import { Gamepad2, Star, Settings, Link2, Terminal } from "lucide-react";
 import { Logo, StudentAvatar, XpCoin } from "./artwork";
 import { useProgress } from "@/lib/progress-store";
 import { useGoConnection } from "@/lib/go-connection";
@@ -16,8 +16,9 @@ import { useGoConnection } from "@/lib/go-connection";
 // ---------------------------------------------------------------------------
 
 const NAV_ITEMS = [
-  { href: "/home", label: "Missions", icon: Gamepad2 },
+  { href: "/home", label: "Studio", icon: Terminal },
   { href: "/connect", label: "Connect Go", icon: Link2 },
+  { href: "/games", label: "Games", icon: Gamepad2 },
   { href: "/my-stuff", label: "My Stuff", icon: Star },
 ];
 
@@ -62,14 +63,14 @@ export function AppShell({ children }: { children: ReactNode }) {
     <div className="min-h-screen bg-cream-paper">
       {/* Desktop sidebar — the console's side panel */}
       <aside className="fixed inset-y-0 left-0 z-30 hidden w-60 flex-col bg-adventure-navy px-4 py-6 lg:flex">
-        <Link href="/" className="mb-8 flex items-center gap-3 px-2" aria-label="ILMUplay — back to landing page">
+        <Link href="/" className="mb-8 flex items-center gap-3 px-2" aria-label="ILMUplay Studio — back to landing page">
           <Logo size={38} />
           <div>
-            <span className="font-display text-lg font-black text-white">
-              ILMUplay
+            <span className="font-display text-base font-black text-white">
+              ILMUplay <span className="text-[#FFC93C]">Studio</span>
             </span>
-            <p className="-mt-1 text-[10px] font-bold uppercase tracking-wider text-turquoise">
-              Play. Debug. Learn.
+            <p className="-mt-0.5 text-[10px] font-bold uppercase tracking-wider text-turquoise">
+              Debugging Platform
             </p>
           </div>
         </Link>
@@ -132,10 +133,10 @@ export function AppShell({ children }: { children: ReactNode }) {
           <div className="mx-auto flex max-w-6xl items-center gap-3 px-4 py-3 sm:px-6">
             <div className="min-w-0 flex-1">
               <p className="truncate font-display text-base font-extrabold text-navy sm:text-lg">
-                Ready for the next quest, {student.name}!
+                ILMUplay Studio · {student.name}
               </p>
               <p className="hidden text-xs font-bold text-navy/50 sm:block">
-                Level: {levelInfo.current}
+                Interactive Debugging Platform · {levelInfo.current}
               </p>
             </div>
 

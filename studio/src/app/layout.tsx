@@ -2,9 +2,9 @@ import type { Metadata } from "next";
 import "./globals.css";
 
 export const metadata: Metadata = {
-  title: "ILMUplay — Play. Debug. Learn. Repeat.",
+  title: "ILMUplay Studio — Interactive Debugging Platform",
   description:
-    "Learn programming with visual Block Coding and JavaScript by playing games, finding bugs, and fixing live game rules. Built for young coders aged 9-15.",
+    "ILMUplay Studio is a hands-on debugging platform for young coders aged 9-15. Pair your console, inspect live bugs, and patch real games with Block Coding, JavaScript, and ILMU Mentor.",
 };
 
 export default function RootLayout({
