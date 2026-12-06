@@ -17,7 +17,7 @@ import {
 } from "lucide-react";
 import { Logo, WauHeroArt, GameArt } from "@/components/artwork";
 import { MentorAvatar } from "@/components/mentor-avatar";
-import { games, conceptLabels } from "@/lib/game-data";
+import { games, missions, conceptLabels } from "@/lib/game-data";
 import { useReducedMotion, useIsMobile } from "./hooks";
 import { easeOutExpo, RiseIn } from "./motion-primitives";
 import HeroWorldArt from "./hero-world-art";
@@ -1163,169 +1163,418 @@ function QuestLoop({ reducedMotion }: { reducedMotion: boolean }) {
 }
 
 // ---------------------------------------------------------------------------
-// SECTION 4 — Enter the Adventure (Portal Showcase)
+// SECTION 4 — Interactive Animated Game Cartridge Shelf
 // ---------------------------------------------------------------------------
 
+const WORLD_THEMES: Record<
+  string,
+  {
+    slot: string;
+    shortTitle: string;
+    accentBorder: string;
+    glowBg: string;
+    dotColor: string;
+    moteColor: string;
+    motes: { left: string; top: string; size: number; dx: number; dy: number; duration: number; delay: number }[];
+  }
+> = {
+  "wau-adventure": {
+    slot: "01",
+    shortTitle: "Wau Adventure",
+    accentBorder: "border-[#FFC93C]/55 shadow-[0_24px_64px_rgba(255,201,60,0.16)]",
+    glowBg:
+      "bg-[radial-gradient(ellipse_at_50%_50%,rgba(255,201,60,0.14),rgba(43,191,163,0.08)_50%,transparent_75%)]",
+    dotColor: "bg-[#34D399]",
+    moteColor: "bg-[#FFE58F] shadow-[0_0_12px_#FFC93C]",
+    motes: [
+      { left: "16%", top: "24%", size: 7, dx: 18, dy: -16, duration: 4.2, delay: 0 },
+      { left: "44%", top: "18%", size: 5, dx: -14, dy: -20, duration: 4.9, delay: 0.6 },
+      { left: "72%", top: "30%", size: 8, dx: 14, dy: -14, duration: 3.8, delay: 1.1 },
+      { left: "84%", top: "48%", size: 5, dx: -16, dy: -18, duration: 4.6, delay: 0.3 },
+      { left: "28%", top: "46%", size: 6, dx: 12, dy: -15, duration: 5.1, delay: 1.4 },
+    ],
+  },
+  "rimba-explorer": {
+    slot: "02",
+    shortTitle: "Rimba Explorer",
+    accentBorder: "border-[#2BBFA3]/55 shadow-[0_24px_64px_rgba(43,191,163,0.18)]",
+    glowBg:
+      "bg-[radial-gradient(ellipse_at_50%_50%,rgba(43,191,163,0.18),rgba(255,201,60,0.06)_50%,transparent_75%)]",
+    dotColor: "bg-[#FFC93C]",
+    moteColor: "bg-[#6EE7B7] shadow-[0_0_14px_#2BBFA3]",
+    motes: [
+      { left: "18%", top: "54%", size: 6, dx: 10, dy: -28, duration: 4.6, delay: 0 },
+      { left: "38%", top: "42%", size: 5, dx: -12, dy: -24, duration: 5.2, delay: 0.7 },
+      { left: "62%", top: "48%", size: 7, dx: 14, dy: -30, duration: 4.0, delay: 1.2 },
+      { left: "80%", top: "36%", size: 5, dx: -10, dy: -22, duration: 4.8, delay: 0.4 },
+      { left: "50%", top: "24%", size: 6, dx: 8, dy: -18, duration: 5.5, delay: 1.6 },
+    ],
+  },
+  "penang-heritage-trail": {
+    slot: "03",
+    shortTitle: "Penang Trail",
+    accentBorder: "border-[#F4711C]/55 shadow-[0_24px_64px_rgba(244,113,28,0.18)]",
+    glowBg:
+      "bg-[radial-gradient(ellipse_at_50%_50%,rgba(244,113,28,0.18),rgba(255,201,60,0.08)_50%,transparent_75%)]",
+    dotColor: "bg-[#FFB86B]",
+    moteColor: "bg-[#FFB86B] shadow-[0_0_12px_#F4711C]",
+    motes: [
+      { left: "20%", top: "34%", size: 6, dx: 12, dy: -18, duration: 4.5, delay: 0.2 },
+      { left: "48%", top: "22%", size: 7, dx: -10, dy: -16, duration: 4.0, delay: 0.8 },
+      { left: "70%", top: "38%", size: 5, dx: 14, dy: -20, duration: 4.8, delay: 0.1 },
+      { left: "85%", top: "26%", size: 6, dx: -12, dy: -14, duration: 5.2, delay: 1.0 },
+      { left: "32%", top: "50%", size: 5, dx: 10, dy: -16, duration: 4.3, delay: 1.5 },
+    ],
+  },
+};
+
+const WAU_MISSIONS = missions.filter((m) => m.gameId === "wau-adventure");
+
 function AdventurePortal({ reducedMotion }: { reducedMotion: boolean }) {
-  const comingSoonGames = games.filter((g) => g.availability === "coming-soon");
+  const [activeId, setActiveId] = useState<string>(games[0]?.id ?? "wau-adventure");
+  const [missionIdx, setMissionIdx] = useState(0);
+
+  const activeIndex = Math.max(
+    0,
+    games.findIndex((g) => g.id === activeId),
+  );
+  const activeTheme = WORLD_THEMES[activeId] ?? WORLD_THEMES["wau-adventure"];
+
+  // Gently cycle through Wau Adventure's 5 real debuggable missions.
+  useEffect(() => {
+    if (reducedMotion || activeId !== "wau-adventure" || WAU_MISSIONS.length === 0) {
+      return;
+    }
+    const timer = window.setInterval(() => {
+      setMissionIdx((prev) => (prev + 1) % WAU_MISSIONS.length);
+    }, 2800);
+    return () => window.clearInterval(timer);
+  }, [reducedMotion, activeId]);
+
+  const currentMission = WAU_MISSIONS[missionIdx] ?? WAU_MISSIONS[0];
 
   return (
     <section
       id="adventure"
       aria-label="Debuggable game worlds"
-      className="relative overflow-hidden py-16 sm:py-20"
+      className="relative overflow-hidden py-16 sm:py-24"
     >
+      {/* Base backdrop */}
       <div
         aria-hidden="true"
-        className="absolute inset-0 bg-gradient-to-b from-[#191936] via-[#212454] to-[#15193D]"
+        className="absolute inset-0 bg-gradient-to-b from-[#191936] via-[#1B1F47] to-[#15193D]"
+      />
+      {/* Dynamic world-tinted ambient glow */}
+      <div
+        aria-hidden="true"
+        className={`pointer-events-none absolute inset-x-0 top-1/2 mx-auto h-[380px] max-w-4xl -translate-y-1/2 rounded-full blur-3xl transition-all duration-700 ${activeTheme.glowBg}`}
       />
 
       <div className="relative mx-auto max-w-5xl px-4 sm:px-6">
-        <RiseIn className="text-center">
-          <h2 className="font-display text-3xl font-black text-white sm:text-4xl">
-            GAME{" "}
-            <span className="bg-gradient-to-r from-[#C4B5FD] via-[#FFB86B] to-[#FFC93C] bg-clip-text text-transparent">
-              WORLDS
+        {/* Asymmetric editorial header */}
+        <RiseIn className="flex flex-col gap-3 sm:flex-row sm:items-end sm:justify-between">
+          <div>
+            <h2 className="font-display text-3xl font-black tracking-tight text-white sm:text-4xl">
+              GAME{" "}
+              <span className="bg-gradient-to-r from-[#FFE58F] via-[#FFB86B] to-[#F4711C] bg-clip-text text-transparent">
+                WORLDS
+              </span>
+            </h2>
+            <p className="mt-1.5 text-sm font-medium text-white/55">
+              Select a cartridge to inspect its world, bugs, and coding skills.
+            </p>
+          </div>
+
+          <div
+            aria-hidden="true"
+            className="hidden items-center gap-3 font-mono text-xs font-bold tracking-[0.22em] text-white/40 sm:flex"
+          >
+            <span className="text-[#FFC93C]">
+              0{activeIndex + 1}
             </span>
-          </h2>
+            <span className="h-px w-8 bg-white/15" />
+            <span>0{games.length}</span>
+          </div>
         </RiseIn>
 
-        {/* Featured playable world */}
-        <motion.div
-          initial={{ opacity: 0, y: 30, scale: 0.98 }}
-          whileInView={{ opacity: 1, y: 0, scale: 1 }}
-          viewport={{ once: true, margin: "-80px" }}
-          transition={{ duration: 0.65, delay: 0.08, ease: easeOutExpo }}
-          className="mt-8"
+        {/* Kinetic Expanding Game Cartridge Shelf */}
+        <div
+          className="mt-8 flex flex-col gap-3 md:h-[420px] md:flex-row md:gap-3.5"
+          role="region"
+          aria-label="Interactive game world cartridge shelf"
         >
-          <div className="group relative">
-            {/* Glowing portal halo */}
-            <div
-              aria-hidden="true"
-              className="absolute -inset-3 rounded-[2.5rem] bg-gradient-to-r from-[#6D4AFF]/40 via-[#F4711C]/40 to-[#2BBFA3]/40 opacity-55 blur-2xl transition-opacity duration-500 group-hover:opacity-90"
-            />
+          {games.map((game) => {
+            const isActive = game.id === activeId;
+            const isPlayable = game.availability === "available";
+            const theme = WORLD_THEMES[game.id] ?? WORLD_THEMES["wau-adventure"];
 
-            <Link
-              href="/games/wau-adventure"
-              className="relative block overflow-hidden rounded-[2rem] border-2 border-white/15 bg-[#1B1F47] shadow-[0_24px_60px_rgba(0,0,0,0.5)] transition-transform duration-300 hover:-translate-y-1"
-              data-testid="explore-game"
-            >
-              {/* Rich Illustrated Game Panorama */}
-              <div className="relative h-56 overflow-hidden sm:h-72">
-                <WauHeroArt className="h-full w-full object-cover transition-transform duration-500 group-hover:scale-[1.03]" />
+            return (
+              <div
+                key={game.id}
+                className={`group relative overflow-hidden rounded-[1.85rem] border-2 bg-[#161A3E] transition-[height,flex-grow,border-color,box-shadow,transform] duration-500 ease-[cubic-bezier(0.22,1,0.36,1)] ${
+                  isActive
+                    ? `h-[380px] md:h-full md:flex-[3.4] ${theme.accentBorder}`
+                    : "h-[76px] border-white/12 hover:border-white/30 md:h-full md:flex-[1] md:hover:-translate-y-1.5"
+                }`}
+              >
+                {/* Molded Cartridge Top Grip Ridges */}
                 <div
                   aria-hidden="true"
-                  className="absolute inset-0 bg-gradient-to-t from-[#1B1F47] via-[#1B1F47]/15 to-transparent"
-                />
-
-                <FloatingCoin
-                  className="left-6 top-6"
-                  reducedMotion={reducedMotion}
-                />
-                <FloatingCoin
-                  className="right-8 top-10"
-                  delay={0.7}
-                  reducedMotion={reducedMotion}
-                />
-
-                <div className="absolute bottom-4 left-5 flex items-center gap-2 rounded-full bg-[#2BBFA3]/90 px-3.5 py-1 text-xs font-black text-[#121636]">
-                  <Zap size={12} fill="currentColor" aria-hidden="true" />
-                  Module 01 · Playable
-                </div>
-              </div>
-
-              {/* Card footer */}
-              <div className="flex flex-col items-start gap-4 p-5 sm:flex-row sm:items-center sm:justify-between sm:p-6">
-                <div>
-                  <h3 className="font-display text-2xl font-black text-white">
-                    Wau Adventure
-                  </h3>
-                  <p className="mt-0.5 text-sm font-semibold text-white/60">
-                    5 Missions · Blocks &amp; JavaScript
-                  </p>
-                </div>
-                <span className="btn-adventure px-6 py-3 text-sm">
-                  OPEN MODULE →
-                </span>
-              </div>
-            </Link>
-          </div>
-        </motion.div>
-
-        {/* Coming Soon Worlds */}
-        {comingSoonGames.length > 0 && (
-          <div className="mt-6 grid gap-5 md:grid-cols-2">
-            {comingSoonGames.map((game, idx) => (
-              <RiseIn key={game.id} delay={0.1 + idx * 0.08}>
-                <div
-                  aria-disabled="true"
-                  className="flex h-full flex-col overflow-hidden rounded-3xl border border-white/12 bg-[#1B1F47]/90 shadow-[0_14px_36px_rgba(0,0,0,0.35)]"
+                  className="pointer-events-none absolute left-1/2 top-2.5 z-30 flex -translate-x-1/2 flex-col items-center gap-[3px] opacity-60"
                 >
-                  <div className="relative h-40 overflow-hidden">
+                  <span className="h-[2px] w-10 rounded-full bg-white/35" />
+                  <span className="h-[2px] w-7 rounded-full bg-white/20" />
+                </div>
+
+                {/* Illustrated Artwork Layer with Gentle Ken Burns Breathing */}
+                <motion.div
+                  aria-hidden="true"
+                  className="absolute inset-0"
+                  animate={
+                    isActive && !reducedMotion
+                      ? { scale: [1.01, 1.055, 1.01], x: [0, -8, 0] }
+                      : { scale: 1, x: 0 }
+                  }
+                  transition={
+                    isActive && !reducedMotion
+                      ? { repeat: Infinity, duration: 14, ease: "easeInOut" }
+                      : { duration: 0.45 }
+                  }
+                >
+                  {game.thumbnail === "wau" ? (
+                    <WauHeroArt
+                      preserveAspectRatio="xMidYMid slice"
+                      className={`h-full w-full transition-opacity duration-500 ${
+                        isActive
+                          ? "opacity-100"
+                          : "opacity-60 group-hover:opacity-85"
+                      }`}
+                    />
+                  ) : (
                     <GameArt
                       thumbnail={game.thumbnail}
-                      className="h-full w-full object-cover opacity-85"
+                      preserveAspectRatio="xMidYMid slice"
+                      className={`h-full w-full transition-opacity duration-500 ${
+                        isActive
+                          ? "opacity-100"
+                          : "opacity-55 group-hover:opacity-80"
+                      }`}
                     />
-                    <div
-                      aria-hidden="true"
-                      className="absolute inset-0 bg-gradient-to-t from-[#1B1F47] via-[#1B1F47]/20 to-transparent"
-                    />
-                    <span className="absolute right-3.5 top-3.5 rounded-full border border-[#FFC93C]/35 bg-[#121636]/90 px-3 py-0.5 text-[10px] font-black uppercase tracking-widest text-[#FFC93C] backdrop-blur">
-                      Soon
-                    </span>
-                  </div>
+                  )}
+                </motion.div>
 
-                  <div className="flex flex-1 flex-col justify-between gap-3 p-5">
+                {/* Atmospheric Depth Scrim (keeps upper sky crisp & vivid, grounds bottom text) */}
+                <div
+                  aria-hidden="true"
+                  className={`pointer-events-none absolute inset-0 transition-opacity duration-500 ${
+                    isActive
+                      ? "bg-[linear-gradient(to_top,#0F1230_0%,rgba(16,20,50,0.88)_34%,rgba(16,20,50,0.28)_62%,rgba(16,20,50,0.06)_100%)]"
+                      : "bg-gradient-to-r from-[#111535]/90 via-[#121638]/65 to-[#121638]/35 md:bg-[linear-gradient(to_top,#0F1230_0%,rgba(16,20,50,0.72)_38%,rgba(16,20,50,0.22)_72%,rgba(16,20,50,0.45)_100%)]"
+                  }`}
+                />
+
+                {/* Holographic Sheen Sweep when Cartridge Snaps Active */}
+                {isActive && !reducedMotion && (
+                  <motion.div
+                    key={`sheen-${game.id}`}
+                    aria-hidden="true"
+                    initial={{ x: "-130%", opacity: 0.55 }}
+                    animate={{ x: "180%", opacity: 0 }}
+                    transition={{ duration: 0.95, ease: easeOutExpo }}
+                    className="pointer-events-none absolute inset-y-0 left-0 z-20 w-1/2 -skew-x-12 bg-gradient-to-r from-transparent via-white/25 to-transparent"
+                  />
+                )}
+
+                {/* Per-World Living Ambient Particles (Active Cartridge Only) */}
+                {isActive && !reducedMotion && (
+                  <div
+                    aria-hidden="true"
+                    className="pointer-events-none absolute inset-0 z-10 overflow-hidden"
+                  >
+                    {theme.motes.map((mote, idx) => (
+                      <motion.span
+                        key={idx}
+                        style={{
+                          left: mote.left,
+                          top: mote.top,
+                          width: mote.size,
+                          height: mote.size,
+                        }}
+                        className={`absolute rounded-full ${theme.moteColor}`}
+                        animate={{
+                          x: [0, mote.dx, 0],
+                          y: [0, mote.dy, 0],
+                          opacity: [0.25, 0.95, 0.25],
+                          scale: [0.8, 1.25, 0.8],
+                        }}
+                        transition={{
+                          repeat: Infinity,
+                          duration: mote.duration,
+                          delay: mote.delay,
+                          ease: "easeInOut",
+                        }}
+                      />
+                    ))}
+                  </div>
+                )}
+
+                {/* ACTIVE EXPANDED CARTRIDGE VIEW */}
+                {isActive ? (
+                  <motion.div
+                    key={`active-${game.id}`}
+                    initial={{ opacity: 0, y: 12 }}
+                    animate={{ opacity: 1, y: 0 }}
+                    transition={{ duration: 0.4, ease: easeOutExpo }}
+                    className="relative z-20 flex h-full flex-col justify-between p-5 pt-7 sm:p-6 sm:pt-8"
+                  >
+                    {/* Top HUD Strip: Cartridge Code + Live Bug Ticker */}
+                    <div className="flex flex-wrap items-center justify-between gap-2">
+                      <div className="inline-flex items-center gap-2 rounded-full border border-white/15 bg-[#121533]/80 px-3 py-1 backdrop-blur-md">
+                        <span className="font-mono text-[10px] font-bold tracking-[0.2em] text-white/55">
+                          CART {theme.slot}
+                        </span>
+                        <span className="h-3 w-px bg-white/15" />
+                        <span className="inline-flex items-center gap-1.5 text-[11px] font-extrabold text-white">
+                          <span
+                            className={`h-1.5 w-1.5 rounded-full ${theme.dotColor} ${
+                              isPlayable && !reducedMotion ? "animate-pulse" : ""
+                            }`}
+                          />
+                          {isPlayable ? "Playable" : "Coming Soon"}
+                        </span>
+                      </div>
+
+                      {/* Live Animated 5-Mission Bug Ticker on Wau Adventure */}
+                      {isPlayable && currentMission && (
+                        <div className="inline-flex items-center gap-2 rounded-full border border-white/15 bg-[#121533]/85 px-3 py-1 backdrop-blur-md sm:gap-2.5 sm:px-3.5 sm:py-1.5">
+                          <Bug size={12} className="shrink-0 text-[#FFB86B]" aria-hidden="true" />
+                          <div className="h-4 w-[135px] overflow-hidden sm:w-[178px]">
+                            <AnimatePresence mode="wait">
+                              <motion.p
+                                key={currentMission.id}
+                                initial={{ y: 12, opacity: 0 }}
+                                animate={{ y: 0, opacity: 1 }}
+                                exit={{ y: -12, opacity: 0 }}
+                                transition={{ duration: 0.28, ease: easeOutExpo }}
+                                className="truncate font-mono text-[10px] font-bold text-white/95 sm:text-[11px]"
+                              >
+                                <span className="text-[#FFC93C]">
+                                  0{currentMission.order}
+                                </span>{" "}
+                                {currentMission.title}
+                              </motion.p>
+                            </AnimatePresence>
+                          </div>
+                          <div className="hidden items-center gap-1 sm:flex" role="group" aria-label="Mission previews">
+                            {WAU_MISSIONS.map((m, idx) => (
+                              <button
+                                key={m.id}
+                                type="button"
+                                onClick={() => setMissionIdx(idx)}
+                                aria-label={`Preview mission ${m.order}: ${m.title}`}
+                                className={`h-1.5 cursor-pointer rounded-full transition-all ${
+                                  idx === missionIdx
+                                    ? "w-3.5 bg-[#FFC93C]"
+                                    : "w-1.5 bg-white/25 hover:bg-white/50"
+                                }`}
+                              />
+                            ))}
+                          </div>
+                        </div>
+                      )}
+                    </div>
+
+                    {/* Bottom World Identity + Action Row */}
                     <div>
-                      <h3 className="font-display text-lg font-black text-white">
+                      <h3 className="font-display text-2xl font-black tracking-tight text-white sm:text-3xl">
                         {game.title}
                       </h3>
-                      <p className="mt-0.5 text-xs font-semibold text-white/65">
+                      <p className="mt-1 max-w-md text-xs font-medium leading-relaxed text-white/80 sm:text-sm">
                         {game.tagline}
                       </p>
+
+                      <div className="mt-4 flex flex-wrap items-center justify-between gap-3">
+                        {/* Coding concept pills */}
+                        <div className="flex flex-wrap gap-1.5">
+                          {game.concepts.slice(0, 4).map((c) => (
+                            <span
+                              key={c}
+                              className="rounded-full border border-white/15 bg-[#121533]/75 px-2.5 py-1 text-[11px] font-bold text-[#C4B5FD] backdrop-blur-sm"
+                            >
+                              {conceptLabels[c] ?? c}
+                            </span>
+                          ))}
+                        </div>
+
+                        {isPlayable ? (
+                          <Link
+                            href={`/games/${game.id}`}
+                            className="btn-adventure group/cta px-5 py-2.5 text-xs sm:px-6 sm:py-3 sm:text-sm"
+                            data-testid="explore-game"
+                          >
+                            <Zap size={14} fill="currentColor" aria-hidden="true" />
+                            OPEN MODULE
+                            <ArrowRight
+                              size={15}
+                              className="transition-transform group-hover/cta:translate-x-1"
+                              aria-hidden="true"
+                            />
+                          </Link>
+                        ) : (
+                          <button
+                            type="button"
+                            onClick={() => setActiveId("wau-adventure")}
+                            className="inline-flex cursor-pointer items-center gap-1.5 rounded-full border border-white/20 bg-[#121533]/80 px-4 py-2 text-xs font-extrabold text-white/85 backdrop-blur-md transition-colors hover:border-[#FFC93C]/50 hover:text-[#FFC93C]"
+                          >
+                            Play Wau first
+                            <ArrowRight size={13} aria-hidden="true" />
+                          </button>
+                        )}
+                      </div>
+                    </div>
+                  </motion.div>
+                ) : (
+                  /* COLLAPSED CLICKABLE CARTRIDGE SLOT */
+                  <button
+                    type="button"
+                    onClick={() => setActiveId(game.id)}
+                    aria-expanded="false"
+                    aria-label={`Select ${game.title} cartridge`}
+                    className="relative z-20 flex h-full w-full cursor-pointer items-center justify-between px-5 py-3 text-left focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#FFC93C]/70 md:flex-col md:items-start md:justify-between md:p-5 md:pt-8"
+                  >
+                    {/* Slot code + status dot */}
+                    <div className="flex items-center gap-2.5 md:w-full md:justify-between">
+                      <span className="font-mono text-xs font-bold tracking-[0.2em] text-white/55 transition-colors group-hover:text-white/90">
+                        {theme.slot}
+                      </span>
+                      <span
+                        className={`h-2 w-2 rounded-full ${theme.dotColor}`}
+                        aria-hidden="true"
+                      />
                     </div>
 
-                    <div className="flex flex-wrap gap-1.5">
-                      {game.concepts.map((c) => (
-                        <span
-                          key={c}
-                          className="rounded-full border border-white/10 bg-white/5 px-2.5 py-0.5 text-[11px] font-bold text-[#C4B5FD]"
-                        >
-                          {conceptLabels[c] ?? c}
-                        </span>
-                      ))}
+                    {/* Cartridge label */}
+                    <div className="flex flex-1 items-center justify-between gap-3 pl-4 md:w-full md:flex-initial md:flex-col md:items-start md:gap-1.5 md:pl-0">
+                      <h3 className="font-display text-base font-black leading-tight text-white/90 transition-colors group-hover:text-white md:text-lg">
+                        {theme.shortTitle}
+                      </h3>
+                      <div className="flex items-center gap-1.5 text-[11px] font-bold text-white/50 transition-colors group-hover:text-[#FFC93C]">
+                        <span>{isPlayable ? "Playable" : "Soon"}</span>
+                        <ArrowRight
+                          size={12}
+                          className="transition-transform group-hover:translate-x-0.5"
+                          aria-hidden="true"
+                        />
+                      </div>
                     </div>
-                  </div>
-                </div>
-              </RiseIn>
-            ))}
-          </div>
-        )}
+                  </button>
+                )}
+              </div>
+            );
+          })}
+        </div>
       </div>
     </section>
-  );
-}
-
-function FloatingCoin({
-  className,
-  delay = 0,
-  reducedMotion,
-}: {
-  className: string;
-  delay?: number;
-  reducedMotion: boolean;
-}) {
-  return (
-    <motion.div
-      aria-hidden="true"
-      className={`absolute ${className}`}
-      animate={reducedMotion ? undefined : { y: [0, -10, 0], rotate: [0, 8, 0] }}
-      transition={{ repeat: Infinity, duration: 2.6, delay, ease: "easeInOut" }}
-    >
-      <div className="flex h-10 w-10 items-center justify-center rounded-full border-2 border-[#FFF7DF] bg-gradient-to-br from-[#FFE58F] to-[#F4711C] shadow-[0_6px_20px_rgba(255,201,60,0.5)]">
-        <Sparkles size={16} className="text-[#FFF7DF]" />
-      </div>
-    </motion.div>
   );
 }
 

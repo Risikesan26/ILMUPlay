@@ -26,9 +26,15 @@ export function Logo({ size = 36 }: { size?: number }) {
   );
 }
 
-export function WauArt({ className = "" }: { className?: string }) {
+export function WauArt({
+  className = "",
+  preserveAspectRatio,
+}: {
+  className?: string;
+  preserveAspectRatio?: string;
+}) {
   return (
-    <svg viewBox="0 0 320 200" className={className} role="img" aria-label="Wau Adventure artwork: a traditional Malaysian kite flying over hills">
+    <svg viewBox="0 0 320 200" preserveAspectRatio={preserveAspectRatio} className={className} role="img" aria-label="Wau Adventure artwork: a traditional Malaysian kite flying over hills">
       <defs>
         <linearGradient id="sky" x1="0" y1="0" x2="0" y2="1">
           <stop offset="0%" stopColor="#E9EEFF" />
@@ -69,9 +75,15 @@ export function WauArt({ className = "" }: { className?: string }) {
 /** Wau Adventure hero scene — a wider, richer panorama for the featured
  *  game world: layered paddy terraces, kampung roofs, a big wau bulan and
  *  drifting coins, in the same flat-illustration style as the card art. */
-export function WauHeroArt({ className = "" }: { className?: string }) {
+export function WauHeroArt({
+  className = "",
+  preserveAspectRatio,
+}: {
+  className?: string;
+  preserveAspectRatio?: string;
+}) {
   return (
-    <svg viewBox="0 0 480 280" className={className} role="img" aria-label="Wau Adventure world: a wau bulan kite soaring above paddy terraces and kampung rooftops">
+    <svg viewBox="0 0 480 280" preserveAspectRatio={preserveAspectRatio} className={className} role="img" aria-label="Wau Adventure world: a wau bulan kite soaring above paddy terraces and kampung rooftops">
       <defs>
         <linearGradient id="hero-sky" x1="0" y1="0" x2="0" y2="1">
           <stop offset="0%" stopColor="#BFE0FF" />
@@ -155,20 +167,22 @@ export function WauHeroArt({ className = "" }: { className?: string }) {
 export function GameArt({
   thumbnail,
   className = "",
+  preserveAspectRatio,
 }: {
   thumbnail: string;
   className?: string;
+  preserveAspectRatio?: string;
 }) {
   switch (thumbnail) {
     case "wau":
-      return <WauArt className={className} />;
+      return <WauArt className={className} preserveAspectRatio={preserveAspectRatio} />;
     case "rimba":
-      return <RimbaArt className={className} />;
+      return <RimbaArt className={className} preserveAspectRatio={preserveAspectRatio} />;
     case "penang":
-      return <PenangArt className={className} />;
+      return <PenangArt className={className} preserveAspectRatio={preserveAspectRatio} />;
     default:
       return (
-        <svg viewBox="0 0 320 200" className={className} aria-hidden="true">
+        <svg viewBox="0 0 320 200" preserveAspectRatio={preserveAspectRatio} className={className} aria-hidden="true">
           <rect width="320" height="200" rx="18" fill="#F1ECFF" />
         </svg>
       );
@@ -243,9 +257,15 @@ export function KampungArt({ className = "" }: { className?: string }) {
 }
 
 /** Rimba Explorer — rainforest canopy, hornbill, Malayan tiger, orangutan. */
-export function RimbaArt({ className = "" }: { className?: string }) {
+export function RimbaArt({
+  className = "",
+  preserveAspectRatio,
+}: {
+  className?: string;
+  preserveAspectRatio?: string;
+}) {
   return (
-    <svg viewBox="0 0 320 200" className={className} role="img" aria-label="Rimba Explorer artwork: a Malaysian tropical rainforest with a hornbill flying, a Malayan tiger and an orangutan in the canopy">
+    <svg viewBox="0 0 320 200" preserveAspectRatio={preserveAspectRatio} className={className} role="img" aria-label="Rimba Explorer artwork: a Malaysian tropical rainforest with a hornbill flying, a Malayan tiger and an orangutan in the canopy">
       <defs>
         <linearGradient id="rimba-sky" x1="0" y1="0" x2="0" y2="1">
           <stop offset="0%" stopColor="#BDE8D2" />
@@ -371,9 +391,15 @@ export function LegendaArt({ className = "" }: { className?: string }) {
 }
 
 /** Penang Heritage Trail — George Town shophouses, trishaw, street food. */
-export function PenangArt({ className = "" }: { className?: string }) {
+export function PenangArt({
+  className = "",
+  preserveAspectRatio,
+}: {
+  className?: string;
+  preserveAspectRatio?: string;
+}) {
   return (
-    <svg viewBox="0 0 320 200" className={className} role="img" aria-label="Penang Heritage Trail artwork: George Town heritage shophouses, a trishaw and street food stalls">
+    <svg viewBox="0 0 320 200" preserveAspectRatio={preserveAspectRatio} className={className} role="img" aria-label="Penang Heritage Trail artwork: George Town heritage shophouses, a trishaw and street food stalls">
       <defs>
         <linearGradient id="penang-sky" x1="0" y1="0" x2="0" y2="1">
           <stop offset="0%" stopColor="#FDEEF2" />
