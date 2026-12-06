@@ -13,11 +13,8 @@ import {
 import {
   Play,
   ArrowRight,
-  Wrench,
-  Sparkles,
   Coins,
   Bug,
-  Code2,
   Puzzle,
   Zap,
   ChevronDown,
@@ -33,7 +30,6 @@ import {
   ScrollStage,
 } from "./motion-primitives";
 import HeroWorldArt from "./hero-world-art";
-import BrokenGameScene, { type DemoPhase } from "./broken-game-scene";
 
 // ---------------------------------------------------------------------------
 // ILMUplay immersive landing — enter a game, not a website.
@@ -51,7 +47,6 @@ export default function LandingPage() {
       <LandingNav />
       <main>
         <HeroWorld reducedMotion={reducedMotion} isMobile={isMobile} />
-        <BrokenGame reducedMotion={reducedMotion} />
         <QuestLoop reducedMotion={reducedMotion} />
         <AdventurePortal reducedMotion={reducedMotion} />
       </main>
@@ -86,10 +81,10 @@ function LandingNav() {
 
         <div className="flex items-center gap-1.5 sm:gap-3">
           <a
-            href="#broken-game"
+            href="#loop"
             className="hidden rounded-full px-3.5 py-2 text-sm font-bold text-white/80 transition-colors hover:bg-white/10 hover:text-white sm:inline-flex"
           >
-            Demo
+            How It Works
           </a>
           <a
             href="#adventure"
@@ -212,10 +207,10 @@ function HeroWorld({
           </Link>
 
           <a
-            href="#broken-game"
+            href="#adventure"
             className="inline-flex items-center gap-2 rounded-2xl border-2 border-white/20 bg-white/10 px-6 py-3.5 text-sm font-extrabold text-white backdrop-blur transition-all hover:border-white/40 hover:bg-white/15"
           >
-            Try Demo
+            Explore Worlds
             <ChevronDown size={16} aria-hidden="true" />
           </a>
         </motion.div>
@@ -225,288 +220,7 @@ function HeroWorld({
 }
 
 // ---------------------------------------------------------------------------
-// SECTION 2 — The Broken Game (interactive Canvas + mini code editor)
-// ---------------------------------------------------------------------------
-
-function BrokenGame({ reducedMotion }: { reducedMotion: boolean }) {
-  const [phase, setPhase] = useState<DemoPhase>("ready");
-  const [score, setScore] = useState(0);
-  const [collecting, setCollecting] = useState(false);
-  const [demoMode, setDemoMode] = useState<"blocks" | "js">("blocks");
-
-  const handleCollected = useCallback(() => {
-    if (phase === "fixed" || phase === "scored") {
-      setScore((prev) => prev + 1);
-      if (phase === "fixed") setPhase("scored");
-      return;
-    }
-
-    if (phase === "ready") {
-      setCollecting(true);
-      window.setTimeout(() => setCollecting(false), 750);
-      window.setTimeout(() => {
-        setPhase("bug-shown");
-      }, 420);
-    }
-  }, [phase]);
-
-  const handleFix = useCallback(() => {
-    setPhase("fixed");
-  }, []);
-
-  const handleReset = useCallback(() => {
-    setPhase("ready");
-    setScore(0);
-  }, []);
-
-  const isFixed = phase === "fixed" || phase === "scored";
-
-  return (
-    <section
-      id="broken-game"
-      aria-label="The broken game demo"
-      className="relative scroll-mt-20 overflow-hidden py-9 sm:py-11"
-    >
-      {/* Background */}
-      <div
-        aria-hidden="true"
-        className="absolute inset-0 bg-gradient-to-b from-[#191936] via-[#212352] to-[#191936]"
-      />
-      <div
-        aria-hidden="true"
-        className="pointer-events-none absolute left-[6%] top-[18%] h-56 w-56 rounded-full bg-[#A78BFA]/15 blur-3xl"
-      />
-      <div
-        aria-hidden="true"
-        className="pointer-events-none absolute bottom-[12%] right-[8%] h-56 w-56 rounded-full bg-[#F4711C]/15 blur-3xl"
-      />
-
-      <div className="relative mx-auto max-w-5xl px-4 sm:px-6">
-        <RiseIn className="text-center">
-          <h2 className="font-display text-3xl font-black text-white sm:text-4xl">
-            SPOT IT. <span className="text-[#FFC93C]">FIX IT.</span>
-          </h2>
-        </RiseIn>
-
-        {/* Interactive Stage + Code Editor */}
-        <ScrollStage
-          offsetY={38}
-          fromScale={0.96}
-          reducedMotion={reducedMotion}
-          className="mx-auto mt-5 max-w-3xl"
-        >
-          <div
-            className="relative overflow-hidden rounded-[2rem] border-2 border-white/15 bg-[#181B40] shadow-[0_28px_70px_rgba(0,0,0,0.55)]"
-            data-testid="broken-game-stage"
-          >
-            {/* Playable Canvas Stage */}
-            <div className="relative h-64 sm:h-76">
-              <BrokenGameScene
-                collected={phase === "bug-shown"}
-                collecting={collecting}
-                pilotEnabled={phase !== "bug-shown"}
-                fixed={isFixed}
-                score={score}
-                onCollected={handleCollected}
-              />
-
-              {/* Score HUD */}
-              <div className="pointer-events-none absolute left-4 top-4 flex items-center gap-3 rounded-2xl border border-white/15 bg-[#121636]/90 px-4 py-2.5 shadow-lg backdrop-blur">
-                <div className="flex h-9 w-9 items-center justify-center rounded-xl bg-[#FFC93C]/20 text-[#FFC93C]">
-                  <Coins size={18} aria-hidden="true" />
-                </div>
-                <div>
-                  <p className="text-[10px] font-bold uppercase tracking-widest text-white/55">
-                    Score
-                  </p>
-                  <p
-                    className={`font-display text-2xl font-black leading-none ${
-                      phase === "scored"
-                        ? "text-[#34D399]"
-                        : phase === "bug-shown"
-                          ? "text-[#FF6B6B]"
-                          : "text-white"
-                    }`}
-                    data-testid="landing-demo-score"
-                  >
-                    {score}
-                  </p>
-                </div>
-              </div>
-
-              {/* Instruction / Status Chip */}
-              <div className="pointer-events-none absolute right-4 top-4 max-w-[58%] rounded-2xl border border-white/15 bg-[#121636]/80 px-3.5 py-2 text-right backdrop-blur">
-                <p className="text-xs font-bold leading-snug text-white/90 sm:text-sm">
-                  {phase === "ready" && !collecting && "Fly into the coin"}
-                  {collecting && "Collecting…"}
-                  {phase === "bug-shown" && "Score stayed 0!"}
-                  {phase === "fixed" && "Patched! Catch a coin"}
-                  {phase === "scored" && `Working · Score ${score}`}
-                </p>
-              </div>
-            </div>
-
-            {/* Mini Blocks / JavaScript Editor + Fix Button */}
-            <div
-              className={`flex flex-col items-stretch gap-3 border-t border-white/10 bg-[#121533] p-3.5 sm:flex-row sm:items-center sm:p-4 ${
-                phase === "bug-shown" || phase === "scored"
-                  ? "sm:justify-between"
-                  : "sm:justify-center"
-              }`}
-            >
-              <motion.div
-                animate={
-                  phase === "bug-shown" && !reducedMotion
-                    ? { x: [0, -6, 6, -4, 4, 0] }
-                    : {}
-                }
-                transition={{ duration: 0.45 }}
-                className={`min-w-[270px] overflow-hidden rounded-2xl border shadow-lg transition-colors ${
-                  phase === "bug-shown"
-                    ? "border-[#E45858]/70 bg-[#2B1628] ring-4 ring-[#E45858]/20"
-                    : isFixed
-                      ? "border-[#22A06B]/70 bg-[#112A24] ring-4 ring-[#22A06B]/20"
-                      : "border-white/10 bg-[#1B1F47]"
-                }`}
-                data-testid="landing-code-card"
-              >
-                {/* Mode switcher header (Blocks & JavaScript side-by-side) */}
-                <div className="flex items-center justify-between gap-2 border-b border-white/10 bg-black/25 px-3 py-2 text-[11px] font-bold">
-                  <div
-                    role="group"
-                    aria-label="Demo editor mode"
-                    className="inline-flex items-center rounded-full border border-white/15 bg-white/10 p-0.5"
-                  >
-                    <button
-                      type="button"
-                      onClick={() => setDemoMode("blocks")}
-                      aria-pressed={demoMode === "blocks"}
-                      className={`inline-flex cursor-pointer items-center gap-1 rounded-full px-2.5 py-0.5 text-[11px] font-extrabold transition-colors ${
-                        demoMode === "blocks"
-                          ? "bg-white text-[#1B1F47] shadow-xs"
-                          : "text-white/70 hover:text-white"
-                      }`}
-                    >
-                      <Puzzle size={11} aria-hidden="true" />
-                      Blocks
-                    </button>
-                    <button
-                      type="button"
-                      onClick={() => setDemoMode("js")}
-                      aria-pressed={demoMode === "js"}
-                      className={`inline-flex cursor-pointer items-center gap-1 rounded-full px-2.5 py-0.5 text-[11px] font-extrabold transition-colors ${
-                        demoMode === "js"
-                          ? "bg-white text-[#1B1F47] shadow-xs"
-                          : "text-white/70 hover:text-white"
-                      }`}
-                    >
-                      <Code2 size={11} aria-hidden="true" />
-                      JavaScript
-                    </button>
-                  </div>
-                  {phase === "bug-shown" && (
-                    <span className="rounded-full bg-[#E45858]/25 px-2 py-0.5 text-[10px] font-black text-[#FF8A8A]">
-                      BUG FOUND
-                    </span>
-                  )}
-                  {isFixed && (
-                    <span className="rounded-full bg-[#22A06B]/25 px-2 py-0.5 text-[10px] font-black text-[#34D399]">
-                      PATCHED
-                    </span>
-                  )}
-                </div>
-
-                {/* Editor body: Block Coding OR JavaScript */}
-                {demoMode === "blocks" ? (
-                  <div className="space-y-1.5 px-4 py-3.5">
-                    <div className="inline-flex items-center gap-1.5 rounded-t-xl rounded-br-xl border border-white/20 bg-[#236B93] px-3 py-1.5 font-display text-xs font-extrabold text-white shadow">
-                      <Coins size={13} className="text-[#FFC93C]" aria-hidden="true" />
-                      when coin collected
-                    </div>
-                    <div className="pl-3">
-                      <div className="inline-flex items-center gap-2 rounded-xl border-2 border-white/25 bg-[#6450D2] px-3.5 py-2 font-display text-xs font-extrabold text-white shadow-md sm:text-sm">
-                        <span>add</span>
-                        <span
-                          className={`inline-flex min-w-7 items-center justify-center rounded-lg px-2 py-0.5 font-mono text-sm font-black shadow-inner ${
-                            isFixed
-                              ? "bg-[#34D399] text-[#0B291E]"
-                              : "bg-[#FFE4E6] text-[#BE123C]"
-                          }`}
-                        >
-                          {isFixed ? "1" : "0"}
-                        </span>
-                        <span>to score</span>
-                      </div>
-                    </div>
-                  </div>
-                ) : (
-                  <div className="px-4 py-3 font-mono text-sm leading-relaxed sm:text-base">
-                    <div>
-                      <span className="mr-3 select-none text-white/25">1</span>
-                      <span className="text-[#C4B5FD]">function</span>{" "}
-                      <span className="text-[#7DD3FC]">collectCoin</span>() {"{"}
-                    </div>
-                    <div>
-                      <span className="mr-3 select-none text-white/25">2</span>
-                      &nbsp;&nbsp;score +={" "}
-                      <span
-                        className={`inline-block rounded px-1.5 font-black ${
-                          isFixed
-                            ? "bg-[#22A06B]/30 text-[#34D399]"
-                            : "bg-[#E45858]/30 text-[#FF7B7B]"
-                        }`}
-                      >
-                        {isFixed ? "1" : "0"}
-                      </span>
-                      ;
-                    </div>
-                    <div>
-                      <span className="mr-3 select-none text-white/25">3</span>
-                      {"}"}
-                    </div>
-                  </div>
-                )}
-              </motion.div>
-
-              {/* Action Control */}
-              {(phase === "bug-shown" || phase === "scored") && (
-                <div className="flex flex-col items-center gap-2 sm:items-end">
-                  {phase === "bug-shown" ? (
-                    <motion.button
-                      initial={{ scale: 0.92, opacity: 0 }}
-                      animate={{ scale: 1, opacity: 1 }}
-                      onClick={handleFix}
-                      className="btn-adventure w-full px-7 py-3.5 text-sm sm:w-auto sm:text-base"
-                      data-testid="fix-the-bug"
-                    >
-                      <Wrench size={18} aria-hidden="true" />
-                      FIX THE BUG →
-                    </motion.button>
-                  ) : (
-                    <div className="flex flex-wrap items-center justify-center gap-2">
-                      <span className="inline-flex items-center gap-2 rounded-full border border-[#34D399]/40 bg-[#22A06B]/20 px-5 py-2.5 text-sm font-black text-[#34D399]">
-                        <Sparkles size={16} aria-hidden="true" /> PLAYABLE · SCORE {score}
-                      </span>
-                      <button
-                        onClick={handleReset}
-                        className="cursor-pointer rounded-full px-4 py-2 text-xs font-bold text-white/60 transition-colors hover:bg-white/10 hover:text-white"
-                      >
-                        Reset
-                      </button>
-                    </div>
-                  )}
-                </div>
-              )}
-            </div>
-          </div>
-        </ScrollStage>
-      </div>
-    </section>
-  );
-}
-
-// ---------------------------------------------------------------------------
-// SECTION 3 — Live Two-Screen Hardware ↔ Studio Debugging Loop
+// SECTION 2 — Live Two-Screen Hardware ↔ Studio Debugging Loop
 // ---------------------------------------------------------------------------
 
 type LoopStage = "play" | "inspect" | "patch";
