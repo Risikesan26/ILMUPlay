@@ -6,6 +6,8 @@
 #include "StudioClient.h"
 #include <Preferences.h>
 #include <WiFi.h>
+#include <atomic>
+#include <esp_wifi.h>
 #include <esp_system.h>
 #include <math.h>
 #include <string.h>
@@ -45,6 +47,7 @@ constexpr uint16_t COIN_RIM    = 0x8420;
 enum class View { Cover, Guide, Pair, Flight, Pause, Bug, Complete, Finish };
 
 View page = View::Cover;
+View pairReturn = View::Cover;
 Flight game{};
 Preferences saved;
 
@@ -54,10 +57,10 @@ String deviceToken;
 String networkStatus;
 String serialLine;
 String lastCheckedDraftId;
-String pendingDraftId;
-bool hasPendingResult = false;
-ValidationOut pendingResult{};
-int reportRetries = 0;
+String wifiSsid, wifiPassword;
+std::atomic<unsigned int> wifiDisconnectReason{0};
+uint32_t nextWifiAttempt = 0;
+constexpr uint32_t wifiRetryMs = 15000;
 
 char pairCode[7] = "000000";
 int digit = 0;
@@ -67,7 +70,6 @@ bool newBestAchieved = false;
 int centreX = 2048, centreY = 2048, signX = 1, signY = 1;
 bool swapAxes = false, dirtyAll = true, waitingInput = false;
 bool bugOpenedInStudio = false;
-bool bugForceOpen = false;
 bool studioOnline = false;
 bool confirmResetArmed = false;
 uint8_t fixedMask = 0;
@@ -85,15 +87,37 @@ bool redrawHUD = true;
 struct Button {
   int pin;
   bool raw = false, held = false, edge = false;
+  uint32_t count = 0;
   uint32_t changed = 0;
   void sample(uint32_t now) {
     bool value = digitalRead(pin) == LOW;
     if (value != raw) { raw = value; changed = now; }
-    if (raw != held && now - changed >= 21) { held = raw; edge |= held; }
+    if (raw != held && now - changed >= 21) {
+      held = raw;
+      if (held) { edge = true; ++count; }
+    }
   }
   bool take() { bool e = edge; edge = false; return e; }
 };
 Button a{1}, b{2}, stick{6};
+portMUX_TYPE buttonLock = portMUX_INITIALIZER_UNLOCKED;
+bool buttonTaskRunning = false;
+
+void sampleButtons(uint32_t now) {
+  a.sample(now);
+  b.sample(now);
+  stick.sample(now);
+}
+
+void buttonTask(void*) {
+  for (;;) {
+    const uint32_t now = millis();
+    portENTER_CRITICAL(&buttonLock);
+    sampleButtons(now);
+    portEXIT_CRITICAL(&buttonLock);
+    vTaskDelay(max(TickType_t(1), pdMS_TO_TICKS(5)));
+  }
+}
 
 // ---------------------------------------------------------------------------
 // Dirty-tile tracking (Tile rasterizer lives in Tile.h)
@@ -139,6 +163,7 @@ void status(const String& text) {
 }
 
 void select(View next) {
+  if (next == View::Pair && page != View::Pair) pairReturn = page;
   page = next;
   confirmResetArmed = false;
   dirtyAll = true;
@@ -225,12 +250,9 @@ void renderTile(Tile& t) {
 
     // Live Studio / Wi-Fi status pill on top right
     const bool wifiOk = (WiFi.status() == WL_CONNECTED);
-    const char* badgeTxt = (sessionToken.length() && studioOnline)
-                             ? "STUDIO ON"
-                             : (deviceToken.length() ? "PAIRED" : (wifiOk ? "WIFI OK" : "OFFLINE"));
-    const uint16_t badgeCol = (sessionToken.length() && studioOnline)
-                                ? EMERALD
-                                : (deviceToken.length() ? MINT : (wifiOk ? GOLD : PALE));
+    const bool studioLive = wifiOk && studioOnline;
+    const char* badgeTxt = studioLive ? "STUDIO ON" : (wifiOk ? "WIFI OK" : "WIFI OFF");
+    const uint16_t badgeCol = studioLive ? EMERALD : (wifiOk ? GOLD : PALE);
     const int bw = Tile::textWidth(badgeTxt, 1) + 12;
     t.roundBox(W - bw - 6, 3, bw, 16, INK);
     t.label(W - bw, 6, badgeTxt, badgeCol, 1);
@@ -274,9 +296,7 @@ void renderTile(Tile& t) {
 
     const char* subLine = networkStatus.length()
                             ? networkStatus.c_str()
-                            : (deviceToken.length()
-                                 ? "Blocks + JS live via Studio"
-                                 : "Press B to connect Studio");
+                            : (studioLive ? "Blocks + JS live via Studio" : "Press B to connect Studio");
     t.label(16, 188, subLine, PALE, 1);
 
     drawCommands(t, nextM > 0 ? "A PLAY MISSION   B STUDIO   SW GUIDE"
@@ -457,10 +477,10 @@ void renderTile(Tile& t) {
     host.replace("https://", "");
     host.replace("http://", "");
     if (host.length() > 24) host = host.substring(0, 24);
-    String topInfo = wifiOk ? (String("Wi-Fi OK | ") + host) : String("Wi-Fi offline - send WIFI via USB");
+    String topInfo = wifiOk ? (String("Wi-Fi OK | ") + host) : String(wifiSsid.length() ? "Wi-Fi offline | retrying" : "Set Wi-Fi via USB");
     t.label(20, 48, topInfo.c_str(), wifiOk ? MINT : CORAL, 1);
 
-    t.label(20, 64, deviceToken.length() ? "Paired! Enter new 6-digit code:" : "Enter 6-digit code from Studio:", CREAM, 1);
+    t.label(20, 64, wifiOk && studioOnline ? "Studio live | enter code to re-pair" : "Enter 6-digit code from Studio:", CREAM, 1);
 
     // 6 Large Numeric Digit Boxes (0-9)
     for (int i = 0; i < 6; ++i) {
@@ -509,7 +529,7 @@ void renderTile(Tile& t) {
     t.label(26, 154, "Fix in Block Coding or JavaScript!", CREAM, 1);
     t.wrapLabel(26, 170, 268, networkStatus.c_str(), MINT, 12, 2);
 
-    drawCommands(t, deviceToken.length() ? "B HOME   SW SYNC NOW" : "A CONNECT STUDIO   B HOME");
+    drawCommands(t, "A STUDIO   B HOME   SW SYNC");
   } else if (page == View::Complete) {
     const int nextM = nextUnfixedMission();
     const bool allDone = (nextM == 0);
@@ -527,7 +547,7 @@ void renderTile(Tile& t) {
       snprintf(nextHdr, sizeof(nextHdr), "UNLOCKED: MISSION 0%d", nextM);
       t.label(26, 130, nextHdr, GOLD, 1);
       t.label(26, 147, missionSpec(nextM).title, CREAM, 1);
-      t.wrapLabel(26, 164, 268, missionSpec(nextM).concept, MINT, 12, 2);
+      t.wrapLabel(26, 164, 268, missionSpec(nextM).conceptLabel, MINT, 12, 2);
 
       drawCommands(t, "A NEXT MISSION   B TEST   SW HOME");
     } else {
@@ -643,6 +663,22 @@ void present() {
 // Studio Connection, Trusted Reconnect & Two-Way Sync Logic
 // ---------------------------------------------------------------------------
 
+void markStudioOnline(bool online) {
+  if (studioOnline != online) dirtyAll = true;
+  studioOnline = online;
+}
+
+bool rejectedSession(int code) {
+  return code == 401 || code == 403;
+}
+
+void clearSession() {
+  sessionToken = "";
+  saved.remove("token");
+  bugOpenedInStudio = false;
+  markStudioOnline(false);
+}
+
 void saveTokens(const String& sTok, const String& dTok) {
   sessionToken = sTok;
   deviceToken = dTok;
@@ -650,30 +686,18 @@ void saveTokens(const String& sTok, const String& dTok) {
   saved.putString("devtoken", deviceToken);
 }
 
-void clearPendingSync() {
-  lastCheckedDraftId = "";
-  pendingDraftId = "";
-  hasPendingResult = false;
-  reportRetries = 0;
-}
-
 void clearPairing() {
-  sessionToken = "";
+  clearSession();
   deviceToken = "";
-  studioOnline = false;
-  bugOpenedInStudio = false;
-  bugForceOpen = false;
-  clearPendingSync();
-  saved.remove("token");
   saved.remove("devtoken");
+  dirtyAll = true;
 }
 
 void applyLocalReset(bool notifyStudio) {
   fixedMask = 0;
   saved.putUChar("fixed", 0);
   bugOpenedInStudio = false;
-  bugForceOpen = false;
-  clearPendingSync();
+  lastCheckedDraftId = "";
   if (notifyStudio && sessionToken.length() && WiFi.status() == WL_CONNECTED) {
     int code = 0;
     Studio::sendResetProgress(studioBase, sessionToken, code);
@@ -684,7 +708,7 @@ void applyLocalReset(bool notifyStudio) {
 
 bool ensureSessionToken() {
   if (WiFi.status() != WL_CONNECTED) {
-    studioOnline = false;
+    markStudioOnline(false);
     return false;
   }
   if (sessionToken.length() >= 20) return true;
@@ -694,38 +718,25 @@ bool ensureSessionToken() {
   int code = 0;
   if (Studio::reconnect(studioBase, deviceToken, fresh, code)) {
     saveTokens(fresh, deviceToken);
-    studioOnline = true;
     return true;
   }
-  if (code == 403) {
+  markStudioOnline(false);
+  if (rejectedSession(code) || code == 404 || code == 410) {
     clearPairing();
-    status("Unpaired in Studio. Enter a new code.");
-  } else {
-    studioOnline = false;
+    status("Studio disconnected. Enter a new code.");
   }
   return false;
 }
 
-bool tryReconnectOn401() {
-  if (deviceToken.length() != 43) {
+void handleSessionFailure(int code, bool ended = false) {
+  markStudioOnline(false);
+  if (ended || code == 403) {
     clearPairing();
-    return false;
+    status("Studio disconnected. Enter a new code.");
+  } else if (code == 401) {
+    clearSession();
+    status("Studio session expired. Reconnecting...");
   }
-  String fresh;
-  int code = 0;
-  if (Studio::reconnect(studioBase, deviceToken, fresh, code)) {
-    saveTokens(fresh, deviceToken);
-    studioOnline = true;
-    bugOpenedInStudio = false;  // Re-open current bug on rotated session
-    return true;
-  }
-  if (code == 403) {
-    clearPairing();
-    status("Unpaired in Studio. Enter a new code.");
-  } else {
-    studioOnline = false;
-  }
-  return false;
 }
 
 void doPair() {
@@ -746,12 +757,10 @@ void doPair() {
   int code = 0;
   if (Studio::pair(studioBase, pairCode, reply, code)) {
     saveTokens(reply.sessionToken, reply.deviceToken);
-    studioOnline = true;
+    markStudioOnline(true);
     status("Connected to Studio!");
-    if (currentMission >= 1 && currentMission <= 5 && game.discovered == currentMission) {
+    if (pairReturn == View::Bug && currentMission >= 1 && currentMission <= 5) {
       bugOpenedInStudio = false;
-      bugForceOpen = true;
-      clearPendingSync();
       select(View::Bug);
     } else {
       select(View::Cover);
@@ -759,81 +768,35 @@ void doPair() {
     return;
   }
   if (reply.error.length()) status(reply.error);
-  else status(code ? "Invalid/expired code. Get a new one." : "Can't reach Studio. Check Wi-Fi.");
+  else status(code >= 400 && code < 500 ? "Pairing rejected. Get a new code."
+                                         : "Can't reach Studio. Try again.");
 }
 
 void heartbeatStudio() {
-  if (WiFi.status() != WL_CONNECTED || !deviceToken.length()) return;
   if (!ensureSessionToken()) return;
 
   Studio::StateReply st;
   int code = 0;
-  if (Studio::pollState(studioBase, sessionToken, st, code)) {
-    const bool prev = studioOnline;
-    studioOnline = true;
-    if (st.resetRequested) {
-      applyLocalReset(false);
-      return;
-    }
-    if (!prev) dirtyAll = true;
-  } else if (code == 401) {
-    tryReconnectOn401();
-  } else {
-    if (studioOnline) { studioOnline = false; dirtyAll = true; }
+  if (!Studio::pollState(studioBase, sessionToken, st, code)) {
+    handleSessionFailure(code, st.sessionEnded);
+    return;
   }
-}
-
-void completeCurrentMission() {
-  fixedMask |= uint8_t(1u << (currentMission - 1));
-  saved.putUChar("fixed", fixedMask);
-  bugOpenedInStudio = false;
-  bugForceOpen = false;
-  clearPendingSync();
-  status("Fix verified!");
-  select(View::Complete);
-}
-
-bool flushPendingResult() {
-  int repCode = 0;
-  const bool sent = Studio::reportResult(
-    studioBase, sessionToken, currentMission, pendingDraftId, pendingResult, repCode
-  );
-  if (sent || repCode == 409) {
-    lastCheckedDraftId = pendingDraftId;
-    const bool passed = pendingResult.passed;
-    const String fb = pendingResult.feedback;
-    hasPendingResult = false;
-    pendingDraftId = "";
-    reportRetries = 0;
-    if (passed) {
-      completeCurrentMission();
-    } else {
-      String msg = fb.length() > 64 ? fb.substring(0, 61) + "..." : fb;
-      status(msg.length() ? msg : "Not quite yet! Check Studio feedback.");
-    }
-    return true;
+  if (st.sessionEnded) {
+    handleSessionFailure(code, true);
+    return;
   }
-  if (repCode == 401 && tryReconnectOn401()) {
-    status("Reconnected! Retrying result...");
-    return false;
-  }
-  ++reportRetries;
-  if (pendingResult.passed && reportRetries >= 5) {
-    logSerial("[Sync] Report failed 5x after local PASS; unlocking locally.");
-    completeCurrentMission();
-    return true;
-  }
-  status(String("Sending result (HTTP ") + String(repCode) + ")... retrying");
-  return false;
+  markStudioOnline(true);
+  if (st.resetRequested) applyLocalReset(false);
 }
 
 void syncMissionWithStudio() {
   if (WiFi.status() != WL_CONNECTED) {
-    status("Wi-Fi offline. Reconnecting...");
+    status(wifiSsid.length() ? "Wi-Fi offline. Retrying..." : "Set Wi-Fi using USB.");
     return;
   }
   if (!ensureSessionToken()) {
-    status("Not paired. Press A to connect Studio.");
+    if (deviceToken.length()) status("Waiting to reconnect to Studio.");
+    else status("Press A to connect Studio.");
     return;
   }
 
@@ -841,40 +804,26 @@ void syncMissionWithStudio() {
   // 1. Ensure this bug brief is published to Studio
   if (!bugOpenedInStudio) {
     status("Sending mission to Studio...");
-    present();
-    if (Studio::openBug(studioBase, sessionToken, currentMission, code, bugForceOpen)) {
+    if (Studio::openBug(studioBase, sessionToken, currentMission, code)) {
       bugOpenedInStudio = true;
-      bugForceOpen = false;
-      studioOnline = true;
-      status("Open in Studio! Fix & click Beam.");
-      present();
-    } else if (code == 401 && tryReconnectOn401()) {
-      status("Session refreshed. Retrying...");
+      markStudioOnline(true);
+      lastCheckedDraftId = "";
+      status("Mission open in Studio. Waiting...");
     } else {
-      studioOnline = false;
-      status(String("Open failed (HTTP ") + String(code) + "). Retrying...");
-    }
-    return;
-  }
-
-  // 2. If a validated result failed to report on the prior try, retry sending it first!
-  if (hasPendingResult) {
-    flushPendingResult();
-    return;
-  }
-
-  // 3. Poll Studio for incoming code drafts or reset signals
-  Studio::StateReply st;
-  if (!Studio::pollState(studioBase, sessionToken, st, code)) {
-    if (code == 401 && tryReconnectOn401()) {
-      status("Session refreshed. Syncing...");
+      handleSessionFailure(code);
+      if (!rejectedSession(code)) status("Studio unreachable. Retrying...");
       return;
     }
-    studioOnline = false;
-    status(String("Sync retry (HTTP ") + String(code) + ")...");
+  }
+
+  // 2. Poll Studio for incoming code drafts or reset signals
+  Studio::StateReply st;
+  if (!Studio::pollState(studioBase, sessionToken, st, code) || st.sessionEnded) {
+    handleSessionFailure(code, st.sessionEnded);
+    if (!st.sessionEnded && !rejectedSession(code)) status("Studio unreachable. Retrying...");
     return;
   }
-  studioOnline = true;
+  markStudioOnline(true);
 
   if (st.resetRequested) {
     applyLocalReset(false);
@@ -882,27 +831,25 @@ void syncMissionWithStudio() {
   }
 
   if (st.hasDraft && st.draftId != lastCheckedDraftId) {
-    status("Draft received! Testing fix...");
+    lastCheckedDraftId = st.draftId;
+    status("Testing your fix on console...");
     present();
 
-    pendingResult = ValidationOut{};
-    MissionCheck::validate(currentMission, st.draftSource, pendingResult);
-    pendingDraftId = st.draftId;
-    hasPendingResult = true;
-    reportRetries = 0;
+    ValidationOut val;
+    MissionCheck::validate(currentMission, st.draftSource, val);
 
-    logSerial(String("[Sync] M") + String(currentMission)
-              + " draft=" + pendingDraftId
-              + " -> " + (pendingResult.passed ? "PASS" : "FAIL")
-              + " (" + String(pendingResult.passedTests) + "/" + String(pendingResult.totalTests) + ") "
-              + pendingResult.feedback);
+    int repCode = 0;
+    Studio::reportResult(studioBase, sessionToken, currentMission, st.draftId, val, repCode);
 
-    flushPendingResult();
-    return;
-  }
-
-  if (networkStatus.startsWith("Sync retry") || networkStatus.startsWith("Session refreshed")) {
-    status("Open in Studio! Fix & click Beam.");
+    if (val.passed) {
+      fixedMask |= uint8_t(1u << (currentMission - 1));
+      saved.putUChar("fixed", fixedMask);
+      bugOpenedInStudio = false;
+      status("Fix verified!");
+      select(View::Complete);
+    } else {
+      status("Not quite yet! Check Studio feedback.");
+    }
   }
 }
 
@@ -929,17 +876,65 @@ float direction(int value, int center) {
   return sign * min(1.f, float(outside) / max(250, range - 105));
 }
 
+void attemptWiFi(uint32_t now) {
+  nextWifiAttempt = now + wifiRetryMs;
+  if (!wifiSsid.length()) return;
+  // Arduino's disconnect() skips attempts that have not associated yet.
+  // Cancel those at the driver before writing the station configuration.
+  esp_wifi_disconnect();
+  delay(100);
+  WiFi.begin(wifiSsid.c_str(), wifiPassword.c_str());
+}
+
+void serviceWiFi(uint32_t now, bool connected) {
+  static int previous = -1;
+  if (connected != previous) {
+    previous = connected;
+    dirtyAll = true;
+    if (connected) {
+      wifiDisconnectReason.store(0);
+      nextHeartbeat = now + 500;
+      nextSync = now + 500;
+      status("Wi-Fi connected.");
+    } else {
+      markStudioOnline(false);
+      if (wifiSsid.length()) status("Wi-Fi offline. Retrying...");
+    }
+  }
+  if (!connected && wifiSsid.length() && int32_t(now - nextWifiAttempt) >= 0) {
+    logSerial("Wi-Fi retry | disconnect reason=" + String(wifiDisconnectReason.load()));
+    attemptWiFi(now);
+  }
+}
+
 void provision(const String& line) {
   if (line.startsWith("WIFI ")) {
     int sep = line.indexOf('|', 5);
     if (sep < 6) { status("Use: WIFI name|password"); return; }
     const String ssid = line.substring(5, sep);
     const String pass = line.substring(sep + 1);
-    saved.putString("ssid", ssid);
-    saved.putString("password", pass);
-    WiFi.disconnect();
-    WiFi.begin(ssid.c_str(), pass.c_str());
+    if (ssid.length() > 32 || pass.length() > 64) {
+      status("Wi-Fi name or password is too long.");
+      return;
+    }
+    wifiSsid = ssid;
+    wifiPassword = pass;
+    saved.putString("ssid", wifiSsid);
+    saved.putString("password", wifiPassword);
+    markStudioOnline(false);
+    attemptWiFi(millis());
     status("Connecting to Wi-Fi...");
+  } else if (line == "RECONNECT") {
+    if (!wifiSsid.length()) {
+      status("Set Wi-Fi with WIFI name|password.");
+    } else if (WiFi.status() != WL_CONNECTED) {
+      attemptWiFi(millis());
+      status("Retrying Wi-Fi...");
+    } else {
+      nextHeartbeat = millis();
+      nextSync = millis();
+      status("Wi-Fi connected. Checking Studio.");
+    }
   } else if (line.startsWith("STUDIO ") || line.startsWith("BRIDGE ")) {
     String val = line.substring(7);
     val.trim();
@@ -976,16 +971,19 @@ void provision(const String& line) {
   } else if (line == "STATUS") {
     String r = String("WiFi=") + (WiFi.status() == WL_CONNECTED ? WiFi.localIP().toString() : "offline")
                + " Studio=" + studioBase
-               + " Paired=" + (deviceToken.length() ? "yes" : "no")
-               + " Mission=" + String(currentMission)
-               + " BugOpen=" + (bugOpenedInStudio ? "yes" : "no")
-               + " PendingRep=" + (hasPendingResult ? "yes" : "no")
+               + " WiFiReason=" + String(wifiDisconnectReason.load())
+               + " StudioLink=" + (WiFi.status() == WL_CONNECTED && studioOnline ? "live" : "offline")
+               + " SavedLink=" + (deviceToken.length() ? "yes" : "no")
                + " Fixed=" + String(completedCount()) + "/5"
                + " Best=" + String(bestScore);
     logSerial(r);
-    status(WiFi.status() == WL_CONNECTED ? "Status printed to Serial." : "Wi-Fi offline.");
+  } else if (line == "INPUTS") {
+    portENTER_CRITICAL(&buttonLock);
+    const uint32_t pressesA = a.count, pressesB = b.count, pressesSW = stick.count;
+    portEXIT_CRITICAL(&buttonLock);
+    logSerial("Presses A=" + String(pressesA) + " B=" + String(pressesB) + " SW=" + String(pressesSW));
   } else {
-    logSerial("Commands: WIFI ssid|pass, STUDIO url, PAIR 123456, AXIS, CENTER, RESET, FORGET, STATUS");
+    logSerial("Commands: WIFI, RECONNECT, STUDIO, PAIR, AXIS, CENTER, RESET, FORGET, STATUS, INPUTS");
   }
 }
 
@@ -1009,8 +1007,7 @@ void receive(Port& port, String& buffer) {
 void startFlight(int mission) {
   currentMission = mission;
   bugOpenedInStudio = false;
-  bugForceOpen = false;
-  clearPendingSync();
+  lastCheckedDraftId = "";
   newBestAchieved = false;
   game.start(mission, fixedMask, (fixedMask & 8) ? repairedWave : nullptr);
   select(View::Flight);
@@ -1035,6 +1032,7 @@ void setup() {
   saved.begin("ilmuplay", false);
 
   for (int pin : {1, 2, 6}) pinMode(pin, INPUT_PULLUP);
+  buttonTaskRunning = xTaskCreate(buttonTask, "buttons", 2048, nullptr, 2, nullptr) == pdPASS;
   analogReadResolution(12);
   analogSetPinAttenuation(4, ADC_11db);
   analogSetPinAttenuation(5, ADC_11db);
@@ -1057,13 +1055,16 @@ void setup() {
     saved.getBytes("wave", repairedWave, sizeof(repairedWave));
   }
 
+  WiFi.onEvent([](arduino_event_id_t, arduino_event_info_t info) {
+    const unsigned int reason = info.wifi_sta_disconnected.reason;
+    if (reason != WIFI_REASON_ASSOC_LEAVE) wifiDisconnectReason.store(reason);
+  }, ARDUINO_EVENT_WIFI_STA_DISCONNECTED);
   WiFi.mode(WIFI_STA);
-  WiFi.setAutoReconnect(true);
-  String ssid = saved.getString("ssid", "");
-  String password = saved.getString("password", "");
-  if (ssid.length()) {
-    WiFi.begin(ssid.c_str(), password.c_str());
-  }
+  // Use one retry timer, including networks that were absent during boot.
+  WiFi.setAutoReconnect(false);
+  wifiSsid = saved.getString("ssid", "");
+  wifiPassword = saved.getString("password", "");
+  attemptWiFi(millis());
 
   logSerial("ILMUplay Handheld booted -> " + studioBase);
   present();
@@ -1077,10 +1078,11 @@ void loop() {
 #endif
 
   uint32_t now = millis();
-  a.sample(now);
-  b.sample(now);
-  stick.sample(now);
+  portENTER_CRITICAL(&buttonLock);
+  if (!buttonTaskRunning) sampleButtons(now);
   const bool pa = a.take(), pb = b.take(), ps = stick.take();
+  const bool heldA = a.held, heldB = b.held;
+  portEXIT_CRITICAL(&buttonLock);
 
   const float rawX = direction(analogRead(4), centreX);
   const float rawY = direction(analogRead(5), centreY);
@@ -1088,13 +1090,8 @@ void loop() {
   const float sy = (swapAxes ? rawX : rawY) * signY;
 
   static int lastHud = -1;
-  static int lastWifiState = -1;
-  const int wifiNow = (WiFi.status() == WL_CONNECTED) ? 1 : 0;
-  if (wifiNow != lastWifiState) {
-    lastWifiState = wifiNow;
-    if (page == View::Cover || page == View::Pair || page == View::Guide) dirtyAll = true;
-    if (wifiNow) nextHeartbeat = now + 500;
-  }
+  const bool wifiNow = WiFi.status() == WL_CONNECTED;
+  serviceWiFi(now, wifiNow);
 
   if (page == View::Cover) {
     if (pa) {
@@ -1103,9 +1100,6 @@ void loop() {
       select(View::Pair);
     } else if (ps) {
       select(View::Guide);
-    } else if (wifiNow && deviceToken.length() && int32_t(now - nextHeartbeat) >= 0) {
-      nextHeartbeat = now + 4000;
-      heartbeatStudio();
     }
   } else if (page == View::Guide) {
     if (pa) {
@@ -1124,7 +1118,7 @@ void loop() {
     }
   } else if (page == View::Pair) {
     if (pb) {
-      select(View::Cover);
+      select(pairReturn);
     } else if (pa) {
       doPair();
     } else if (ps) {
@@ -1152,7 +1146,7 @@ void loop() {
       uint32_t time = micros();
       int steps = 0;
       while (int32_t(time - nextTick) >= 0 && steps++ < 5) {
-        game.tick(sx, sy, a.held, b.held);
+        game.tick(sx, sy, heldA, heldB);
         nextTick += 16667;  // Fixed 60 Hz simulation step (matches phone engine)
       }
       if (int32_t(time - nextTick) > 100000) nextTick = time;
@@ -1163,8 +1157,6 @@ void loop() {
       if (game.discovered) {
         currentMission = game.discovered;
         bugOpenedInStudio = false;
-        bugForceOpen = true;
-        clearPendingSync();
         networkStatus = deviceToken.length() ? "Sending mission to Studio..." : "Not paired yet - press A to pair.";
         nextSync = now;
         select(View::Bug);
@@ -1175,13 +1167,14 @@ void loop() {
   } else if (page == View::Bug) {
     if (pb) {
       select(View::Cover);
-    } else if (pa && !deviceToken.length()) {
+    } else if (pa) {
       select(View::Pair);
     } else {
       if (ps) nextSync = now;
-      if (deviceToken.length() && int32_t(now - nextSync) >= 0) {
+      if (wifiNow && (deviceToken.length() || sessionToken.length()) &&
+          int32_t(now - nextSync) >= 0) {
         syncMissionWithStudio();
-        nextSync = millis() + 850;
+        nextSync = millis() + (studioOnline ? 650 : 4000);
       }
     }
   } else if (page == View::Complete) {
@@ -1210,6 +1203,13 @@ void loop() {
   if (dirtyAll || (page == View::Flight && now - lastDraw >= 33)) {
     lastDraw = now;
     present();
+  }
+  if (!pa && !pb && !ps && wifiNow &&
+      (page == View::Cover || page == View::Pair || page == View::Guide) &&
+      (deviceToken.length() || sessionToken.length()) &&
+      int32_t(now - nextHeartbeat) >= 0) {
+    heartbeatStudio();
+    nextHeartbeat = millis() + 4000;
   }
   delay(1);
 }
