@@ -1,16 +1,16 @@
 "use client";
 
-import { motion, useScroll, useTransform } from "framer-motion";
+import { motion, useScroll, useSpring, useTransform } from "framer-motion";
 import { ReactNode, useRef } from "react";
 
 // ---------------------------------------------------------------------------
 // Shared motion primitives for the landing page. All respect reduced-motion
-// via Framer Motion's global config plus the variant below.
+// via explicit reducedMotion props plus Framer Motion's global config.
 // ---------------------------------------------------------------------------
 
 export const easeOutExpo = [0.16, 1, 0.3, 1] as const;
 
-/** Fade-and-rise entrance used across sections. */
+/** Fade-and-rise entrance used across section headings. */
 export function RiseIn({
   children,
   delay = 0,
@@ -23,75 +23,87 @@ export function RiseIn({
   return (
     <motion.div
       className={className}
-      initial={{ opacity: 0, y: 32 }}
+      initial={{ opacity: 0, y: 26 }}
       whileInView={{ opacity: 1, y: 0 }}
-      viewport={{ once: true, margin: "-80px" }}
-      transition={{ duration: 0.7, delay, ease: easeOutExpo }}
+      viewport={{ once: true, amount: 0.2 }}
+      transition={{ duration: 0.65, delay, ease: easeOutExpo }}
     >
       {children}
     </motion.div>
   );
 }
 
-/** Tilt-on-hover 3D card wrapper (CSS 3D — cheap and smooth). */
-export function TiltCard({
-  children,
-  className = "",
-  intensity = 8,
+/** Razor-thin spring-smoothed reading progress bar across the top edge. */
+export function ScrollProgressBar({
+  reducedMotion,
 }: {
-  children: ReactNode;
-  className?: string;
-  intensity?: number;
+  reducedMotion: boolean;
 }) {
-  const ref = useRef<HTMLDivElement>(null);
+  const { scrollYProgress } = useScroll();
+  const scaleX = useSpring(scrollYProgress, {
+    stiffness: 150,
+    damping: 26,
+    restDelta: 0.001,
+  });
 
-  const handleMove = (e: React.PointerEvent<HTMLDivElement>) => {
-    const el = ref.current;
-    if (!el) return;
-    const rect = el.getBoundingClientRect();
-    const x = (e.clientX - rect.left) / rect.width - 0.5;
-    const y = (e.clientY - rect.top) / rect.height - 0.5;
-    el.style.transform = `perspective(800px) rotateX(${-y * intensity}deg) rotateY(${x * intensity}deg) translateZ(0)`;
-  };
-
-  const handleLeave = () => {
-    const el = ref.current;
-    if (!el) return;
-    el.style.transform = "perspective(800px) rotateX(0) rotateY(0)";
-  };
+  if (reducedMotion) return null;
 
   return (
-    <div
-      ref={ref}
-      onPointerMove={handleMove}
-      onPointerLeave={handleLeave}
-      className={`transition-transform duration-300 will-change-transform ${className}`}
-    >
-      {children}
-    </div>
+    <motion.div
+      aria-hidden="true"
+      style={{ scaleX }}
+      className="pointer-events-none fixed inset-x-0 top-0 z-[60] h-[2.5px] origin-left bg-gradient-to-r from-[#FFC93C] via-[#F4711C] to-[#2BBFA3] shadow-[0_0_12px_rgba(255,201,60,0.45)]"
+    />
   );
 }
 
-/** Subtle parallax on scroll for decorative elements. */
-export function Parallax({
+/**
+ * Spring-damped scroll-linked reveal stage.
+ * Smoothly glides upward and scales into crisp focus as the user scrolls
+ * the element into the viewport, then locks cleanly at rest (y=0, scale=1)
+ * so interactive elements inside never jitter while used.
+ */
+export function ScrollStage({
   children,
-  offset = 60,
   className,
+  offsetY = 48,
+  fromScale = 0.95,
+  fromOpacity = 0.25,
+  reducedMotion = false,
 }: {
   children: ReactNode;
-  offset?: number;
   className?: string;
+  offsetY?: number;
+  fromScale?: number;
+  fromOpacity?: number;
+  reducedMotion?: boolean;
 }) {
   const ref = useRef<HTMLDivElement>(null);
   const { scrollYProgress } = useScroll({
     target: ref,
-    offset: ["start end", "end start"],
+    offset: ["start 94%", "start 46%"],
   });
-  const y = useTransform(scrollYProgress, [0, 1], [offset, -offset]);
+  const smooth = useSpring(scrollYProgress, {
+    stiffness: 115,
+    damping: 24,
+    mass: 0.35,
+  });
+  const y = useTransform(smooth, [0, 1], [offsetY, 0]);
+  const scale = useTransform(smooth, [0, 1], [fromScale, 1]);
+  const opacity = useTransform(smooth, [0, 1], [fromOpacity, 1]);
+
+  if (reducedMotion) {
+    return <div className={className}>{children}</div>;
+  }
 
   return (
-    <motion.div ref={ref} style={{ y }} className={className}>
-      {children}
-    </motion.div>
+    <div ref={ref} className={className}>
+      <motion.div
+        style={{ y, scale, opacity }}
+        className="will-change-transform"
+      >
+        {children}
+      </motion.div>
+    </div>
   );
 }

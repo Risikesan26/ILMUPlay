@@ -1,8 +1,15 @@
 "use client";
 
 import Link from "next/link";
-import { useState, useCallback, useEffect } from "react";
-import { AnimatePresence, motion, useReducedMotion as useFramerReducedMotion } from "framer-motion";
+import { useState, useCallback, useEffect, useRef } from "react";
+import {
+  AnimatePresence,
+  motion,
+  useReducedMotion as useFramerReducedMotion,
+  useScroll,
+  useSpring,
+  useTransform,
+} from "framer-motion";
 import {
   Play,
   ArrowRight,
@@ -19,7 +26,12 @@ import { Logo, WauHeroArt, GameArt } from "@/components/artwork";
 import { MentorAvatar } from "@/components/mentor-avatar";
 import { games, missions, conceptLabels } from "@/lib/game-data";
 import { useReducedMotion, useIsMobile } from "./hooks";
-import { easeOutExpo, RiseIn } from "./motion-primitives";
+import {
+  easeOutExpo,
+  RiseIn,
+  ScrollProgressBar,
+  ScrollStage,
+} from "./motion-primitives";
 import HeroWorldArt from "./hero-world-art";
 import BrokenGameScene, { type DemoPhase } from "./broken-game-scene";
 
@@ -35,6 +47,7 @@ export default function LandingPage() {
 
   return (
     <div className="relative min-h-screen overflow-x-clip bg-[#15193D] text-white">
+      <ScrollProgressBar reducedMotion={reducedMotion} />
       <LandingNav />
       <main>
         <HeroWorld reducedMotion={reducedMotion} isMobile={isMobile} />
@@ -63,13 +76,11 @@ function LandingNav() {
         aria-label="Landing navigation"
         className="mx-auto flex max-w-6xl items-center justify-between rounded-2xl border border-white/15 bg-[#161B42]/75 px-4 py-2.5 shadow-[0_12px_36px_rgba(10,12,32,0.45)] backdrop-blur-md sm:px-5"
       >
-        <Link href="/" aria-label="ILMUplay Studio" className="flex items-center gap-2.5">
-          <Logo size={38} />
-          <span className="font-display text-xl font-black tracking-tight text-white">
+        <Link href="#top" aria-label="ILMUplay Studio" className="flex items-center gap-2.5">
+          <Logo size={36} />
+          <span className="font-display text-lg font-black tracking-tight text-white sm:text-xl">
             ILMU<span className="text-[#FFC93C]">play</span>{" "}
-            <span className="rounded-md bg-white/12 px-2 py-0.5 text-xs font-extrabold uppercase tracking-wider text-turquoise">
-              Studio
-            </span>
+            <span className="text-turquoise">Studio</span>
           </span>
         </Link>
 
@@ -84,7 +95,7 @@ function LandingNav() {
             href="#adventure"
             className="rounded-full px-3.5 py-2 text-sm font-bold text-white/80 transition-colors hover:bg-white/10 hover:text-white"
           >
-            Games
+            Worlds
           </a>
           <Link
             href="/home"
@@ -111,13 +122,34 @@ function HeroWorld({
   reducedMotion: boolean;
   isMobile?: boolean;
 }) {
+  const heroRef = useRef<HTMLElement>(null);
+  const { scrollYProgress } = useScroll({
+    target: heroRef,
+    offset: ["start start", "end start"],
+  });
+  const smoothScroll = useSpring(scrollYProgress, {
+    stiffness: 120,
+    damping: 26,
+    mass: 0.3,
+  });
+  const artY = useTransform(smoothScroll, [0, 1], [0, 90]);
+  const contentY = useTransform(smoothScroll, [0, 1], [0, -56]);
+  const contentScale = useTransform(smoothScroll, [0, 1], [1, 0.96]);
+  const contentOpacity = useTransform(smoothScroll, [0, 0.85], [1, 0.12]);
+
   return (
     <section
+      ref={heroRef}
       id="top"
       className="relative flex min-h-[100svh] items-center justify-center overflow-hidden pt-20 pb-16"
       aria-label="ILMUplay game world"
     >
-      <HeroWorldArt reducedMotion={reducedMotion} isMobile={isMobile} />
+      <motion.div
+        style={reducedMotion ? undefined : { y: artY }}
+        className="absolute inset-0 will-change-transform"
+      >
+        <HeroWorldArt reducedMotion={reducedMotion} isMobile={isMobile} />
+      </motion.div>
 
       {/* Center readability vignette */}
       <div
@@ -126,21 +158,18 @@ function HeroWorld({
       />
 
       {/* Hero Content */}
-      <div className="relative z-10 mx-auto max-w-4xl px-4 text-center sm:px-6">
-        <motion.div
-          initial={{ opacity: 0, y: 20 }}
-          animate={{ opacity: 1, y: 0 }}
-          transition={{ duration: 0.6, delay: 0.05, ease: easeOutExpo }}
-          className="mb-5 inline-flex items-center gap-2 rounded-full border border-[#FFC93C]/35 bg-[#1B2440]/80 px-4 py-1.5 text-xs font-extrabold uppercase tracking-wider text-[#FFC93C] shadow-lg backdrop-blur"
-        >
-          <Sparkles size={14} aria-hidden="true" />
-          Debugging Platform · Ages 9–15
-        </motion.div>
-
+      <motion.div
+        style={
+          reducedMotion
+            ? undefined
+            : { y: contentY, scale: contentScale, opacity: contentOpacity }
+        }
+        className="relative z-10 mx-auto max-w-4xl px-4 text-center will-change-transform sm:px-6"
+      >
         <motion.h1
-          initial={{ opacity: 0, y: 36 }}
+          initial={{ opacity: 0, y: 32 }}
           animate={{ opacity: 1, y: 0 }}
-          transition={{ duration: 0.85, delay: 0.15, ease: easeOutExpo }}
+          transition={{ duration: 0.8, delay: 0.1, ease: easeOutExpo }}
           className="font-display text-[2.75rem] font-black leading-[1.04] tracking-tight text-white drop-shadow-[0_6px_28px_rgba(0,0,0,0.55)] sm:text-6xl lg:text-7xl"
         >
           DEBUG GAMES.
@@ -151,9 +180,9 @@ function HeroWorld({
         </motion.h1>
 
         <motion.p
-          initial={{ opacity: 0, y: 20 }}
+          initial={{ opacity: 0, y: 18 }}
           animate={{ opacity: 1, y: 0 }}
-          transition={{ duration: 0.75, delay: 0.35, ease: easeOutExpo }}
+          transition={{ duration: 0.7, delay: 0.28, ease: easeOutExpo }}
           className="mx-auto mt-5 max-w-md text-base font-semibold text-white/85 sm:text-lg"
         >
           Patch live game bugs in{" "}
@@ -165,7 +194,7 @@ function HeroWorld({
         <motion.div
           initial={{ opacity: 0, scale: 0.94 }}
           animate={{ opacity: 1, scale: 1 }}
-          transition={{ duration: 0.65, delay: 0.55, ease: easeOutExpo }}
+          transition={{ duration: 0.65, delay: 0.45, ease: easeOutExpo }}
           className="mt-8 flex flex-col items-center justify-center gap-3 sm:flex-row"
         >
           <Link
@@ -190,24 +219,6 @@ function HeroWorld({
             <ChevronDown size={16} aria-hidden="true" />
           </a>
         </motion.div>
-      </div>
-
-      {/* Scroll cue */}
-      <motion.div
-        initial={{ opacity: 0 }}
-        animate={{ opacity: 1 }}
-        transition={{ delay: 1.4, duration: 0.8 }}
-        className="absolute bottom-5 left-1/2 z-10 -translate-x-1/2"
-        aria-hidden="true"
-      >
-        <motion.div
-          animate={reducedMotion ? undefined : { y: [0, 7, 0] }}
-          transition={{ repeat: Infinity, duration: 1.8 }}
-          className="flex flex-col items-center gap-1 text-[10px] font-bold uppercase tracking-[0.28em] text-white/45"
-        >
-          <span>Scroll</span>
-          <ChevronDown size={14} />
-        </motion.div>
       </motion.div>
     </section>
   );
@@ -220,17 +231,12 @@ function HeroWorld({
 function BrokenGame({ reducedMotion }: { reducedMotion: boolean }) {
   const [phase, setPhase] = useState<DemoPhase>("ready");
   const [score, setScore] = useState(0);
-  const [bestScore, setBestScore] = useState(0);
   const [collecting, setCollecting] = useState(false);
   const [demoMode, setDemoMode] = useState<"blocks" | "js">("blocks");
 
   const handleCollected = useCallback(() => {
     if (phase === "fixed" || phase === "scored") {
-      setScore((prev) => {
-        const next = prev + 1;
-        setBestScore((best) => Math.max(best, next));
-        return next;
-      });
+      setScore((prev) => prev + 1);
       if (phase === "fixed") setPhase("scored");
       return;
     }
@@ -259,7 +265,7 @@ function BrokenGame({ reducedMotion }: { reducedMotion: boolean }) {
     <section
       id="broken-game"
       aria-label="The broken game demo"
-      className="relative overflow-hidden py-16 sm:py-20"
+      className="relative scroll-mt-20 overflow-hidden py-16 sm:py-22"
     >
       {/* Background */}
       <div
@@ -277,22 +283,17 @@ function BrokenGame({ reducedMotion }: { reducedMotion: boolean }) {
 
       <div className="relative mx-auto max-w-5xl px-4 sm:px-6">
         <RiseIn className="text-center">
-          <span className="inline-flex items-center gap-2 rounded-full border border-[#F4711C]/30 bg-[#F4711C]/15 px-3.5 py-1 text-xs font-extrabold uppercase tracking-wider text-[#FFB86B]">
-            <Bug size={14} aria-hidden="true" />
-            Live Demo
-          </span>
-          <h2 className="mt-3 font-display text-3xl font-black text-white sm:text-4xl">
-            SPOT IT. FIX IT.
+          <h2 className="font-display text-3xl font-black text-white sm:text-4xl">
+            SPOT IT. <span className="text-[#FFC93C]">FIX IT.</span>
           </h2>
         </RiseIn>
 
         {/* Interactive Stage + Code Editor */}
-        <motion.div
-          initial={{ opacity: 0, scale: 0.97 }}
-          whileInView={{ opacity: 1, scale: 1 }}
-          viewport={{ once: true, margin: "-80px" }}
-          transition={{ duration: 0.7, delay: 0.1, ease: easeOutExpo }}
-          className="mx-auto mt-9 max-w-3xl"
+        <ScrollStage
+          offsetY={56}
+          fromScale={0.94}
+          reducedMotion={reducedMotion}
+          className="mx-auto mt-8 max-w-3xl"
         >
           <div
             className="relative overflow-hidden rounded-[2rem] border-2 border-white/15 bg-[#181B40] shadow-[0_28px_70px_rgba(0,0,0,0.55)]"
@@ -316,7 +317,7 @@ function BrokenGame({ reducedMotion }: { reducedMotion: boolean }) {
                 </div>
                 <div>
                   <p className="text-[10px] font-bold uppercase tracking-widest text-white/55">
-                    Score{bestScore > 1 ? ` · Best ${bestScore}` : ""}
+                    Score
                   </p>
                   <p
                     className={`font-display text-2xl font-black leading-none ${
@@ -346,7 +347,13 @@ function BrokenGame({ reducedMotion }: { reducedMotion: boolean }) {
             </div>
 
             {/* Mini Blocks / JavaScript Editor + Fix Button */}
-            <div className="flex flex-col items-stretch justify-between gap-4 border-t border-white/10 bg-[#121533] p-5 sm:flex-row sm:items-center">
+            <div
+              className={`flex flex-col items-stretch gap-4 border-t border-white/10 bg-[#121533] p-5 sm:flex-row sm:items-center ${
+                phase === "bug-shown" || phase === "scored"
+                  ? "sm:justify-between"
+                  : "sm:justify-center"
+              }`}
+            >
               <motion.div
                 animate={
                   phase === "bug-shown" && !reducedMotion
@@ -462,39 +469,37 @@ function BrokenGame({ reducedMotion }: { reducedMotion: boolean }) {
               </motion.div>
 
               {/* Action Control */}
-              <div className="flex flex-col items-center gap-2 sm:items-end">
-                {phase === "bug-shown" ? (
-                  <motion.button
-                    initial={{ scale: 0.92 }}
-                    animate={{ scale: 1 }}
-                    onClick={handleFix}
-                    className="btn-adventure w-full px-7 py-3.5 text-sm sm:w-auto sm:text-base"
-                    data-testid="fix-the-bug"
-                  >
-                    <Wrench size={18} aria-hidden="true" />
-                    FIX THE BUG →
-                  </motion.button>
-                ) : phase === "scored" ? (
-                  <div className="flex flex-wrap items-center justify-center gap-2">
-                    <span className="inline-flex items-center gap-2 rounded-full border border-[#34D399]/40 bg-[#22A06B]/20 px-5 py-2.5 text-sm font-black text-[#34D399]">
-                      <Sparkles size={16} aria-hidden="true" /> PLAYABLE · SCORE {score}
-                    </span>
-                    <button
-                      onClick={handleReset}
-                      className="cursor-pointer rounded-full px-4 py-2 text-xs font-bold text-white/60 transition-colors hover:bg-white/10 hover:text-white"
+              {(phase === "bug-shown" || phase === "scored") && (
+                <div className="flex flex-col items-center gap-2 sm:items-end">
+                  {phase === "bug-shown" ? (
+                    <motion.button
+                      initial={{ scale: 0.92, opacity: 0 }}
+                      animate={{ scale: 1, opacity: 1 }}
+                      onClick={handleFix}
+                      className="btn-adventure w-full px-7 py-3.5 text-sm sm:w-auto sm:text-base"
+                      data-testid="fix-the-bug"
                     >
-                      Reset
-                    </button>
-                  </div>
-                ) : (
-                  <span className="rounded-2xl border border-white/10 bg-white/5 px-4 py-2.5 text-center text-xs font-bold text-white/55">
-                    {phase === "fixed" ? "Catch the coin →" : "Catch the coin first"}
-                  </span>
-                )}
-              </div>
+                      <Wrench size={18} aria-hidden="true" />
+                      FIX THE BUG →
+                    </motion.button>
+                  ) : (
+                    <div className="flex flex-wrap items-center justify-center gap-2">
+                      <span className="inline-flex items-center gap-2 rounded-full border border-[#34D399]/40 bg-[#22A06B]/20 px-5 py-2.5 text-sm font-black text-[#34D399]">
+                        <Sparkles size={16} aria-hidden="true" /> PLAYABLE · SCORE {score}
+                      </span>
+                      <button
+                        onClick={handleReset}
+                        className="cursor-pointer rounded-full px-4 py-2 text-xs font-bold text-white/60 transition-colors hover:bg-white/10 hover:text-white"
+                      >
+                        Reset
+                      </button>
+                    </div>
+                  )}
+                </div>
+              )}
             </div>
           </div>
-        </motion.div>
+        </ScrollStage>
       </div>
     </section>
   );
@@ -566,8 +571,9 @@ function QuestLoop({ reducedMotion }: { reducedMotion: boolean }) {
 
   return (
     <section
+      id="loop"
       aria-label="How ILMUplay Studio works"
-      className="relative overflow-hidden border-y border-white/[0.06] bg-[#191936] py-16 sm:py-24"
+      className="relative scroll-mt-20 overflow-hidden border-y border-white/[0.06] bg-[#191936] py-16 sm:py-24"
     >
       {/* Subtle ambient glow behind the hardware stage */}
       <div
@@ -578,7 +584,12 @@ function QuestLoop({ reducedMotion }: { reducedMotion: boolean }) {
       <div className="relative mx-auto max-w-5xl px-4 sm:px-6">
         <div className="grid gap-10 lg:grid-cols-12 lg:items-center lg:gap-10">
           {/* Left column — minimalist editorial step rail */}
-          <RiseIn className="lg:col-span-4">
+          <ScrollStage
+            offsetY={34}
+            fromScale={0.98}
+            reducedMotion={reducedMotion}
+            className="lg:col-span-4"
+          >
             <h2 className="font-display text-3xl font-black leading-[1.06] tracking-tight text-white sm:text-4xl">
               CONSOLE TO
               <br />
@@ -635,10 +646,15 @@ function QuestLoop({ reducedMotion }: { reducedMotion: boolean }) {
                 );
               })}
             </div>
-          </RiseIn>
+          </ScrollStage>
 
           {/* Right column — bespoke interactive Hardware ↔ Studio tabletop */}
-          <RiseIn delay={0.08} className="lg:col-span-8">
+          <ScrollStage
+            offsetY={64}
+            fromScale={0.95}
+            reducedMotion={reducedMotion}
+            className="lg:col-span-8"
+          >
             <div
               className="relative overflow-hidden rounded-[2rem] border border-white/12 bg-[#121533] p-5 shadow-[0_24px_60px_rgba(0,0,0,0.45)] sm:p-6"
               style={{
@@ -1155,7 +1171,7 @@ function QuestLoop({ reducedMotion }: { reducedMotion: boolean }) {
                 </div>
               </div>
             </div>
-          </RiseIn>
+          </ScrollStage>
         </div>
       </div>
     </section>
@@ -1234,10 +1250,6 @@ function AdventurePortal({ reducedMotion }: { reducedMotion: boolean }) {
   const [activeId, setActiveId] = useState<string>(games[0]?.id ?? "wau-adventure");
   const [missionIdx, setMissionIdx] = useState(0);
 
-  const activeIndex = Math.max(
-    0,
-    games.findIndex((g) => g.id === activeId),
-  );
   const activeTheme = WORLD_THEMES[activeId] ?? WORLD_THEMES["wau-adventure"];
 
   // Gently cycle through Wau Adventure's 5 real debuggable missions.
@@ -1257,7 +1269,7 @@ function AdventurePortal({ reducedMotion }: { reducedMotion: boolean }) {
     <section
       id="adventure"
       aria-label="Debuggable game worlds"
-      className="relative overflow-hidden py-16 sm:py-24"
+      className="relative scroll-mt-20 overflow-hidden py-16 sm:py-24"
     >
       {/* Base backdrop */}
       <div
@@ -1271,38 +1283,27 @@ function AdventurePortal({ reducedMotion }: { reducedMotion: boolean }) {
       />
 
       <div className="relative mx-auto max-w-5xl px-4 sm:px-6">
-        {/* Asymmetric editorial header */}
-        <RiseIn className="flex flex-col gap-3 sm:flex-row sm:items-end sm:justify-between">
-          <div>
-            <h2 className="font-display text-3xl font-black tracking-tight text-white sm:text-4xl">
-              GAME{" "}
-              <span className="bg-gradient-to-r from-[#FFE58F] via-[#FFB86B] to-[#F4711C] bg-clip-text text-transparent">
-                WORLDS
-              </span>
-            </h2>
-            <p className="mt-1.5 text-sm font-medium text-white/55">
-              Select a cartridge to inspect its world, bugs, and coding skills.
-            </p>
-          </div>
-
-          <div
-            aria-hidden="true"
-            className="hidden items-center gap-3 font-mono text-xs font-bold tracking-[0.22em] text-white/40 sm:flex"
-          >
-            <span className="text-[#FFC93C]">
-              0{activeIndex + 1}
+        <RiseIn>
+          <h2 className="font-display text-3xl font-black tracking-tight text-white sm:text-4xl">
+            GAME{" "}
+            <span className="bg-gradient-to-r from-[#FFE58F] via-[#FFB86B] to-[#F4711C] bg-clip-text text-transparent">
+              WORLDS
             </span>
-            <span className="h-px w-8 bg-white/15" />
-            <span>0{games.length}</span>
-          </div>
+          </h2>
         </RiseIn>
 
         {/* Kinetic Expanding Game Cartridge Shelf */}
-        <div
-          className="mt-8 flex flex-col gap-3 md:h-[420px] md:flex-row md:gap-3.5"
-          role="region"
-          aria-label="Interactive game world cartridge shelf"
+        <ScrollStage
+          offsetY={56}
+          fromScale={0.95}
+          reducedMotion={reducedMotion}
+          className="mt-7"
         >
+          <div
+            className="flex flex-col gap-3 md:h-[420px] md:flex-row md:gap-3.5"
+            role="region"
+            aria-label="Interactive game world cartridge shelf"
+          >
           {games.map((game) => {
             const isActive = game.id === activeId;
             const isPlayable = game.availability === "available";
@@ -1572,7 +1573,8 @@ function AdventurePortal({ reducedMotion }: { reducedMotion: boolean }) {
               </div>
             );
           })}
-        </div>
+          </div>
+        </ScrollStage>
       </div>
     </section>
   );
@@ -1584,15 +1586,13 @@ function AdventurePortal({ reducedMotion }: { reducedMotion: boolean }) {
 
 function LandingFooter() {
   return (
-    <footer className="border-t border-white/10 bg-[#121533] py-8">
-      <div className="mx-auto flex max-w-6xl flex-col items-center justify-between gap-4 px-4 sm:flex-row sm:px-6">
+    <footer className="border-t border-white/10 bg-[#121533] py-7">
+      <div className="mx-auto flex max-w-5xl flex-col items-center justify-between gap-4 px-4 sm:flex-row sm:px-6">
         <div className="flex items-center gap-2.5">
-          <Logo size={28} />
+          <Logo size={26} />
           <span className="font-display text-sm font-black text-white">
-            ILMU<span className="text-[#FFC93C]">play</span> Studio
-          </span>
-          <span className="text-xs font-medium text-white/45">
-            · Interactive Debugging Platform
+            ILMU<span className="text-[#FFC93C]">play</span>{" "}
+            <span className="text-turquoise">Studio</span>
           </span>
         </div>
         <Link

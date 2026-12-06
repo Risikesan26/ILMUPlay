@@ -38,6 +38,12 @@
   --shadow-game: 0 10px 0 rgba(18, 26, 48, 0.22), 0 20px 44px rgba(18, 26, 48, 0.28);
 }
 
+@media (prefers-reduced-motion: no-preference) {
+  html {
+    scroll-behavior: smooth;
+  }
+}
+
 body {
   background-color: var(--color-cream-paper);
   color: var(--color-navy);
