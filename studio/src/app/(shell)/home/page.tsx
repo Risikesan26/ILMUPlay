@@ -1,14 +1,13 @@
 "use client";
 
 import Link from "next/link";
-import { motion } from "framer-motion";
+import { useEffect, useState } from "react";
+import { AnimatePresence, motion } from "framer-motion";
 import {
   ArrowRight,
   Check,
   Code2,
   Coins,
-  Compass,
-  Layers,
   Lock,
   Navigation,
   Play,
@@ -16,456 +15,636 @@ import {
   Repeat,
   Shield,
   Sparkles,
-  Target,
-  Trophy,
   Zap,
 } from "lucide-react";
 import { useProgress } from "@/lib/progress-store";
-import { conceptLabels, difficultyLabels, games, missions } from "@/lib/game-data";
-import { GameArt, StudentAvatar, XpCoin } from "@/components/artwork";
+import { useLearning } from "@/lib/learning-analytics";
+import { conceptLabels, games, missions } from "@/lib/game-data";
+import { MISSION_GUIDES, normalizeMissionKey } from "@/lib/mission-guide";
+import { CONCEPT_CARDS } from "@/components/concept-power-cards";
+import { GameArt, XpCoin } from "@/components/artwork";
+import { MentorAvatar } from "@/components/mentor-avatar";
+import type { ProgrammingConcept } from "@/lib/types";
 
 // ---------------------------------------------------------------------------
-// MISSIONS HUB (/home) — Modern Game Quest Hub showing all key info at a glance:
-//   Top:   Featured Wau Adventure + Active Mission Launch Card (split hero)
-//   Left:  All 5 Missions as rich horizontal quest rows (title, concept,
-//          difficulty, objective, XP, status, and instant Play CTA)
-//   Right: Tight Coder Rank & Power Cards tracker + Upcoming Malaysian Worlds
+// STUDIO DASHBOARD (/home) — Warm Cream Paper Canvas matching all Studio pages
+//   1. Clean module bar (Wau Adventure · progress · Blocks/JS toggle)
+//   2. Elevated white Hero Card with bright WauHeroArt panorama + crisp
+//      midnight-navy Bug Blueprint & live Mentor dock
+//   3. Single unified 5-row Mission Track (never truncated, zero duplication)
+//   4. Bright Malaysian "More Worlds" card pair matching /games
 // ---------------------------------------------------------------------------
 
-const CONCEPT_STYLES = [
-  { color: "#236B93", soft: "bg-[#236B93]/12 text-[#1A5678]", Icon: Navigation },
-  { color: "#6450D2", soft: "bg-[#6450D2]/12 text-[#4E3AB8]", Icon: Coins },
-  { color: "#C85A25", soft: "bg-[#C85A25]/12 text-[#A64618]", Icon: Zap },
-  { color: "#198563", soft: "bg-[#198563]/12 text-[#126B4F]", Icon: Repeat },
-  { color: "#AB488A", soft: "bg-[#AB488A]/12 text-[#8C346E]", Icon: Shield },
-];
+const CONCEPT_STYLES: Record<
+  ProgrammingConcept,
+  {
+    color: string;
+    soft: string;
+    Icon: typeof Navigation;
+    trigger: string;
+    fnSig: string;
+  }
+> = {
+  operators: {
+    color: "#236B93",
+    soft: "bg-[#236B93]/12 text-[#1A5678]",
+    Icon: Navigation,
+    trigger: "when UP button pressed",
+    fnSig: "function applyVerticalMove(up, down, speed)",
+  },
+  variables: {
+    color: "#6450D2",
+    soft: "bg-[#6450D2]/12 text-[#4E3AB8]",
+    Icon: Coins,
+    trigger: "when coin collected",
+    fnSig: "function onCoinCollected(score)",
+  },
+  conditions: {
+    color: "#C85A25",
+    soft: "bg-[#C85A25]/12 text-[#A64618]",
+    Icon: Zap,
+    trigger: "when checking obstacle hit",
+    fnSig: "function shouldLoseLife(isColliding, shielded)",
+  },
+  loops: {
+    color: "#198563",
+    soft: "bg-[#198563]/12 text-[#126B4F]",
+    Icon: Repeat,
+    trigger: "when opening wave starts",
+    fnSig: "function spawnWaveObstacles()",
+  },
+  functions: {
+    color: "#AB488A",
+    soft: "bg-[#AB488A]/12 text-[#8C346E]",
+    Icon: Shield,
+    trigger: "when shield blocks hit",
+    fnSig: "function canBlockDamage(shieldActive)",
+  },
+};
+
+function splitTemplate(template: string): [string, string] {
+  const parts = template.split("{value}");
+  return [parts[0] ?? template, parts[1] ?? ""];
+}
 
 export default function PlayPage() {
-  const { student, progress, levelInfo, unlockedAchievements } = useProgress();
+  const { progress, settings, updateSettings } = useProgress();
+  const learning = useLearning();
 
   const wau = games.find((g) => g.id === "wau-adventure")!;
   const done = wau.missionIds.filter(
     (id) => progress[id]?.status === "completed"
   ).length;
   const allCompleted = done >= missions.length;
-  const missionPercent = Math.round((done / missions.length) * 100);
+  const percent = Math.round((done / missions.length) * 100);
 
   const current =
     missions.find((m) => progress[m.id]?.status === "in-progress") ??
     missions.find((m) => progress[m.id]?.status === "available") ??
     missions.slice(-1)[0];
 
+  const [selectedId, setSelectedId] = useState<string | null>(null);
+  const [mounted, setMounted] = useState(false);
+
+  useEffect(() => {
+    setMounted(true);
+  }, []);
+
+  const inspected = missions.find((m) => m.id === selectedId) ?? current;
+  const inspectedStatus = progress[inspected.id]?.status ?? "locked";
+  const inspectedSolved = inspectedStatus === "completed";
+  const inspectedLocked = inspectedStatus === "locked";
+
+  const guideKey = normalizeMissionKey(inspected.id) ?? "m1";
+  const guide = MISSION_GUIDES[guideKey];
+  const target = guide.targets[0];
+  const style = CONCEPT_STYLES[inspected.programmingConcept];
+  const editorMode = settings.preferredEditor;
+
+  const previewVal = inspectedSolved
+    ? target.validValues[0]
+    : target.buggyValue;
+  const previewDisplay = target.valueLabels?.[previewVal] ?? previewVal;
+  const [blockPrefix, blockSuffix] = splitTemplate(target.blockTemplate);
+  const [jsPrefix, jsSuffix] = splitTemplate(
+    target.jsTemplate.replace(/\s*\(inside .*\)$/, "")
+  );
+
+  const mentorLine = inspectedSolved
+    ? `${guide.conceptLabel} unlocked and verified!`
+    : inspectedLocked
+      ? `Solve Mission 0${inspected.order - 1} first to unlock this bug.`
+      : target.nudgeForValue(target.buggyValue);
+
   const upcoming = games.filter((g) => g.availability !== "available");
 
   return (
-    <div className="mx-auto max-w-6xl space-y-5 pb-8">
-      {/* ===== 1. TOP HERO: ILMUPLAY STUDIO DEBUGGING HUB + ACTIVE MODULE ===== */}
+    <div className="space-y-7 pb-8">
+      {/* ===================================================================
+          1. CLEAN WORKSPACE HEADER BAR (Directly on warm cream canvas)
+         =================================================================== */}
+      <div className="flex flex-wrap items-end justify-between gap-4">
+        <div>
+          <p className="font-mono text-[11px] font-bold uppercase tracking-[0.18em] text-tangerine-deep">
+            Module 01 · Active World
+          </p>
+          <h1 className="mt-0.5 font-display text-2xl font-extrabold tracking-tight text-navy sm:text-3xl">
+            {wau.title}
+          </h1>
+        </div>
+
+        <div className="flex items-center gap-3.5">
+          {/* Module progress pill */}
+          <div className="hidden items-center gap-2.5 rounded-full border border-navy/10 bg-white px-3.5 py-2 shadow-2xs sm:flex">
+            <div className="h-2 w-24 overflow-hidden rounded-full bg-navy/10">
+              <div
+                className="h-full rounded-full bg-gradient-to-r from-turquoise to-tangerine transition-all duration-500"
+                style={{ width: `${Math.max(percent, 6)}%` }}
+              />
+            </div>
+            <span className="font-mono text-xs font-bold text-navy/70">
+              {done}/{missions.length}
+            </span>
+          </div>
+
+          {/* Blocks / JS Editor Switcher */}
+          <div
+            role="group"
+            aria-label="Preferred editor mode"
+            className="inline-flex items-center rounded-xl border border-navy/10 bg-white p-1 shadow-2xs"
+          >
+            <button
+              type="button"
+              onClick={() => updateSettings({ preferredEditor: "blocks" })}
+              aria-pressed={editorMode === "blocks"}
+              className={`inline-flex cursor-pointer items-center gap-1.5 rounded-lg px-3 py-1.5 text-xs font-bold transition-colors ${
+                editorMode === "blocks"
+                  ? "bg-adventure-navy text-white shadow-xs"
+                  : "text-navy/55 hover:text-navy"
+              }`}
+            >
+              <Puzzle size={13} aria-hidden="true" />
+              Blocks
+            </button>
+            <button
+              type="button"
+              onClick={() => updateSettings({ preferredEditor: "text" })}
+              aria-pressed={editorMode === "text"}
+              className={`inline-flex cursor-pointer items-center gap-1.5 rounded-lg px-3 py-1.5 text-xs font-bold transition-colors ${
+                editorMode === "text"
+                  ? "bg-adventure-navy text-white shadow-xs"
+                  : "text-navy/55 hover:text-navy"
+              }`}
+            >
+              <Code2 size={13} aria-hidden="true" />
+              JS
+            </button>
+          </div>
+        </div>
+      </div>
+
+      {/* ===================================================================
+          2. FEATURED MISSION HERO CARD (Unified White Card + Inset Blueprint)
+         =================================================================== */}
       <motion.section
         initial={{ opacity: 0, y: 10 }}
         animate={{ opacity: 1, y: 0 }}
-        transition={{ duration: 0.3 }}
-        aria-label="ILMUplay Studio debugging workspace"
-        className="grid overflow-hidden rounded-[2rem] border-2 border-navy/10 bg-[#161B3E] text-white shadow-[var(--shadow-game)] lg:grid-cols-[1.15fr_1fr]"
+        transition={{ duration: 0.32 }}
+        aria-label="Active debugging mission"
+        className="rounded-[2rem] border border-navy/10 bg-white p-6 shadow-[0_14px_38px_rgba(27,36,64,0.08)] sm:p-8"
       >
-        {/* Left: Platform Identity — ILMUplay Studio */}
-        <div className="relative flex flex-col justify-between gap-4 overflow-hidden bg-gradient-to-br from-[#1B2252] via-[#171C42] to-[#111532] p-6">
-          <div
-            aria-hidden="true"
-            className="pointer-events-none absolute -right-12 -top-12 h-48 w-48 rounded-full bg-[#6D4AFF]/25 blur-3xl"
-          />
-          <div className="relative flex flex-wrap items-center gap-2">
-            <span className="inline-flex items-center gap-1.5 rounded-full border border-turquoise/40 bg-turquoise/15 px-3 py-1 text-[11px] font-black uppercase tracking-wider text-turquoise">
-              <Zap size={12} fill="currentColor" aria-hidden="true" />
-              Interactive Debugging Platform
-            </span>
-            <span className="inline-flex items-center gap-1.5 rounded-full border border-white/15 bg-white/10 px-3 py-1 text-[11px] font-extrabold text-white/90">
-              <Puzzle size={12} className="text-[#7DD3FC]" aria-hidden="true" />
-              Blocks
-              <span className="text-white/35">·</span>
-              <Code2 size={12} className="text-[#FFC93C]" aria-hidden="true" />
-              JS
-            </span>
-          </div>
-
-          <div className="relative">
-            <h1 className="font-display text-3xl font-black tracking-tight text-white sm:text-4xl">
-              ILMUplay <span className="text-[#FFC93C]">Studio</span>
-            </h1>
-            <p className="mt-1.5 max-w-md text-xs font-semibold leading-relaxed text-white/75 sm:text-sm">
-              Pair your console, inspect live game bugs, and fix broken rules
-              step by step with visual Block Coding, JavaScript, and ILMU Mentor.
-            </p>
-          </div>
-
-          <div className="relative flex flex-wrap items-center gap-2 text-[11px] font-extrabold text-white/75">
-            {["Operators", "Variables", "Conditions", "Loops", "Functions"].map((tag) => (
-              <span key={tag} className="rounded-lg border border-white/10 bg-white/8 px-2.5 py-1">
-                {tag}
+        <div className="grid gap-7 lg:grid-cols-12 lg:items-center lg:gap-8">
+          {/* LEFT: Balanced Mission Briefing (no stretched dead whitespace) */}
+          <div className="space-y-5 lg:col-span-6">
+            <div className="flex flex-wrap items-center gap-2">
+              <span className="rounded-full bg-cream-paper px-3 py-1 font-mono text-[11px] font-bold text-navy/70">
+                Mission 0{inspected.order}
               </span>
-            ))}
-          </div>
-        </div>
-
-        {/* Right: Active Debugging Challenge & Launch CTA */}
-        <div className="flex flex-col justify-center gap-4 border-t border-white/10 bg-gradient-to-br from-[#202759] via-[#1B214D] to-[#15193B] p-5 sm:p-6 lg:border-l lg:border-t-0">
-          <div className="flex flex-wrap items-center justify-between gap-2">
-            <span className="inline-flex items-center gap-1.5 rounded-full bg-tangerine/20 px-3 py-1 text-[11px] font-black uppercase tracking-wider text-[#FFB86B]">
-              <Sparkles size={12} aria-hidden="true" />
-              {allCompleted ? "Module 01 Cleared!" : `Active Module · Mission 0${current.order}`}
-            </span>
-            <span className="inline-flex items-center gap-1 rounded-full bg-[#FFC93C]/15 px-2.5 py-1 text-xs font-black text-[#FFE58F]">
-              <XpCoin size={13} /> +{current.xpReward} XP
-            </span>
-          </div>
-
-          <div>
-            <p className="text-[11px] font-extrabold uppercase tracking-wider text-turquoise">
-              {wau.title}
-            </p>
-            <h2 className="mt-0.5 font-display text-xl font-black text-white sm:text-2xl">
-              {allCompleted ? "All 5 Bugs Repaired!" : current.title}
-            </h2>
-            <p className="mt-1 text-xs font-semibold leading-relaxed text-white/75 sm:text-sm">
-              {allCompleted
-                ? "Every rule in Module 1 is working on your console. Replay or explore upcoming debugging worlds!"
-                : current.objective}
-            </p>
-          </div>
-
-          {/* Concept + Difficulty Chips */}
-          {!allCompleted && (
-            <div className="flex flex-wrap items-center gap-2 text-[11px] font-extrabold">
-              <span className="rounded-lg border border-white/15 bg-white/10 px-2.5 py-1 text-[#C4B5FD]">
-                Concept: {conceptLabels[current.programmingConcept]}
+              <span
+                className={`rounded-full px-3 py-1 text-[11px] font-extrabold ${style.soft}`}
+              >
+                {conceptLabels[inspected.programmingConcept]}
               </span>
-              <span className="rounded-lg border border-white/15 bg-white/10 px-2.5 py-1 text-turquoise">
-                {difficultyLabels[current.difficulty]}
+              <span className="inline-flex items-center gap-1 rounded-full bg-sunshine-soft px-2.5 py-1 text-[11px] font-extrabold text-tangerine-deep">
+                <XpCoin size={12} /> +{inspected.xpReward} XP
               </span>
             </div>
-          )}
 
-          {/* Action Buttons */}
-          <div className="flex flex-wrap items-center gap-2.5 pt-0.5">
-            <Link
-              href="/connect"
-              className="btn-adventure flex-1 px-5 py-3 text-sm font-black shadow-lg sm:flex-none"
+            <AnimatePresence mode="wait">
+              <motion.div
+                key={inspected.id}
+                initial={{ opacity: 0, y: 6 }}
+                animate={{ opacity: 1, y: 0 }}
+                exit={{ opacity: 0, y: -6 }}
+                transition={{ duration: 0.2 }}
+              >
+                <h2 className="font-display text-3xl font-extrabold leading-[1.12] tracking-tight text-navy sm:text-[2.15rem]">
+                  {inspected.title}
+                </h2>
+                <p className="mt-2.5 max-w-md text-sm leading-relaxed text-navy/65">
+                  {guide.bugSummary}
+                </p>
+              </motion.div>
+            </AnimatePresence>
+
+            <div className="flex flex-wrap items-center gap-3 pt-1">
+              <Link
+                href="/connect"
+                className="btn-adventure group px-6 py-3.5 text-sm font-black"
+              >
+                <Play size={15} fill="currentColor" aria-hidden="true" />
+                Play on Go
+                <ArrowRight
+                  size={15}
+                  className="transition-transform group-hover:translate-x-0.5"
+                  aria-hidden="true"
+                />
+              </Link>
+              <Link
+                href="/games/wau-adventure"
+                className="inline-flex items-center gap-1.5 rounded-2xl border-2 border-navy/10 bg-cream-paper/60 px-4 py-3 text-xs font-extrabold text-navy/75 transition-colors hover:border-navy/25 hover:bg-cream-paper hover:text-navy"
+              >
+                Mission Map
+              </Link>
+            </div>
+          </div>
+
+          {/* RIGHT: Inset Adventure-Navy Bug Blueprint Console + Mentor Dock */}
+          <div className="lg:col-span-6">
+            <div
+              className="overflow-hidden rounded-[1.5rem] border border-adventure-navy/15 bg-adventure-navy text-white shadow-[0_14px_32px_rgba(27,36,64,0.16)]"
+              style={{
+                backgroundImage:
+                  "radial-gradient(rgba(255,255,255,0.05) 1px, transparent 1px)",
+                backgroundSize: "18px 18px",
+              }}
             >
-              <Play size={16} fill="currentColor" aria-hidden="true" />
-              {allCompleted ? "Play or Redo on Go" : "Play on Go"}
-            </Link>
-            <Link
-              href="/games"
-              className="inline-flex items-center gap-1 rounded-2xl border border-white/20 bg-white/10 px-4 py-3 text-xs font-extrabold text-white transition-colors hover:bg-white/20"
-            >
-              All Games
-              <ArrowRight size={14} aria-hidden="true" />
-            </Link>
+              {/* Crisp Console Header Bar */}
+              <div className="flex items-center justify-between border-b border-white/10 bg-adventure-navy-deep/70 px-4 py-3">
+                <div className="flex items-center gap-2">
+                  <span className="h-2 w-2 rounded-full bg-white/20" aria-hidden="true" />
+                  <span className="font-mono text-[11px] font-semibold text-white/65">
+                    {editorMode === "blocks"
+                      ? `${guideKey}.blocks`
+                      : `${guideKey}.js`}
+                  </span>
+                </div>
+                <span
+                  className={`inline-flex items-center gap-1.5 rounded-full px-2.5 py-0.5 text-[10px] font-black uppercase tracking-wider ${
+                    inspectedSolved
+                      ? "bg-emerald-500/20 text-emerald-300"
+                      : inspectedLocked
+                        ? "bg-white/10 text-white/60"
+                        : "bg-tangerine/20 text-[#FFC93C]"
+                  }`}
+                >
+                  <span
+                    className={`h-1.5 w-1.5 rounded-full ${
+                      inspectedSolved
+                        ? "bg-emerald-400"
+                        : inspectedLocked
+                          ? "bg-white/40"
+                          : "bg-tangerine animate-pulse"
+                    }`}
+                  />
+                  {inspectedSolved
+                    ? "Patched"
+                    : inspectedLocked
+                      ? "Locked"
+                      : "Live Bug"}
+                </span>
+              </div>
+
+              {/* Live Block / JS Blueprint Stage */}
+              <div className="min-h-[122px] p-5">
+                <AnimatePresence mode="wait">
+                  {editorMode === "blocks" ? (
+                    <motion.div
+                      key={`blocks-${inspected.id}`}
+                      initial={{ opacity: 0, y: 4 }}
+                      animate={{ opacity: 1, y: 0 }}
+                      exit={{ opacity: 0, y: -4 }}
+                      transition={{ duration: 0.18 }}
+                      className="space-y-2.5"
+                    >
+                      <div
+                        className="inline-flex items-center gap-1.5 rounded-t-xl rounded-br-xl px-3.5 py-1.5 text-xs font-bold text-white shadow-sm"
+                        style={{ backgroundColor: style.color }}
+                      >
+                        <style.Icon
+                          size={12}
+                          className="text-[#FFE58F]"
+                          aria-hidden="true"
+                        />
+                        {target.parentLabel ?? style.trigger}
+                      </div>
+
+                      <div className="pl-4">
+                        <div
+                          className={`inline-flex flex-wrap items-center gap-2 rounded-xl border px-3.5 py-2 text-xs font-bold text-white ${
+                            inspectedSolved
+                              ? "border-emerald-400/50 bg-emerald-500/15"
+                              : "border-[#FFC93C]/55 bg-adventure-navy-deep/80"
+                          }`}
+                        >
+                          <span>{blockPrefix.trim()}</span>
+                          <span
+                            className={`rounded-md px-2 py-0.5 font-mono text-xs font-extrabold ${
+                              inspectedSolved
+                                ? "bg-emerald-400 text-[#09291E]"
+                                : "bg-[#FFC93C] text-adventure-navy"
+                            }`}
+                          >
+                            {previewDisplay}
+                          </span>
+                          {blockSuffix.trim() && <span>{blockSuffix.trim()}</span>}
+                        </div>
+                      </div>
+                    </motion.div>
+                  ) : (
+                    <motion.div
+                      key={`js-${inspected.id}`}
+                      initial={{ opacity: 0, y: 4 }}
+                      animate={{ opacity: 1, y: 0 }}
+                      exit={{ opacity: 0, y: -4 }}
+                      transition={{ duration: 0.18 }}
+                      className="space-y-1.5 rounded-xl border border-white/[0.08] bg-adventure-navy-deep/90 p-3.5 font-mono text-xs"
+                    >
+                      <div className="flex gap-3 text-white/35">
+                        <span className="select-none text-white/20">01</span>
+                        <span className="truncate">{style.fnSig} {"{"}</span>
+                      </div>
+                      <div className="-mx-1.5 flex gap-3 rounded-lg bg-white/[0.06] px-1.5 py-1 text-white/95">
+                        <span className="select-none text-white/30">02</span>
+                        <span className="flex flex-wrap items-center gap-1 pl-2">
+                          <span>{jsPrefix}</span>
+                          <span
+                            className={`rounded px-1.5 py-0.5 font-bold ${
+                              inspectedSolved
+                                ? "bg-emerald-400/20 text-emerald-300"
+                                : "bg-[#FFC93C]/20 text-[#FFE58F]"
+                            }`}
+                          >
+                            {previewVal}
+                          </span>
+                          <span>{jsSuffix}</span>
+                        </span>
+                      </div>
+                      <div className="flex gap-3 text-white/35">
+                        <span className="select-none text-white/20">03</span>
+                        <span>{"}"}</span>
+                      </div>
+                    </motion.div>
+                  )}
+                </AnimatePresence>
+              </div>
+
+              {/* Clean Mentor Hint Footer */}
+              <div className="flex items-center gap-3 border-t border-white/10 bg-adventure-navy-deep/75 px-4 py-3">
+                <div className="flex h-9 w-9 shrink-0 items-center justify-center overflow-hidden rounded-xl bg-white/10">
+                  {mounted && (
+                    <MentorAvatar
+                      emotion={
+                        inspectedSolved
+                          ? "celebrate"
+                          : inspectedLocked
+                            ? "thinking"
+                            : "encouraging"
+                      }
+                      gesture={
+                        inspectedSolved
+                          ? "cheer"
+                          : inspectedLocked
+                            ? "think"
+                            : "pointing"
+                      }
+                      size={36}
+                    />
+                  )}
+                </div>
+                <p className="min-w-0 flex-1 text-xs font-medium leading-snug text-white/80">
+                  <span className="mr-1.5 font-bold text-turquoise">
+                    ILMU Mentor
+                  </span>
+                  {mentorLine}
+                </p>
+              </div>
+            </div>
           </div>
         </div>
       </motion.section>
 
-      {/* ===== 2. MAIN BENTO GRID: ALL 5 MISSIONS (LEFT) + PROGRESS & WORLDS (RIGHT) ===== */}
-      <div className="grid items-start gap-5 lg:grid-cols-[1.55fr_0.95fr]">
-        {/* === LEFT: ALL 5 MISSIONS ROADMAP LIST (All Required Info Visible) === */}
-        <section
-          aria-label="Wau Adventure missions"
-          className="rounded-[2rem] border-2 border-navy/10 bg-white p-5 shadow-[0_12px_30px_rgba(27,36,64,0.06)] sm:p-6"
-        >
-          <div className="mb-4 flex flex-wrap items-center justify-between gap-3">
-            <div>
-              <h2 className="font-display text-xl font-black text-navy sm:text-2xl">
-                Debugging Missions
-              </h2>
-              <p className="text-xs font-semibold text-navy/55">
-                Module 1 · Wau Adventure — 5 core debugging bugs in Block Coding or JavaScript.
-              </p>
-            </div>
+      {/* ===================================================================
+          3. SINGLE UNIFIED 5-ROW MISSION TRACK (Elevated White Surface)
+         =================================================================== */}
+      <section aria-label="Wau Adventure missions">
+        <div className="mb-3 flex items-center justify-between gap-2">
+          <h2 className="font-display text-lg font-extrabold text-navy">
+            Missions
+          </h2>
+          <Link
+            href="/my-stuff"
+            className="inline-flex items-center gap-1.5 text-xs font-extrabold text-tangerine-deep transition-colors hover:text-tangerine"
+          >
+            <Sparkles size={13} aria-hidden="true" />
+            Power Cards Vault
+            <ArrowRight size={13} aria-hidden="true" />
+          </Link>
+        </div>
 
-            <div className="flex items-center gap-2.5 rounded-full bg-cream-paper px-3.5 py-1.5">
-              <div className="h-2.5 w-20 overflow-hidden rounded-full bg-navy/10">
-                <div
-                  className="h-full rounded-full bg-gradient-to-r from-[#2BBFA3] to-[#2D6BFF] transition-all duration-500"
-                  style={{ width: `${Math.max(missionPercent, 6)}%` }}
-                />
-              </div>
-              <span className="font-display text-xs font-black text-navy">
-                {done}/{missions.length}
-              </span>
-            </div>
-          </div>
+        <div className="overflow-hidden rounded-[1.75rem] border border-navy/10 bg-white shadow-[var(--shadow-soft)] divide-y divide-navy/6">
+          {missions.map((m) => {
+            const status = progress[m.id]?.status ?? "locked";
+            const isSolved = status === "completed";
+            const isCurrent = !allCompleted && current.id === m.id;
+            const isLocked = status === "locked";
+            const isSelected = inspected.id === m.id;
+            const mStyle = CONCEPT_STYLES[m.programmingConcept];
+            const card = CONCEPT_CARDS.find((c) => c.missionId === m.id)!;
+            const ml = learning.mission(m.id);
 
-          <ol className="space-y-3">
-            {missions.map((m, idx) => {
-              const status = progress[m.id]?.status ?? "locked";
-              const isCompleted = status === "completed";
-              const isCurrent = !allCompleted && current.id === m.id;
-              const isLocked = status === "locked";
-              const style = CONCEPT_STYLES[idx] ?? CONCEPT_STYLES[0];
-              const ConceptIcon = style.Icon;
-
-              return (
-                <motion.li
-                  key={m.id}
-                  initial={{ opacity: 0, y: 8 }}
-                  animate={{ opacity: 1, y: 0 }}
-                  transition={{ duration: 0.25, delay: idx * 0.04 }}
-                  aria-current={isCurrent ? "step" : undefined}
-                  className={`relative flex flex-col gap-3 overflow-hidden rounded-2xl border-2 p-4 transition-all sm:flex-row sm:items-center sm:justify-between ${
-                    isCurrent
-                      ? "border-tangerine bg-gradient-to-r from-[#FFF7EE] via-white to-white shadow-[0_8px_22px_rgba(244,113,28,0.16)]"
-                      : isCompleted
-                        ? "border-emerald-200 bg-emerald-50/45"
-                        : "border-navy/10 bg-cream-paper/45"
-                  }`}
-                >
-                  {/* Colored left edge accent bar */}
-                  <span
+            return (
+              <div
+                key={m.id}
+                onClick={() => setSelectedId(m.id)}
+                role="button"
+                tabIndex={0}
+                onKeyDown={(e) => {
+                  if (e.key === "Enter" || e.key === " ") {
+                    e.preventDefault();
+                    setSelectedId(m.id);
+                  }
+                }}
+                aria-current={isSelected ? "true" : undefined}
+                className={`group relative flex cursor-pointer items-center justify-between gap-4 px-5 py-4 transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-tangerine ${
+                  isSelected
+                    ? "bg-[#FFF7EE]"
+                    : "hover:bg-cream-paper/45"
+                }`}
+              >
+                {isSelected && (
+                  <motion.span
+                    layoutId="studio-row-accent"
+                    transition={{ type: "spring", stiffness: 380, damping: 32 }}
                     aria-hidden="true"
-                    style={{
-                      backgroundColor: isCompleted
-                        ? "#10B981"
-                        : isLocked
-                          ? "#CBD5E1"
-                          : style.color,
-                    }}
-                    className="absolute inset-y-0 left-0 w-1.5"
+                    className="absolute inset-y-2 left-0 w-1 rounded-r-full bg-tangerine"
                   />
+                )}
 
-                  <div className="flex items-start gap-3.5 pl-1.5">
-                    {/* Mission Number / Status Icon */}
-                    <div
-                      style={
-                        isCurrent
-                          ? { backgroundColor: style.color }
-                          : undefined
-                      }
-                      className={`mt-0.5 flex h-11 w-11 shrink-0 items-center justify-center rounded-2xl font-display text-sm font-black shadow-xs ${
-                        isCompleted
-                          ? "bg-emerald-500 text-white"
-                          : isCurrent
-                            ? "text-white shadow-md"
-                            : "bg-navy/10 text-navy/45"
-                      }`}
-                    >
-                      {isCompleted ? (
-                        <Check size={20} strokeWidth={3} aria-hidden="true" />
-                      ) : isLocked ? (
-                        <Lock size={16} aria-hidden="true" />
-                      ) : (
-                        <ConceptIcon size={20} aria-hidden="true" />
-                      )}
-                    </div>
+                {/* Left: Status Badge + Full Title + Concept & Card */}
+                <div className="flex min-w-0 items-center gap-4">
+                  <span
+                    style={
+                      isCurrent
+                        ? { backgroundColor: mStyle.color }
+                        : undefined
+                    }
+                    className={`flex h-10 w-10 shrink-0 items-center justify-center rounded-xl font-mono text-xs font-extrabold ${
+                      isSolved
+                        ? "bg-emerald-500 text-white"
+                        : isCurrent
+                          ? "text-white shadow-sm"
+                          : "bg-cream-paper text-navy/45"
+                    }`}
+                  >
+                    {isSolved ? (
+                      <Check size={16} strokeWidth={3} aria-hidden="true" />
+                    ) : isLocked ? (
+                      <Lock size={14} aria-hidden="true" />
+                    ) : (
+                      `0${m.order}`
+                    )}
+                  </span>
 
-                    {/* All Mission Info: Number, Title, Concept, Difficulty, Objective */}
-                    <div className="min-w-0 flex-1">
-                      <div className="flex flex-wrap items-center gap-1.5">
-                        <span className="text-[11px] font-black uppercase tracking-wider text-navy/45">
-                          0{m.order}
-                        </span>
-                        <h3
-                          className={`font-display text-base font-black ${
-                            isLocked ? "text-navy/55" : "text-navy"
-                          }`}
-                        >
-                          {m.title}
-                        </h3>
-                        <span
-                          className={`rounded-full px-2 py-0.5 text-[10px] font-black uppercase tracking-wider ${
-                            isLocked ? "bg-navy/5 text-navy/45" : style.soft
-                          }`}
-                        >
-                          {conceptLabels[m.programmingConcept]}
-                        </span>
-                        <span className="rounded-full bg-navy/5 px-2 py-0.5 text-[10px] font-bold text-navy/50">
-                          {difficultyLabels[m.difficulty]}
-                        </span>
-                      </div>
-
-                      <p
-                        className={`mt-1 text-xs font-semibold leading-snug ${
-                          isLocked ? "text-navy/45" : "text-navy/70"
+                  <div className="min-w-0">
+                    <div className="flex flex-wrap items-center gap-2">
+                      <h3
+                        className={`font-display text-sm font-extrabold sm:text-base ${
+                          isLocked && !isSelected
+                            ? "text-navy/50"
+                            : "text-navy"
                         }`}
                       >
-                        {m.objective}
-                      </p>
-                    </div>
-                  </div>
-
-                  {/* Right Side: XP Reward + Action / Status */}
-                  <div className="flex shrink-0 items-center justify-between gap-2.5 pl-14 sm:flex-col sm:items-end sm:pl-0">
-                    <span className="inline-flex items-center gap-1 rounded-full bg-sunshine-soft px-2.5 py-0.5 text-[11px] font-black text-tangerine-deep">
-                      <XpCoin size={12} /> +{m.xpReward} XP
-                    </span>
-
-                    {isCompleted ? (
-                      <span className="inline-flex items-center gap-1 rounded-xl bg-emerald-100 px-3 py-1.5 text-xs font-black text-emerald-800">
-                        <Check size={13} strokeWidth={3} aria-hidden="true" />
-                        Done
-                      </span>
-                    ) : isCurrent ? (
-                      <Link
-                        href="/connect"
-                        className="inline-flex items-center gap-1.5 rounded-xl bg-tangerine px-3.5 py-2 text-xs font-black text-white shadow-[0_4px_12px_rgba(244,113,28,0.35)] transition-transform hover:scale-[1.03]"
-                      >
-                        <Play size={12} fill="currentColor" aria-hidden="true" />
-                        Play Now
-                      </Link>
-                    ) : (
-                      <span className="inline-flex items-center gap-1 rounded-xl bg-navy/5 px-3 py-1.5 text-[11px] font-bold text-navy/45">
-                        <Lock size={11} aria-hidden="true" />
-                        Locked
-                      </span>
-                    )}
-                  </div>
-                </motion.li>
-              );
-            })}
-          </ol>
-        </section>
-
-        {/* === RIGHT RAIL: TIGHT CODER PROGRESS + UPCOMING WORLDS (ZERO DEAD SPACE) === */}
-        <div className="space-y-5">
-          {/* Compact Coder Progress & Power Card Tracker */}
-          <section
-            aria-label="Your coding progress"
-            className="rounded-[2rem] border-2 border-navy/10 bg-[#181D43] p-5 text-white shadow-[0_14px_32px_rgba(24,29,67,0.18)]"
-          >
-            <div className="flex items-center gap-3.5">
-              <Link
-                href="/settings"
-                title="Edit profile & avatar"
-                className="shrink-0 rounded-full bg-gradient-to-br from-[#FFC93C] via-[#F4711C] to-[#6D4AFF] p-0.5 transition-transform hover:scale-105"
-              >
-                <span className="block rounded-full bg-[#181D43] p-0.5">
-                  <StudentAvatar avatar={student.avatar} size={54} ring={false} />
-                </span>
-              </Link>
-              <div className="min-w-0 flex-1">
-                <p className="text-[10px] font-black uppercase tracking-widest text-turquoise">
-                  {levelInfo.current}
-                </p>
-                <h2 className="truncate font-display text-lg font-black text-white">
-                  {student.name}
-                </h2>
-                <p className="text-[11px] font-semibold text-white/60">
-                  {levelInfo.next
-                    ? `${levelInfo.percent}% to ${levelInfo.next}`
-                    : "Max rank reached!"}
-                </p>
-              </div>
-              <span className="inline-flex items-center gap-1 rounded-xl bg-[#FFC93C]/15 px-2.5 py-1.5 font-display text-sm font-black text-[#FFE58F]">
-                <XpCoin size={14} /> {student.xp}
-              </span>
-            </div>
-
-            {/* Tight XP Bar */}
-            <div className="mt-4 h-2.5 overflow-hidden rounded-full bg-white/10">
-              <div
-                className="h-full rounded-full bg-gradient-to-r from-[#FFC93C] via-[#FFA43B] to-[#F4711C] transition-all duration-500"
-                style={{ width: `${Math.max(levelInfo.percent, 8)}%` }}
-              />
-            </div>
-
-            {/* 3 Crisp Mini Stats Row */}
-            <div className="mt-4 grid grid-cols-3 gap-2">
-              <div className="rounded-xl border border-white/10 bg-white/8 px-2.5 py-2.5 text-center">
-                <Target size={14} className="mx-auto text-[#FFB86B]" aria-hidden="true" />
-                <p className="mt-1 font-display text-base font-black text-white">
-                  {done}/{missions.length}
-                </p>
-                <p className="text-[10px] font-bold text-white/55">Missions</p>
-              </div>
-              <Link
-                href="/my-stuff"
-                className="rounded-xl border border-white/10 bg-white/8 px-2.5 py-2.5 text-center transition-colors hover:bg-white/15"
-              >
-                <Layers size={14} className="mx-auto text-[#C4B5FD]" aria-hidden="true" />
-                <p className="mt-1 font-display text-base font-black text-[#C4B5FD]">
-                  {done}/5
-                </p>
-                <p className="text-[10px] font-bold text-white/55">Cards</p>
-              </Link>
-              <Link
-                href="/my-stuff"
-                className="rounded-xl border border-white/10 bg-white/8 px-2.5 py-2.5 text-center transition-colors hover:bg-white/15"
-              >
-                <Trophy size={14} className="mx-auto text-turquoise" aria-hidden="true" />
-                <p className="mt-1 font-display text-base font-black text-turquoise">
-                  {unlockedAchievements.length}
-                </p>
-                <p className="text-[10px] font-bold text-white/55">Trophies</p>
-              </Link>
-            </div>
-
-            <Link
-              href="/my-stuff"
-              className="mt-3.5 inline-flex w-full items-center justify-center gap-1.5 rounded-xl border border-white/15 bg-white/10 py-2 text-xs font-extrabold text-white transition-colors hover:bg-white/20"
-            >
-              Open My Power Cards &amp; Trophies
-              <ArrowRight size={13} aria-hidden="true" />
-            </Link>
-          </section>
-
-          {/* Upcoming Malaysian Worlds */}
-          <section
-            aria-label="Upcoming worlds"
-            className="rounded-[2rem] border-2 border-navy/10 bg-white p-5 shadow-[0_12px_30px_rgba(27,36,64,0.06)]"
-          >
-            <div className="mb-3 flex items-center justify-between gap-2">
-              <h2 className="flex items-center gap-2 font-display text-base font-black text-navy">
-                <Compass size={16} className="text-primary" aria-hidden="true" />
-                Coming Soon Worlds
-              </h2>
-              <Link
-                href="/games"
-                className="inline-flex items-center gap-1 text-xs font-extrabold text-primary hover:underline"
-              >
-                All <ArrowRight size={12} aria-hidden="true" />
-              </Link>
-            </div>
-
-            <div className="space-y-3">
-              {upcoming.map((world) => (
-                <div
-                  key={world.id}
-                  aria-disabled="true"
-                  className="flex items-center gap-3 overflow-hidden rounded-2xl border border-navy/10 bg-cream-paper/65 p-2.5"
-                >
-                  <div className="relative h-16 w-20 shrink-0 overflow-hidden rounded-xl">
-                    <GameArt
-                      thumbnail={world.thumbnail}
-                      className="h-full w-full object-cover"
-                    />
-                  </div>
-                  <div className="min-w-0 flex-1">
-                    <div className="flex items-center justify-between gap-1.5">
-                      <h3 className="truncate font-display text-sm font-black text-navy">
-                        {world.title}
+                        {m.title}
                       </h3>
-                      <span className="shrink-0 rounded-full bg-tangerine/15 px-2 py-0.5 text-[9px] font-black uppercase tracking-wider text-tangerine-deep">
-                        Soon
-                      </span>
-                    </div>
-                    <p className="mt-0.5 line-clamp-1 text-[11px] font-semibold text-navy/60">
-                      {world.tagline}
-                    </p>
-                    <div className="mt-1.5 flex flex-wrap gap-1">
-                      {world.concepts.map((c) => (
-                        <span
-                          key={c}
-                          className="rounded-full bg-lavender-light px-2 py-0.5 text-[9px] font-extrabold text-primary"
-                        >
-                          {conceptLabels[c] ?? c}
+                      {isCurrent && (
+                        <span className="rounded-full bg-tangerine/15 px-2 py-0.5 text-[10px] font-black text-tangerine-deep">
+                          Up Next
                         </span>
-                      ))}
+                      )}
                     </div>
+                    <p className="mt-0.5 flex items-center gap-1.5 text-xs font-semibold text-navy/50">
+                      <span>{conceptLabels[m.programmingConcept]}</span>
+                      <span className="text-navy/20">·</span>
+                      <span className="text-navy/40">{card.cardTitle}</span>
+                    </p>
                   </div>
                 </div>
-              ))}
-            </div>
-          </section>
+
+                {/* Right: 3-Stage Mastery Dots + XP + Action */}
+                <div className="flex shrink-0 items-center gap-5">
+                  <div
+                    className="hidden items-center gap-1 md:flex"
+                    title="Learn · Fix · Master"
+                  >
+                    <span
+                      className={`h-1.5 w-4 rounded-full ${
+                        ml.understand.conceptCheckPassed || isSolved
+                          ? "bg-electric"
+                          : "bg-navy/10"
+                      }`}
+                    />
+                    <span
+                      className={`h-1.5 w-4 rounded-full ${
+                        ml.apply.fixed || isSolved
+                          ? "bg-turquoise"
+                          : "bg-navy/10"
+                      }`}
+                    />
+                    <span
+                      className={`h-1.5 w-4 rounded-full ${
+                        ml.master.challengePassed
+                          ? "bg-sunshine"
+                          : "bg-navy/10"
+                      }`}
+                    />
+                  </div>
+
+                  <span className="hidden font-mono text-xs font-bold text-navy/45 sm:inline">
+                    +{m.xpReward} XP
+                  </span>
+
+                  {isCurrent ? (
+                    <Link
+                      href="/connect"
+                      onClick={(e) => e.stopPropagation()}
+                      className="inline-flex items-center gap-1.5 rounded-xl bg-tangerine px-3.5 py-2 text-xs font-extrabold text-white shadow-[0_4px_12px_rgba(244,113,28,0.3)] transition-transform hover:scale-[1.03]"
+                    >
+                      Play
+                      <ArrowRight size={12} aria-hidden="true" />
+                    </Link>
+                  ) : isSolved ? (
+                    <span className="rounded-lg bg-emerald-100 px-2.5 py-1 text-xs font-extrabold text-emerald-800">
+                      Solved
+                    </span>
+                  ) : (
+                    <span className="text-xs font-bold text-navy/30">
+                      Locked
+                    </span>
+                  )}
+                </div>
+              </div>
+            );
+          })}
         </div>
-      </div>
+      </section>
+
+      {/* ===================================================================
+          4. VIBRANT MALAYSIAN "MORE WORLDS" PAIR (Matches /games)
+         =================================================================== */}
+      <section aria-label="Upcoming game worlds">
+        <div className="mb-3 flex items-center justify-between gap-2">
+          <h2 className="font-display text-lg font-extrabold text-navy">
+            More Worlds
+          </h2>
+          <Link
+            href="/games"
+            className="inline-flex items-center gap-1 text-xs font-extrabold text-navy/55 transition-colors hover:text-navy"
+          >
+            All Worlds
+            <ArrowRight size={13} aria-hidden="true" />
+          </Link>
+        </div>
+
+        <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
+          {upcoming.map((world) => (
+            <div
+              key={world.id}
+              aria-disabled="true"
+              className="group flex items-center gap-4 overflow-hidden rounded-[1.5rem] border border-navy/10 bg-white p-3 shadow-[var(--shadow-soft)]"
+            >
+              <div className="h-20 w-28 shrink-0 overflow-hidden rounded-2xl">
+                <GameArt
+                  thumbnail={world.thumbnail}
+                  preserveAspectRatio="xMidYMid slice"
+                  className="h-full w-full transition-transform duration-500 group-hover:scale-105"
+                />
+              </div>
+              <div className="min-w-0 flex-1 pr-2">
+                <span className="inline-block rounded-full bg-cream-paper px-2.5 py-0.5 text-[10px] font-extrabold uppercase tracking-wider text-tangerine-deep">
+                  Coming Soon
+                </span>
+                <h3 className="mt-1 truncate font-display text-base font-extrabold text-navy">
+                  {world.title}
+                </h3>
+                <p className="mt-0.5 truncate text-xs font-medium text-navy/55">
+                  {world.tagline}
+                </p>
+              </div>
+            </div>
+          ))}
+        </div>
+      </section>
     </div>
   );
 }

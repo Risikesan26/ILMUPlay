@@ -4,7 +4,7 @@ import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { ReactNode } from "react";
 import { Star, Settings, Link2, Terminal } from "lucide-react";
-import { Logo, StudentAvatar, XpCoin } from "./artwork";
+import { StudentAvatar, XpCoin } from "./artwork";
 import { useProgress } from "@/lib/progress-store";
 import { useGoConnection } from "@/lib/go-connection";
 
@@ -62,9 +62,8 @@ export function AppShell({ children }: { children: ReactNode }) {
     <div className="min-h-screen bg-cream-paper">
       {/* Desktop sidebar — the console's side panel */}
       <aside className="fixed inset-y-0 left-0 z-30 hidden w-60 flex-col bg-adventure-navy px-4 py-6 lg:flex">
-        <Link href="/" className="mb-8 flex items-center gap-3 px-2" aria-label="ILMUplay Studio — back to landing page">
-          <Logo size={38} />
-          <span className="font-display text-base font-black text-white">
+        <Link href="/" className="mb-8 flex items-center px-3" aria-label="ILMUplay Studio — back to landing page">
+          <span className="font-display text-lg font-black tracking-tight text-white">
             ILMUplay <span className="text-[#FFC93C]">Studio</span>
           </span>
         </Link>
@@ -148,14 +147,14 @@ export function AppShell({ children }: { children: ReactNode }) {
               </span>
             </div>
 
-            {/* Go connection — the game only runs on the phone */}
+            {/* Go connection — the game only runs on the phone/handheld */}
             <Link
               href="/connect"
               className="flex items-center gap-2 rounded-full border-2 border-adventure-navy/10 bg-white px-3.5 py-1.5 text-xs font-bold hover:border-tangerine/40"
               title="Open the connection page"
             >
               <GoStatusLight status={goStatus} />
-              <span className="hidden sm:inline text-navy/70">
+              <span className="hidden text-navy/70 sm:inline">
                 {goStatus === "connected" ? "Go connected" : goStatus === "connecting" ? "Go connecting…" : "Go not connected"}
               </span>
             </Link>

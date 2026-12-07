@@ -14,14 +14,13 @@ import {
   Play,
   ArrowRight,
   Coins,
-  Bug,
   Puzzle,
   Zap,
   ChevronDown,
 } from "lucide-react";
-import { Logo, WauHeroArt, GameArt } from "@/components/artwork";
+import { WauHeroArt, GameArt } from "@/components/artwork";
 import { MentorAvatar } from "@/components/mentor-avatar";
-import { games, missions, conceptLabels } from "@/lib/game-data";
+import { games, missions } from "@/lib/game-data";
 import { useReducedMotion, useIsMobile } from "./hooks";
 import {
   easeOutExpo,
@@ -71,8 +70,7 @@ function LandingNav() {
         aria-label="Landing navigation"
         className="mx-auto flex max-w-6xl items-center justify-between rounded-2xl border border-white/15 bg-[#161B42]/75 px-4 py-2.5 shadow-[0_12px_36px_rgba(10,12,32,0.45)] backdrop-blur-md sm:px-5"
       >
-        <Link href="#top" aria-label="ILMUplay Studio" className="flex items-center gap-2.5">
-          <Logo size={36} />
+        <Link href="#top" aria-label="ILMUplay Studio" className="flex items-center">
           <span className="font-display text-lg font-black tracking-tight text-white sm:text-xl">
             ILMU<span className="text-[#FFC93C]">play</span>{" "}
             <span className="text-turquoise">Studio</span>
@@ -178,12 +176,11 @@ function HeroWorld({
           initial={{ opacity: 0, y: 18 }}
           animate={{ opacity: 1, y: 0 }}
           transition={{ duration: 0.7, delay: 0.28, ease: easeOutExpo }}
-          className="mx-auto mt-5 max-w-md text-base font-semibold text-white/85 sm:text-lg"
+          className="mx-auto mt-5 max-w-sm text-base font-semibold text-white/80 sm:text-lg"
         >
-          Patch live game bugs in{" "}
+          Fix live game bugs in{" "}
           <span className="font-extrabold text-[#7DD3FC]">Blocks</span> or{" "}
-          <span className="font-extrabold text-[#FFC93C]">JavaScript</span> with
-          ILMU Mentor.
+          <span className="font-extrabold text-[#FFC93C]">JS</span>.
         </motion.p>
 
         <motion.div
@@ -208,10 +205,10 @@ function HeroWorld({
 
           <a
             href="#adventure"
-            className="inline-flex items-center gap-2 rounded-2xl border-2 border-white/20 bg-white/10 px-6 py-3.5 text-sm font-extrabold text-white backdrop-blur transition-all hover:border-white/40 hover:bg-white/15"
+            className="inline-flex items-center gap-1.5 rounded-2xl border border-white/20 bg-white/8 px-5 py-3.5 text-sm font-bold text-white/90 backdrop-blur transition-all hover:border-white/35 hover:bg-white/15"
           >
-            Explore Worlds
-            <ChevronDown size={16} aria-hidden="true" />
+            Worlds
+            <ChevronDown size={15} aria-hidden="true" />
           </a>
         </motion.div>
       </motion.div>
@@ -227,26 +224,30 @@ type LoopStage = "play" | "inspect" | "patch";
 
 const LOOP_STAGES: {
   id: LoopStage;
+  num: string;
   title: string;
   desc: string;
   barColor: string;
 }[] = [
   {
     id: "play",
-    title: "Play on ILMUplay Go",
-    desc: "Hit a live bug on handheld or phone.",
+    num: "01",
+    title: "Play",
+    desc: "Hit a bug on Go.",
     barColor: "bg-[#F4711C]",
   },
   {
     id: "inspect",
-    title: "Inspect with Mentor",
-    desc: "Spots the exact block and why it broke.",
+    num: "02",
+    title: "Inspect",
+    desc: "Spot the broken block.",
     barColor: "bg-[#FFC93C]",
   },
   {
     id: "patch",
-    title: "Patch over Wi-Fi",
-    desc: "Edit in Blocks or JS — updates Go live.",
+    num: "03",
+    title: "Patch",
+    desc: "Send the fix live.",
     barColor: "bg-[#2BBFA3]",
   },
 ];
@@ -340,22 +341,25 @@ function QuestLoop({ reducedMotion }: { reducedMotion: boolean }) {
                         className={`absolute bottom-3 left-0 top-3 w-[3px] rounded-full ${item.barColor}`}
                       />
                     )}
-                    <span
-                      className={`font-display text-base font-black transition-colors sm:text-lg ${
-                        active
-                          ? "text-white"
-                          : "text-white/45 group-hover:text-white/75"
-                      }`}
-                    >
-                      {item.title}
-                    </span>
-                    <span
-                      className={`mt-1 text-sm leading-snug transition-colors ${
-                        active ? "text-white/75" : "text-white/35"
-                      }`}
-                    >
-                      {item.desc}
-                    </span>
+                    <div className="flex items-baseline gap-2.5">
+                      <span className="font-mono text-xs font-bold text-white/35">
+                        {item.num}
+                      </span>
+                      <span
+                        className={`font-display text-lg font-black transition-colors ${
+                          active
+                            ? "text-white"
+                            : "text-white/45 group-hover:text-white/75"
+                        }`}
+                      >
+                        {item.title}
+                      </span>
+                    </div>
+                    {active && (
+                      <span className="mt-1 pl-6 text-sm text-white/70">
+                        {item.desc}
+                      </span>
+                    )}
                   </button>
                 );
               })}
@@ -378,7 +382,7 @@ function QuestLoop({ reducedMotion }: { reducedMotion: boolean }) {
               }}
             >
               {/* Minimal hardware telemetry header */}
-              <div className="flex flex-wrap items-center justify-between gap-2 border-b border-white/10 pb-3.5">
+              <div className="flex items-center justify-between gap-2 border-b border-white/10 pb-3">
                 <div className="flex items-center gap-2 text-[11px] font-bold tracking-wide text-white/65">
                   <span
                     aria-hidden="true"
@@ -390,21 +394,12 @@ function QuestLoop({ reducedMotion }: { reducedMotion: boolean }) {
                           : "bg-[#2BBFA3]"
                     }`}
                   />
-                  <span>ILMUplay Go</span>
+                  <span>Go</span>
                   <span className="text-white/30">↔</span>
                   <span>Studio</span>
                 </div>
-
-                <span
-                  className={`rounded-md border px-2 py-0.5 font-mono text-[11px] font-bold tracking-wider transition-colors ${
-                    isPlay
-                      ? "border-[#F4711C]/35 bg-[#F4711C]/12 text-[#FFB86B]"
-                      : isInspect
-                        ? "border-[#FFC93C]/35 bg-[#FFC93C]/12 text-[#FFC93C]"
-                        : "border-[#2BBFA3]/40 bg-[#2BBFA3]/15 text-[#6EE7B7]"
-                  }`}
-                >
-                  ROOM 482·910
+                <span className="font-mono text-[10px] font-bold uppercase tracking-widest text-white/35">
+                  {isPlay ? "Live" : isInspect ? "Paused" : "Synced"}
                 </span>
               </div>
 
@@ -741,9 +736,6 @@ function QuestLoop({ reducedMotion }: { reducedMotion: boolean }) {
                       <span className="font-mono text-[11px] font-bold text-white/80">
                         mission-02
                       </span>
-                      <span className="hidden text-[10px] font-semibold text-white/35 sm:inline">
-                        Blocks · JS
-                      </span>
                     </div>
 
                     <span
@@ -755,7 +747,7 @@ function QuestLoop({ reducedMotion }: { reducedMotion: boolean }) {
                             : "bg-[#E45858]/20 text-[#FF9E9E]"
                       }`}
                     >
-                      {isPatch ? "Patched" : isInspect ? "Spotlight" : "Bug #2"}
+                      {isPatch ? "Fixed" : isInspect ? "Inspect" : "Bug"}
                     </span>
                   </div>
 
@@ -799,18 +791,12 @@ function QuestLoop({ reducedMotion }: { reducedMotion: boolean }) {
                             {isPatch ? "1" : "0"}
                           </button>
                         </div>
-
-                        {isInspect && (
-                          <span className="inline-flex items-center rounded-full bg-[#FFC93C] px-2.5 py-0.5 font-display text-[10px] font-black text-[#15193D] shadow-sm">
-                            ← Edit here
-                          </span>
-                        )}
                       </div>
                     </div>
                   </div>
 
                   {/* Fixed-height Mentor / Status Dock (zero layout jump) */}
-                  <div className="flex min-h-[78px] items-center border-t border-white/10 bg-[#141838]/90 px-3.5 py-2.5">
+                  <div className="flex min-h-[70px] items-center border-t border-white/10 bg-[#141838]/90 px-3.5 py-2.5">
                     <AnimatePresence mode="wait">
                       {isPlay ? (
                         <motion.div
@@ -821,20 +807,15 @@ function QuestLoop({ reducedMotion }: { reducedMotion: boolean }) {
                           transition={{ duration: 0.2 }}
                           className="flex w-full items-center justify-between gap-3"
                         >
-                          <div className="min-w-0">
-                            <p className="text-xs font-extrabold text-white/90">
-                              Bug snapshot received
-                            </p>
-                            <p className="text-[11px] font-medium text-white/50">
-                              Paused on Go · Ready to inspect
-                            </p>
-                          </div>
+                          <p className="text-xs font-bold text-white/75">
+                            Bug paused on Go
+                          </p>
                           <button
                             type="button"
                             onClick={() => selectStage("inspect")}
                             className="shrink-0 cursor-pointer rounded-full border border-[#FFC93C]/35 bg-[#FFC93C]/12 px-3 py-1 text-[11px] font-extrabold text-[#FFC93C] transition-colors hover:bg-[#FFC93C]/22"
                           >
-                            Ask Mentor →
+                            Inspect →
                           </button>
                         </motion.div>
                       ) : (
@@ -846,29 +827,24 @@ function QuestLoop({ reducedMotion }: { reducedMotion: boolean }) {
                           transition={{ duration: 0.2 }}
                           className="flex w-full items-center gap-3"
                         >
-                          <div className="flex h-[52px] w-[46px] shrink-0 items-center justify-center overflow-hidden rounded-xl border border-white/12 bg-[#1D224D]">
+                          <div className="flex h-[48px] w-[42px] shrink-0 items-center justify-center overflow-hidden rounded-xl border border-white/12 bg-[#1D224D]">
                             {mounted && (
                               <MentorAvatar
                                 emotion={isPatch ? "celebrate" : "explaining"}
                                 gesture={isPatch ? "cheer" : "pointing"}
-                                size={44}
+                                size={40}
                               />
                             )}
                           </div>
-                          <div className="min-w-0 flex-1">
-                            <p className="text-[10px] font-extrabold uppercase tracking-wider text-white/45">
-                              ILMU Mentor
-                            </p>
-                            <p
-                              className={`text-xs font-bold leading-snug ${
-                                isPatch ? "text-[#6EE7B7]" : "text-white/90"
-                              }`}
-                            >
-                              {isPatch
-                                ? "Beamed to Go! Coins now add +1."
-                                : "0 adds nothing — set it to 1."}
-                            </p>
-                          </div>
+                          <p
+                            className={`min-w-0 flex-1 text-xs font-bold leading-snug ${
+                              isPatch ? "text-[#6EE7B7]" : "text-white/90"
+                            }`}
+                          >
+                            {isPatch
+                              ? "Patched live on Go."
+                              : "Set 0 to 1."}
+                          </p>
                           {isInspect && (
                             <button
                               type="button"
@@ -958,26 +934,12 @@ const WORLD_THEMES: Record<
   },
 };
 
-const WAU_MISSIONS = missions.filter((m) => m.gameId === "wau-adventure");
+const WAU_MISSION_COUNT = missions.filter((m) => m.gameId === "wau-adventure").length;
 
 function AdventurePortal({ reducedMotion }: { reducedMotion: boolean }) {
   const [activeId, setActiveId] = useState<string>(games[0]?.id ?? "wau-adventure");
-  const [missionIdx, setMissionIdx] = useState(0);
 
   const activeTheme = WORLD_THEMES[activeId] ?? WORLD_THEMES["wau-adventure"];
-
-  // Gently cycle through Wau Adventure's 5 real debuggable missions.
-  useEffect(() => {
-    if (reducedMotion || activeId !== "wau-adventure" || WAU_MISSIONS.length === 0) {
-      return;
-    }
-    const timer = window.setInterval(() => {
-      setMissionIdx((prev) => (prev + 1) % WAU_MISSIONS.length);
-    }, 2800);
-    return () => window.clearInterval(timer);
-  }, [reducedMotion, activeId]);
-
-  const currentMission = WAU_MISSIONS[missionIdx] ?? WAU_MISSIONS[0];
 
   return (
     <section
@@ -1142,110 +1104,57 @@ function AdventurePortal({ reducedMotion }: { reducedMotion: boolean }) {
                     transition={{ duration: 0.4, ease: easeOutExpo }}
                     className="relative z-20 flex h-full flex-col justify-between p-5 pt-7 sm:p-6 sm:pt-8"
                   >
-                    {/* Top HUD Strip: Cartridge Code + Live Bug Ticker */}
-                    <div className="flex flex-wrap items-center justify-between gap-2">
+                    {/* Top Status Pill */}
+                    <div className="flex items-center justify-between gap-2">
                       <div className="inline-flex items-center gap-2 rounded-full border border-white/15 bg-[#121533]/80 px-3 py-1 backdrop-blur-md">
-                        <span className="font-mono text-[10px] font-bold tracking-[0.2em] text-white/55">
-                          CART {theme.slot}
-                        </span>
-                        <span className="h-3 w-px bg-white/15" />
-                        <span className="inline-flex items-center gap-1.5 text-[11px] font-extrabold text-white">
-                          <span
-                            className={`h-1.5 w-1.5 rounded-full ${theme.dotColor} ${
-                              isPlayable && !reducedMotion ? "animate-pulse" : ""
-                            }`}
-                          />
+                        <span
+                          className={`h-1.5 w-1.5 rounded-full ${theme.dotColor} ${
+                            isPlayable && !reducedMotion ? "animate-pulse" : ""
+                          }`}
+                        />
+                        <span className="text-[11px] font-extrabold text-white">
                           {isPlayable ? "Playable" : "Coming Soon"}
                         </span>
                       </div>
-
-                      {/* Live Animated 5-Mission Bug Ticker on Wau Adventure */}
-                      {isPlayable && currentMission && (
-                        <div className="inline-flex items-center gap-2 rounded-full border border-white/15 bg-[#121533]/85 px-3 py-1 backdrop-blur-md sm:gap-2.5 sm:px-3.5 sm:py-1.5">
-                          <Bug size={12} className="shrink-0 text-[#FFB86B]" aria-hidden="true" />
-                          <div className="h-4 w-[135px] overflow-hidden sm:w-[178px]">
-                            <AnimatePresence mode="wait">
-                              <motion.p
-                                key={currentMission.id}
-                                initial={{ y: 12, opacity: 0 }}
-                                animate={{ y: 0, opacity: 1 }}
-                                exit={{ y: -12, opacity: 0 }}
-                                transition={{ duration: 0.28, ease: easeOutExpo }}
-                                className="truncate font-mono text-[10px] font-bold text-white/95 sm:text-[11px]"
-                              >
-                                <span className="text-[#FFC93C]">
-                                  0{currentMission.order}
-                                </span>{" "}
-                                {currentMission.title}
-                              </motion.p>
-                            </AnimatePresence>
-                          </div>
-                          <div className="hidden items-center gap-1 sm:flex" role="group" aria-label="Mission previews">
-                            {WAU_MISSIONS.map((m, idx) => (
-                              <button
-                                key={m.id}
-                                type="button"
-                                onClick={() => setMissionIdx(idx)}
-                                aria-label={`Preview mission ${m.order}: ${m.title}`}
-                                className={`h-1.5 cursor-pointer rounded-full transition-all ${
-                                  idx === missionIdx
-                                    ? "w-3.5 bg-[#FFC93C]"
-                                    : "w-1.5 bg-white/25 hover:bg-white/50"
-                                }`}
-                              />
-                            ))}
-                          </div>
-                        </div>
-                      )}
                     </div>
 
                     {/* Bottom World Identity + Action Row */}
-                    <div>
-                      <h3 className="font-display text-2xl font-black tracking-tight text-white sm:text-3xl">
-                        {game.title}
-                      </h3>
-                      <p className="mt-1 max-w-md text-xs font-medium leading-relaxed text-white/80 sm:text-sm">
-                        {game.tagline}
-                      </p>
-
-                      <div className="mt-4 flex flex-wrap items-center justify-between gap-3">
-                        {/* Coding concept pills */}
-                        <div className="flex flex-wrap gap-1.5">
-                          {game.concepts.slice(0, 4).map((c) => (
-                            <span
-                              key={c}
-                              className="rounded-full border border-white/15 bg-[#121533]/75 px-2.5 py-1 text-[11px] font-bold text-[#C4B5FD] backdrop-blur-sm"
-                            >
-                              {conceptLabels[c] ?? c}
-                            </span>
-                          ))}
-                        </div>
-
-                        {isPlayable ? (
-                          <Link
-                            href={`/games/${game.id}`}
-                            className="btn-adventure group/cta px-5 py-2.5 text-xs sm:px-6 sm:py-3 sm:text-sm"
-                            data-testid="explore-game"
-                          >
-                            <Zap size={14} fill="currentColor" aria-hidden="true" />
-                            OPEN MODULE
-                            <ArrowRight
-                              size={15}
-                              className="transition-transform group-hover/cta:translate-x-1"
-                              aria-hidden="true"
-                            />
-                          </Link>
-                        ) : (
-                          <button
-                            type="button"
-                            onClick={() => setActiveId("wau-adventure")}
-                            className="inline-flex cursor-pointer items-center gap-1.5 rounded-full border border-white/20 bg-[#121533]/80 px-4 py-2 text-xs font-extrabold text-white/85 backdrop-blur-md transition-colors hover:border-[#FFC93C]/50 hover:text-[#FFC93C]"
-                          >
-                            Play Wau first
-                            <ArrowRight size={13} aria-hidden="true" />
-                          </button>
-                        )}
+                    <div className="flex flex-wrap items-end justify-between gap-4">
+                      <div>
+                        <h3 className="font-display text-2xl font-black tracking-tight text-white sm:text-3xl">
+                          {game.title}
+                        </h3>
+                        <p className="mt-1 text-xs font-semibold text-white/70">
+                          {isPlayable
+                            ? `${WAU_MISSION_COUNT} debugging missions`
+                            : "Coming soon"}
+                        </p>
                       </div>
+
+                      {isPlayable ? (
+                        <Link
+                          href={`/games/${game.id}`}
+                          className="btn-adventure group/cta px-5 py-2.5 text-xs sm:px-6 sm:py-3 sm:text-sm"
+                          data-testid="explore-game"
+                        >
+                          <Zap size={14} fill="currentColor" aria-hidden="true" />
+                          OPEN MODULE
+                          <ArrowRight
+                            size={15}
+                            className="transition-transform group-hover/cta:translate-x-1"
+                            aria-hidden="true"
+                          />
+                        </Link>
+                      ) : (
+                        <button
+                          type="button"
+                          onClick={() => setActiveId("wau-adventure")}
+                          className="inline-flex cursor-pointer items-center gap-1.5 rounded-full border border-white/20 bg-[#121533]/80 px-4 py-2 text-xs font-extrabold text-white/85 backdrop-blur-md transition-colors hover:border-[#FFC93C]/50 hover:text-[#FFC93C]"
+                        >
+                          Play Wau
+                          <ArrowRight size={13} aria-hidden="true" />
+                        </button>
+                      )}
                     </div>
                   </motion.div>
                 ) : (
@@ -1302,13 +1211,10 @@ function LandingFooter() {
   return (
     <footer className="border-t border-white/10 bg-[#121533] py-5">
       <div className="mx-auto flex max-w-5xl flex-col items-center justify-between gap-4 px-4 sm:flex-row sm:px-6">
-        <div className="flex items-center gap-2.5">
-          <Logo size={26} />
-          <span className="font-display text-sm font-black text-white">
-            ILMU<span className="text-[#FFC93C]">play</span>{" "}
-            <span className="text-turquoise">Studio</span>
-          </span>
-        </div>
+        <span className="font-display text-sm font-black tracking-tight text-white">
+          ILMU<span className="text-[#FFC93C]">play</span>{" "}
+          <span className="text-turquoise">Studio</span>
+        </span>
         <Link
           href="/connect"
           className="text-xs font-extrabold text-[#C4B5FD] transition-colors hover:text-white"

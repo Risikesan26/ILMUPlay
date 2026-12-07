@@ -12,16 +12,25 @@ export function Logo({ size = 36 }: { size?: number }) {
     <svg
       width={size}
       height={size}
-      viewBox="0 0 48 48"
+      viewBox="0 0 40 40"
+      fill="none"
       role="img"
       aria-label="ILMUplay logo"
+      className="shrink-0"
     >
-      <rect x="2" y="2" width="44" height="44" rx="14" fill="#2855E8" />
-      <path d="M10 13 L24 8 L38 13 L38 26 C38 33 32 38 24 41 C16 38 10 33 10 26 Z" fill="#F1ECFF" />
-      <path d="M10 13 L24 18 L38 13 M24 18 L24 41" stroke="#A78BFA" strokeWidth="2" fill="none" />
-      <circle cx="19" cy="25" r="2.2" fill="#FFB86B" />
-      <circle cx="29" cy="25" r="2.2" fill="#FFB86B" />
-      <path d="M20 31 Q24 34 28 31" stroke="#191936" strokeWidth="2" strokeLinecap="round" fill="none" />
+      {/* Minimalist geometric Wau-Play emblem: crescent tail + split swept play wing */}
+      <path
+        d="M14.6 7.5 C2.1 10.5 2.1 29.5 14.6 32.5 C8.4 27 8.4 13 14.6 7.5 Z"
+        fill="#2BBFA3"
+      />
+      <path
+        d="M12.8 18.8 C13 14.2 14.6 10.8 17.2 8.5 C24.1 10.8 30.1 14.5 34.8 18.8 Z"
+        fill="#F4711C"
+      />
+      <path
+        d="M12.8 21.2 L34.8 21.2 C30.1 25.5 24.1 29.2 17.2 31.5 C14.6 29.2 13 25.8 12.8 21.2 Z"
+        fill="#FFC93C"
+      />
     </svg>
   );
 }

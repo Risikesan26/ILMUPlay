@@ -30,13 +30,6 @@ const STARS = [
   { x: 95, y: 14, r: 1.4, delay: 0.6 },
 ];
 
-const CODE_GEMS = [
-  { label: "{ }", x: "11%", y: "26%", color: "from-[#6D4AFF] to-[#4323C9]", delay: 0 },
-  { label: "score += 1", x: "78%", y: "22%", color: "from-[#2BBFA3] to-[#178772]", delay: 0.6 },
-  { label: "if (fly)", x: "16%", y: "64%", color: "from-[#2D6BFF] to-[#1B45B8]", delay: 1.1 },
-  { label: "loop()", x: "80%", y: "62%", color: "from-[#F4711C] to-[#C95510]", delay: 0.4 },
-];
-
 export default function HeroWorldArt({
   reducedMotion,
   isMobile,
@@ -168,39 +161,11 @@ export default function HeroWorldArt({
         <DetailedWauBulan className="w-48 drop-shadow-[0_24px_40px_rgba(18,22,54,0.65)] sm:w-64 lg:w-72" />
       </motion.div>
 
-      {/* Floating Code Gems (desktop & tablet) */}
-      {!isMobile &&
-        CODE_GEMS.map((gem) => (
-          <motion.div
-            key={gem.label}
-            style={{ left: gem.x, top: gem.y, ...px(10) }}
-            animate={
-              reducedMotion
-                ? undefined
-                : { y: [0, -10, 0], rotate: [-2, 2, -2] }
-            }
-            transition={{
-              repeat: Infinity,
-              duration: 3.8,
-              delay: gem.delay,
-              ease: "easeInOut",
-            }}
-            className="absolute hidden md:flex"
-          >
-            <div
-              className={`rounded-2xl border border-white/25 bg-gradient-to-br ${gem.color} px-4 py-2 font-mono text-sm font-extrabold text-white shadow-[0_12px_30px_rgba(0,0,0,0.35)] backdrop-blur`}
-            >
-              {gem.label}
-            </div>
-          </motion.div>
-        ))}
-
       {/* Soft twinkling coins */}
       {!isMobile && (
         <>
-          <HeroCoin className="left-[27%] top-[23%] hidden sm:block" delay={0.2} reducedMotion={reducedMotion} />
-          <HeroCoin className="right-[28%] bottom-[28%] hidden sm:block" delay={1.0} reducedMotion={reducedMotion} />
-          <HeroCoin className="left-[34%] bottom-[20%] hidden lg:block" delay={0.6} reducedMotion={reducedMotion} />
+          <HeroCoin className="left-[24%] top-[24%] hidden sm:block" delay={0.2} reducedMotion={reducedMotion} />
+          <HeroCoin className="right-[26%] bottom-[26%] hidden sm:block" delay={1.0} reducedMotion={reducedMotion} />
         </>
       )}
     </div>
@@ -332,26 +297,14 @@ export function DetailedWauBulan({ className = "" }: { className?: string }) {
       <path d="M130 42 V230" stroke="#FFF7E2" strokeWidth="3.5" strokeLinecap="round" />
       <path d="M44 107 Q130 124 216 107" stroke="#FFF7E2" strokeWidth="3" strokeLinecap="round" />
 
-      {/* Ornate floral / songket motifs */}
+      {/* Ornate songket / diamond center motif */}
       <circle cx="92" cy="96" r="5" fill="#FFF7E2" fillOpacity="0.7" />
       <circle cx="168" cy="96" r="5" fill="#FFF7E2" fillOpacity="0.7" />
+      <polygon points="130,80 144,96 130,112 116,96" fill="#FFF3C4" fillOpacity="0.92" />
+      <polygon points="130,87 137,96 130,105 123,96" fill="#191936" />
+      <circle cx="130" cy="96" r="3" fill="#FFC93C" />
       <circle cx="130" cy="186" r="5.5" fill="#191936" />
       <circle cx="130" cy="186" r="2.5" fill="#FFC93C" />
-
-      {/* Friendly character face */}
-      <circle cx="116" cy="92" r="5.5" fill="#191936" />
-      <circle cx="144" cy="92" r="5.5" fill="#191936" />
-      <circle cx="114.5" cy="90" r="2" fill="#FFFFFF" />
-      <circle cx="142.5" cy="90" r="2" fill="#FFFFFF" />
-      <path
-        d="M121 103 Q130 112 139 103"
-        stroke="#191936"
-        strokeWidth="3.2"
-        strokeLinecap="round"
-      />
-      {/* Rosy cheeks */}
-      <ellipse cx="106" cy="99" rx="4.5" ry="2.5" fill="#FF7B7B" fillOpacity="0.65" />
-      <ellipse cx="154" cy="99" rx="4.5" ry="2.5" fill="#FF7B7B" fillOpacity="0.65" />
     </svg>
   );
 }

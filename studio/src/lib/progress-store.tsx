@@ -91,11 +91,17 @@ function loadState(): PersistedState {
       for (const id of Object.keys(merged)) {
         if (parsed.progress?.[id]) merged[id] = parsed.progress[id];
       }
+      const mergedSettings = { ...DEFAULT_SETTINGS, ...parsed.settings };
+      const parsedStudent = parsed.student ?? { ...DEMO_STUDENT };
       return {
-        student: parsed.student ?? { ...DEMO_STUDENT },
+        student: {
+          ...parsedStudent,
+          name: mergedSettings.displayName || parsedStudent.name,
+          avatar: mergedSettings.avatar || parsedStudent.avatar,
+        },
         progress: merged,
         unlockedAchievements: parsed.unlockedAchievements ?? [],
-        settings: { ...DEFAULT_SETTINGS, ...parsed.settings },
+        settings: mergedSettings,
         lastMissionId: parsed.lastMissionId ?? null,
       };
     }
@@ -372,6 +378,7 @@ export function ProgressProvider({ children }: { children: ReactNode }) {
       student: {
         ...s.student,
         name: patch.displayName ?? s.student.name,
+        avatar: patch.avatar ?? s.student.avatar,
       },
     }));
   }, []);
