@@ -208,8 +208,10 @@ npm run android:sync && cd android && ./gradlew assembleDebug
 
 ## Development Tools
 
-| Tool | What It Built |
-| :--- | :--- |
-| **ILMUCode** | Core game engine, custom sandboxed JS runtime, application pages, and initial UI. |
-| **Codex** | Cross-system code integration connecting **ILMUplay Go**, **ILMUplay Studio**, and **ILMUplay Mentor** (session relay contracts, live bug/patch sync, mentor API wiring, and end-to-end verification). |
-| **Antigravity** | Complex UI screens, interactive layouts, **ILMUplay Mentor** & RAG polish, and visual design refinement. |
+> **Built primarily with ILMUCode** — powering the core architecture and implementation of **ILMUplay**, supported by Codex and Antigravity for integration and visual polish.
+
+| Tool | Role | What It Built |
+| :--- | :---: | :--- |
+| **ILMUCode** | **Primary** | Core **ILMUplay Go** game engine, custom sandboxed JS runtime, **ILMUplay Studio** application pages, core **ILMUplay Mentor** logic, and foundational UI. |
+| **Codex** | Supporting | Cross-system code integration connecting **ILMUplay Go**, **ILMUplay Studio**, and **ILMUplay Mentor** (session relay contracts, live patch sync, and end-to-end verification). |
+| **Antigravity** | Supporting | Complex UI screen refinement, interactive layouts, and visual polish. |
