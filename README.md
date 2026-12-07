@@ -4,17 +4,17 @@
 
 ### **We built a game console that ships broken — so kids fix its code live over Wi-Fi.**
 
-[![Live Studio](https://img.shields.io/badge/Live_Studio-ilmuplay.vercel.app-F4711C?style=for-the-badge)](https://ilmuplay.vercel.app)
-[![ESP32-S3](https://img.shields.io/badge/Handheld-ESP32--S3_TFT-FFC93C?style=for-the-badge&logo=espressif&logoColor=15193D)](./ILMUplayHandheld)
+[![ILMUplay Studio](https://img.shields.io/badge/ILMUplay_Studio-ilmuplay.vercel.app-F4711C?style=for-the-badge)](https://ilmuplay.vercel.app)
+[![ILMUplay Go Hardware](https://img.shields.io/badge/ILMUplay_Go-ESP32--S3_TFT-FFC93C?style=for-the-badge&logo=espressif&logoColor=15193D)](./ILMUplayHandheld)
 [![Next.js 15](https://img.shields.io/badge/Studio-Next.js_15-15193D?style=for-the-badge&logo=nextdotjs&logoColor=white)](./studio)
-[![Phaser 3](https://img.shields.io/badge/Go-Phaser_3-2BBFA3?style=for-the-badge)](./src)
-[![AI Mentor](https://img.shields.io/badge/AI-ILMU_LLM_%2B_103--Chunk_RAG-6D4AFF?style=for-the-badge)](#inside-the-ai--ilmu-mentor)
+[![Phaser 3](https://img.shields.io/badge/Go_Mobile-Phaser_3-2BBFA3?style=for-the-badge)](./src)
+[![ILMUplay Mentor](https://img.shields.io/badge/ILMUplay_Mentor-ILMU_LLM_%2B_103--Chunk_RAG-6D4AFF?style=for-the-badge)](#inside-the-ai--ilmuplay-mentor)
 
 <br/>
 
-<img src="./docs/images/hero-handheld-studio.jpg" alt="ILMUplay 3D-printed ESP32-S3 handheld running Wau Adventure next to Connected Studio on a laptop" width="100%" />
+<img src="./docs/images/hero-handheld-studio.jpg" alt="3D-printed ILMUplay Go handheld running Wau Adventure next to ILMUplay Studio on a laptop" width="100%" />
 
-*3D-printed **ILMUplay Handheld** (ESP32-S3 + 320×240 TFT) paired wirelessly to **Connected Studio**.*
+*3D-printed **ILMUplay Go** (ESP32-S3 + 320×240 TFT) paired wirelessly to **ILMUplay Studio**.*
 
 </div>
 
@@ -22,19 +22,19 @@
 
 ## See It In Action
 
-Press **UP** and the Kelantanese *wau bulan* dives **DOWN**. Grab a coin and the score stays `0`. Every mission hides a real bug — kids debug it in **Blocks** or **JavaScript** with **ILMU Mentor** and beam the patch straight back to the handheld.
+Press **UP** and the Kelantanese *wau bulan* dives **DOWN**. Grab a coin and the score stays `0`. Every mission hides a real bug — kids debug it in **Blocks** or **JavaScript** inside **ILMUplay Studio** with **ILMUplay Mentor**, then beam the patch straight back to **ILMUplay Go**.
 
 <table>
   <tr>
     <td width="50%" valign="top">
-      <img src="./docs/images/live-gameplay-sync.jpg" alt="Flying Wau Adventure on the ESP32-S3 handheld while Connected Studio shows Go connected" width="100%" />
+      <img src="./docs/images/live-gameplay-sync.jpg" alt="Flying Wau Adventure on ILMUplay Go while ILMUplay Studio shows Go connected" width="100%" />
       <br/>
-      <strong>1 · Play & Live Sync</strong> — Fly over Kelantan paddy fields while Studio tracks progress over Wi-Fi (<code>Go connected</code>).
+      <strong>1 · Play & Live Sync</strong> — Fly over Kelantan paddy fields on <strong>ILMUplay Go</strong> while <strong>ILMUplay Studio</strong> tracks progress over Wi-Fi (<code>Go connected</code>).
     </td>
     <td width="50%" valign="top">
-      <img src="./docs/images/handheld-bug-screen.jpg" alt="Close-up of ILMUplay Handheld displaying Bug Found Mission 03 The Invisible Collision" width="100%" />
+      <img src="./docs/images/handheld-bug-screen.jpg" alt="Close-up of ILMUplay Go displaying Bug Found Mission 03 The Invisible Collision" width="100%" />
       <br/>
-      <strong>2 · Hit a Bug → Beam the Fix</strong> — The console freezes on the bug, shows a clue, and pushes the broken code to Studio.
+      <strong>2 · Hit a Bug → Beam the Fix</strong> — <strong>ILMUplay Go</strong> freezes on the bug, shows a clue, and pushes the broken code to <strong>ILMUplay Studio</strong>.
     </td>
   </tr>
 </table>
@@ -53,19 +53,19 @@ Press **UP** and the Kelantanese *wau bulan* dives **DOWN**. Grab a coin and the
 
 ```mermaid
 flowchart TB
-    subgraph L1["1 · Play & Verify (Console Devices)"]
+    subgraph L1["1 · ILMUplay Go (Play & Verify)"]
         direction LR
-        HW["ILMUplay Handheld<br/>ESP32-S3 · 320x240 TFT<br/>C++ Firmware + On-Device Validator"]
-        GO["ILMUplay Go<br/>Android / iOS / Web · Phaser 3<br/>Custom Sandboxed JS Interpreter"]
+        HW["ILMUplay Go (Handheld)<br/>ESP32-S3 · 320x240 TFT<br/>C++ Firmware + On-Device Validator"]
+        GO["ILMUplay Go (Mobile / Web)<br/>Android / iOS / Web · Phaser 3<br/>Custom Sandboxed JS Interpreter"]
     end
 
-    subgraph L2["2 · Cloud Sync & Studio (Next.js 15 on Vercel)"]
+    subgraph L2["2 · ILMUplay Studio (Cloud Sync & Editor)"]
         direction LR
         RELAY["Session Relay (/api/go-session)<br/>6-Digit Pairing · Hot-Patch Queue<br/>Supabase Postgres"]
-        STUDIO["Connected Studio<br/>Blockly + Monaco Dual Editor<br/>0ms Console X-Ray · Block Spotlight"]
+        STUDIO["ILMUplay Studio Workbench<br/>Next.js 15 · Blockly + Monaco<br/>0ms Console X-Ray · Block Spotlight"]
     end
 
-    subgraph L3["3 · AI Coaching Engine (ILMU Mentor)"]
+    subgraph L3["3 · ILMUplay Mentor (AI Coaching Engine)"]
         direction LR
         DIAG["Live Code Diagnostics<br/>mission-guide.ts<br/>FIXED vs STILL_BUGGY"]
         RAG["Dual-Engine RAG<br/>19 Docs · 103 Chunks<br/>BM25 (<2ms) / FastAPI pgvector"]
@@ -95,9 +95,9 @@ flowchart TB
 
 ---
 
-## Inside the AI — ILMU Mentor
+## Inside the AI — ILMUplay Mentor
 
-No generic sidebar chatbot — **ILMU Mentor** reads the student's live blocks, retrieves CS curriculum chunks, highlights the exact buggy block, and speaks in a natural Southeast Asian voice.
+No generic sidebar chatbot — **ILMUplay Mentor** reads the student's live blocks, retrieves CS curriculum chunks, highlights the exact buggy block, and speaks in a natural Southeast Asian voice.
 
 | AI Layer | How It Works |
 | :--- | :--- |
@@ -105,7 +105,7 @@ No generic sidebar chatbot — **ILMU Mentor** reads the student's live blocks, 
 | **Dual-Engine 103-Chunk RAG** | Native serverless TypeScript **BM25 + TF-IDF** (`< 2ms` on Vercel, cross-concept detection) + optional Python **FastAPI + `pgvector`** service with EN/BM & age-band (9–11 / 12–15) prompting. |
 | **Live Code Diagnostics + Spotlight** | `diagnoseMissionCode()` checks each editable slot (`FIXED` / `STILL_BUGGY`) before prompting, then pulses the exact broken Blockly block in sync with the reply. |
 | **3-Tier Zero-Downtime Fallback** | `FastAPI Vector RAG` → `Native RAG + Direct LLM` → `Native RAG Code Guide` — never breaks even offline or without an API key. |
-| **Socratic Guardrails** | 3-level progressive hints, `< 25`-word live coaching replies, ephemeral 2-hour struggle memory, and an honesty rule (only the console runtime can mark a fix verified). |
+| **Socratic Guardrails** | 3-level progressive hints, `< 25`-word live coaching replies, ephemeral 2-hour struggle memory, and an honesty rule (only **ILMUplay Go**'s runtime can mark a fix verified). |
 | **SEA Neural Voice + Avatar** | `msedge-tts` (`en-SG-LunaNeural` / `ms-MY-YasminNeural`) with emotion-driven pitch/speed prosody, LRU MP3 cache, and an animated SVG mentor puppet. |
 
 <details>
@@ -136,7 +136,7 @@ flowchart LR
 
 ## The 5 Bugs (*Wau Adventure*)
 
-| # | Mission | What's Broken | Concept | Fix |
+| # | Mission | What's Broken on ILMUplay Go | Concept | Fix |
 | :-: | :--- | :--- | :--- | :--- |
 | **01** | **The Confused Kite** | UP dives down, DOWN climbs up | Operators | `dy = -speed` / `dy = speed` |
 | **02** | **The Missing Score** | Coins leave score stuck at `0` | Variables | `score += 1` |
@@ -146,13 +146,13 @@ flowchart LR
 
 ---
 
-## Three Targets, One Repo
+## Components in This Repo
 
-| Target | Path | Stack |
+| Component | Path | Stack |
 | :--- | :--- | :--- |
-| **ILMUplay Handheld** | [`ILMUplayHandheld/`](./ILMUplayHandheld) | ESP32-S3 · 320×240 ILI9341 TFT · C++ Wi-Fi HTTPS · 6-digit pair · on-device validator |
-| **ILMUplay Go** | [`src/`](./src) | TypeScript · Vite · Phaser 3 · Capacitor 9 (Android/iOS) · custom sandboxed JS runtime |
-| **Connected Studio** | [`studio/`](./studio) | Next.js 15 · React 19 · Tailwind v4 · Blockly + Monaco · ILMU Mentor AI + Neural TTS |
+| **ILMUplay Go (Handheld)** | [`ILMUplayHandheld/`](./ILMUplayHandheld) | ESP32-S3 · 320×240 ILI9341 TFT · C++ Wi-Fi HTTPS · 6-digit pair · on-device validator |
+| **ILMUplay Go (Mobile / Web)** | [`src/`](./src) | TypeScript · Vite · Phaser 3 · Capacitor 9 (Android/iOS) · custom sandboxed JS runtime |
+| **ILMUplay Studio** | [`studio/`](./studio) | Next.js 15 · React 19 · Tailwind v4 · Blockly + Monaco · **ILMUplay Mentor** AI + Neural TTS |
 
 ---
 
@@ -162,15 +162,15 @@ flowchart LR
 git clone https://github.com/Risikesan26/ILMUPlay.git && cd ILMUPlay
 npm ci && npm --prefix studio ci
 
-# Connected Studio (http://localhost:3100)
+# ILMUplay Studio (http://localhost:3100)
 npm --prefix studio run dev -- --hostname 0.0.0.0 --port 3100
 
-# ILMUplay Go web/mobile console (http://localhost:5173)
+# ILMUplay Go mobile/web console (http://localhost:5173)
 npm run dev -- --host 0.0.0.0 --port 5173 --strictPort
 ```
 
 <details>
-<summary><strong>Env Setup, Optional FastAPI Mentor, Tests & Android APK</strong></summary>
+<summary><strong>Env Setup, Optional FastAPI ILMUplay Mentor, Tests & Android APK</strong></summary>
 
 **Optional `studio/.env.local`** *(works out of the box locally without keys using in-memory sessions + native 103-chunk RAG)*:
 ```env
@@ -182,7 +182,7 @@ SUPABASE_SERVICE_KEY=your_service_role_key
 ILMU_MENTOR_URL=http://127.0.0.1:8008
 ```
 
-**Optional Python FastAPI Vector RAG Mentor (`:8008`):**
+**Optional Python FastAPI Vector RAG ILMUplay Mentor (`:8008`):**
 ```sh
 cd studio/ilmu-mentor
 python -m uvicorn app.main:app --host 127.0.0.1 --port 8008
@@ -203,5 +203,5 @@ npm run android:sync && cd android && ./gradlew assembleDebug
 | Tool | What It Built |
 | :--- | :--- |
 | **ILMUCode** | Core game engine, custom sandboxed JS runtime, application pages, and initial UI. |
-| **Codex** | Cross-system code integration connecting **ILMUplay Go**, **Connected Studio**, and **ILMU Mentor** (session relay contracts, live bug/patch sync, mentor API wiring, and end-to-end verification). |
-| **Antigravity** | Complex UI screens, interactive layouts, AI mentoring polish, and visual design refinement. |
+| **Codex** | Cross-system code integration connecting **ILMUplay Go**, **ILMUplay Studio**, and **ILMUplay Mentor** (session relay contracts, live bug/patch sync, mentor API wiring, and end-to-end verification). |
+| **Antigravity** | Complex UI screens, interactive layouts, **ILMUplay Mentor** & RAG polish, and visual design refinement. |
