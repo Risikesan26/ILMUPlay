@@ -63,8 +63,7 @@ Press **UP** and the Kelantanese *wau bulan* dives **DOWN**. Grab a coin and the
 flowchart TB
     subgraph L1["1 · ILMUplay Go (Play & Verify)"]
         direction LR
-        HW["ILMUplay Go (Handheld)<br/>ESP32-S3 · 320x240 TFT<br/>C++ Firmware + On-Device Validator"]
-        GO["ILMUplay Go (Mobile / Web)<br/>Android / iOS / Web · Phaser 3<br/>Custom Sandboxed JS Interpreter"]
+        HW["ILMUplay Go<br/>ESP32-S3 · 320x240 TFT<br/>C++ Firmware + On-Device Validator"]
     end
 
     subgraph L2["2 · ILMUplay Studio (Cloud Sync & Editor)"]
@@ -82,7 +81,6 @@ flowchart TB
     end
 
     HW <-->|"Wi-Fi HTTPS"| RELAY
-    GO <-->|"Wi-Fi HTTPS"| RELAY
     RELAY <-->|"Live State"| STUDIO
 
     STUDIO -->|"Live Code + Question"| DIAG
@@ -96,7 +94,7 @@ flowchart TB
     classDef studio fill:#1B2440,stroke:#F4711C,stroke-width:2px,color:#FFFFFF
     classDef ai fill:#271E54,stroke:#A78BFA,stroke-width:2px,color:#FFFFFF
 
-    class HW,GO console
+    class HW console
     class RELAY,STUDIO studio
     class DIAG,RAG,LLM,TTS ai
 ```
