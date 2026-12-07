@@ -20,6 +20,14 @@
 
 ---
 
+## Who It's For
+
+| 🧒 Young Coders (Ages 9–15) | 🏫 Classrooms & STEM Clubs | 🏡 Parents & Mentors |
+| :--- | :--- | :--- |
+| Move from **Block Coding** to real **JavaScript** by fixing bugs inside a playable Malaysian game. | Run guided or self-paced debugging labs backed by **ILMUplay Mentor** (EN / BM, zero setup). | Turn screen time into real problem-solving — kids collect **Concept Power Cards** as they patch **ILMUplay Go**. |
+
+---
+
 ## See It In Action
 
 Press **UP** and the Kelantanese *wau bulan* dives **DOWN**. Grab a coin and the score stays `0`. Every mission hides a real bug — kids debug it in **Blocks** or **JavaScript** inside **ILMUplay Studio** with **ILMUplay Mentor**, then beam the patch straight back to **ILMUplay Go**.
